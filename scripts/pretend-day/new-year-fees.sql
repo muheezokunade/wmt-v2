@@ -13,7 +13,10 @@
 -- Two things carry the real clock, not the pretend one, so the pretend lends them its own moment: when a pause is saved
 -- (PAUSE-FEE's start date is moved to the pretend's side of it, as its own test does), and when a checkout opens (set to
 -- the moment it opens, as claim_renewals does for card renewals).
--- One transaction, rolled back. Run by PRETEND_FILE=new-year-fees scripts/pretend-day/run.sh.
+-- One transaction, rolled back. Run by PRETEND_FILE=new-year-fees scripts/pretend-day/run.sh (PRETEND_HALF=2 for half 2), or
+-- from Actions: Pretend day, file "new-year-fees half 1" or "half 2". The Reviewer runs both before each release.
+-- DELETE AFTER 10 FEBRUARY 2027, with its choice in .github/workflows/pretend-day.yml and PRETEND_FILE in run.sh: by then
+-- its dates are all past.
 \set ON_ERROR_STOP 1
 \pset tuples_only on
 \pset format unaligned
