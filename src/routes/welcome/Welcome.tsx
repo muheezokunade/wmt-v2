@@ -1,3 +1,4 @@
+import { dayKey } from '../../lib/dayKey';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { laterFirstDay, practiseLine } from '../../lib/firstDay';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
@@ -268,7 +269,7 @@ export function Component() {
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
-  const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
+  const dayIn = (at: Date) => dayKey(at, profile.data?.time_zone ?? 'Africa/Lagos');
   const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
   // PRAYERS-APART: their first counted day is tomorrow, by their own date. private.covenant_version goes by the same rule
   // (the member's date + 1, 997550), so the words shown and the rules version recorded always agree: change both together.

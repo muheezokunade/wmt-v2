@@ -1,3 +1,4 @@
+import { clockLabel } from './clock';
 import { deadlineWords, naira, type Card, type Membership, type PaymentRow, type Subscription } from './membership';
 
 /** UX-YOU: what You › Membership says about money. Every date is written the same way, and nothing here is a guess. */
@@ -16,12 +17,40 @@ export const dayWords = (at: string | number | Date, timeZone = 'Africa/Lagos') 
 /** FEE-WORDS (Reviewer, 25 Dec 13:57): before and during the 10 days the big words are the days, not the money. */
 export type Big = { value: string; unit: string };
 
-/** The last paid day: the next payment is taken the day after it. */
-export const paidUpTo = (periodEnd: string) => longDate(Date.parse(periodEnd) - DAY);
+const minutesIn = (at: number, timeZone?: string) => {
+  const parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).formatToParts(at);
+  const part = (type: string) => Number(parts.find((x) => x.type === type)?.value ?? 0);
+  return part('hour') * 60 + part('minute');
+};
+
+/** PAID-UP-TO (FEES-JANUARY, Reviewer #830 28 Dec 01:33 and 01:43): a moment on the last paid day, which is the latest day whose
+ *  close (the group's lock, 11pm unless it says otherwise) the paid time reaches. A month that ends at midnight covers the day
+ *  before; one that ends at the lock, as after free days, covers that day itself; one that ends mid-afternoon covers the day
+ *  before. A lock at or before 2am closes the day before it (as private.lock_at). The notice says the same with
+ *  private.last_paid_day (997850): change both together. `timeZone` is the member's; the browser's when not given. */
+export const lastPaidAt = (end: string | number, lock = '23:00', timeZone?: string): number => {
+  const at = typeof end === 'string' ? Date.parse(end) : end;
+  const [h = 23, m = 0] = lock.split(':').map(Number);
+  const closes = h * 60 + m;
+  return at - ((closes <= 120 ? 1 : 0) + (minutesIn(at, timeZone) >= closes ? 0 : 1)) * DAY;
+};
+
+/** PAID-UP-TO (Reviewer, #830 28 Dec 02:05): when a payment falls due. A month that ends at the group's lock says the hour,
+ *  "at 11pm on 10 February 2027", so it isn't read as paying for a day already paid for; one that ends at midnight keeps
+ *  "on 1 January 2027", which can't be misread. The hour is the group's own (clockLabel), never a fixed 11pm. */
+export const dueOn = (at: string | number, lock = '23:00', timeZone?: string): string => {
+  const when = typeof at === 'string' ? Date.parse(at) : at;
+  const [h = 23, m = 0] = lock.split(':').map(Number);
+  return minutesIn(when, timeZone) === h * 60 + m ? `at ${clockLabel(lock)} on ${longDate(when)}` : `on ${longDate(when)}`;
+};
+
+/** The last paid day: the last day whose lock the paid time reaches. */
+export const paidUpTo = (periodEnd: string, lock?: string) => longDate(lastPaidAt(periodEnd, lock));
 
 /** The day their access ends: the last paid day, as in "Paid up to", or the day a free trial ends. Never a day that has
  *  passed: a period that ends later today, or one given more time (D-20), still runs today. */
-export const accessTo = (until: string, paid: boolean, now = Date.now()) => longDate(paid ? Math.max(Date.parse(until) - DAY, now) : until);
+export const accessTo = (until: string, paid: boolean, now = Date.now(), lock?: string) =>
+  longDate(paid ? Math.max(lastPaidAt(until, lock), now) : until);
 
 /** The last day of `months` paid from `from`. As in the database, 31 January and a month is the end of February. */
 export function lastPaidDay(from: Date, months: number): Date {
@@ -50,7 +79,7 @@ type Price = { amount_kobo: number; months: number };
 const each = (price: Price) => naira(price.amount_kobo) + (price.months === 1 ? ' a month' : ` every ${price.months} months`);
 
 /** M-47, M-54, N-99, N-100: the hero's status in capitals, and the line under the price. */
-export function membershipStatus(m: Membership | undefined, price: Price | null, now = Date.now(), timeZone = 'Africa/Lagos'): { word: string; line: string; big?: Big } {
+export function membershipStatus(m: Membership | undefined, price: Price | null, now = Date.now(), timeZone = 'Africa/Lagos', lock?: string): { word: string; line: string; big?: Big } {
   if (!m) return { word: '…', line: '' };
   const sub = m.subscription;
   if (!sub) {
@@ -70,7 +99,7 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       if (sub.current_period_end && Date.parse(sub.current_period_end) < now && sub.next_charge_at) {
         return { word: 'ACTIVE', line: `Your ${due} was due on ${longDate(sub.current_period_end)}. You have until ${longDate(sub.next_charge_at)} to pay.` };
       }
-      return { word: 'ACTIVE', line: sub.current_period_end ? `Paid up to ${paidUpTo(sub.current_period_end)}.` : '' };
+      return { word: 'ACTIVE', line: sub.current_period_end ? `Paid up to ${paidUpTo(sub.current_period_end, lock)}.` : '' };
     case 'trialing': {
       const ends = sub.trial_ends_at;
       // MT-05: they were here before the group had a price. Nothing is charged unless they pay.
@@ -113,7 +142,7 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       return { word: 'PAUSED', line: 'Your membership is paused.' };
     case 'cancelled': {
       const until = sub.current_period_end ?? sub.trial_ends_at;
-      return { word: 'CANCELLED', line: until ? `Your access runs to ${accessTo(until, Boolean(sub.current_period_end), now)}. No more payments.` : 'No more payments.' };
+      return { word: 'CANCELLED', line: until ? `Your access runs to ${accessTo(until, Boolean(sub.current_period_end), now, lock)}. No more payments.` : 'No more payments.' };
     }
     default:
       return { word: 'NOT ACTIVE', line: '' };
@@ -136,12 +165,14 @@ export function waitingLine(createdAt: string, timeZone: string, now = Date.now(
 export const SENT_ALREADY = 'If you’ve already sent the money, don’t pay again: this page shows it when it arrives.';
 
 /** M-52: what a first payment buys and when, said above Pay. FREE-DAYS (Muheez): paid in the free days, the months start when those end. */
-export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null, trialDays?: number): string[] {
+export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null, trialDays?: number, lock?: string): string[] {
   const one = price.months === 1;
   const tenDays = trialDays ? `${trialDays} days` : 'free days';
   // `waiting`: before the first check-in, when their free days would end if they started today.
   const free = !sub && waiting ? waiting : sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
-  const bought = `${one ? 'month starts' : `${price.months} months start`} ${free ? `on ${longDate(free)}` : 'today'} and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(free ? new Date(free) : now, price.months))}`;
+  // PAID-UP-TO: after free days, the paid months start the day after the last free day and run to the last day whose lock the
+  // paid time reaches (free days that end at the 11pm lock on 10 January: 11 January to 10 February).
+  const bought = `${one ? 'month starts' : `${price.months} months start`} ${free ? `on ${longDate(lastPaidAt(free, lock) + DAY)}` : 'today'} and ${one ? 'runs' : 'run'} to ${longDate(free ? lastPaidAt(lastPaidDay(new Date(free), price.months).getTime() + DAY, lock) : lastPaidDay(now, price.months))}`;
   return [
     ...(free && !sub ? [`You don’t have to pay yet: your ${tenDays} start at your first check-in. If you pay now, you keep them.`] : free ? [`You don’t have to pay yet: your ${tenDays} run to ${longDate(free)}. If you pay now, you keep them, and your month starts when they end.`] : []),
     `Pay ${naira(price.amount_kobo)} today and your ${bought}.${free && !sub ? ' If your first check-in is after today, both dates move on.' : ''} This payment can’t be refunded if you leave early.`,

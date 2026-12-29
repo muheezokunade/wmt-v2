@@ -1,3 +1,5 @@
+import { dayKey } from './dayKey';
+
 /**
  * One way to write a time of day across the app (UI audit 6 Dec, finding 20): "4:00pm", lowercase,
  * no space, minutes always shown. Midnight stays "midnight" where a deadline says it.
@@ -49,7 +51,7 @@ export function formatDateTimeIn(at: Date, timeZone?: string, weekday = true): s
  * order, and the browser's clock isn't the member's).
  */
 export function formatRecentIn(at: Date, timeZone?: string, now: Date = new Date()): string {
-  const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const key = (d: Date) => dayKey(d, timeZone);
   const days = Math.round((Date.parse(`${key(now)}T00:00:00Z`) - Date.parse(`${key(at)}T00:00:00Z`)) / 86_400_000);
   if (days >= 0 && days < 7) {
     return `${new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short' }).format(at)} ${formatTimeIn(at, timeZone)}`;

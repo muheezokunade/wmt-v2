@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
@@ -64,7 +65,7 @@ export const missedDayName = (day: string) =>
 /** "9:34pm", with its date when that isn't the missed day's: "12:10am Wed 23 Dec". */
 export function clockOn(at: string, page: Pick<MissedDayPage, 'day' | 'time_zone'>): string {
   const time = new Date(at);
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: page.time_zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(time);
+  const date = dayKey(time, page.time_zone);
   return `${formatTimeIn(time, page.time_zone)}${date === page.day ? '' : ` ${missedDayName(date)}`}`;
 }
 
