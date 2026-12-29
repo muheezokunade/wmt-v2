@@ -18,6 +18,11 @@ begin
 end;
 $$;
 
+select pg_temp.af_unpatch('public.admin_members(uuid, boolean)',
+$n$            select floor(avg(dr.pct) filter (where dr.status in ('perfect', 'met')
+                                               or (dr.status = 'missed' and not private.compulsory_left(dr))))::int as avg7,   -- ADMIN-FORM$n$,
+$o$            select floor(avg(dr.pct) filter (where dr.status in ('perfect', 'met', 'missed')))::int as avg7,$o$);
+
 select pg_temp.af_unpatch('public.missed_day_page(uuid, date, uuid)',
 $n$  -- PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form, with no %, counts or list.
   if private.compulsory_left(r) then
