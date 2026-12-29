@@ -193,19 +193,23 @@ select is((select amount_kobo from public.payments where reference = 'plans01-tr
 
 -- Claude 1's review: a payment from before the plans (no plan_id) that is charged back takes back one month, not the
 -- 12 of the plan she is on by then.
+-- Her time ends in the middle of a month: 14 months from 29, 30 or 31 December 2026 is 29 February 2028, a month's last
+-- day, and a month back from there is 31 January, not 29.
+create function pg_temp.mid(p_months integer) returns timestamptz language sql stable as $$
+  select date_trunc('month', now()) + make_interval(months => p_months, days => 14) $$;
 insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
 values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000c1', pg_temp.plan_of(3), 'active',
-        now() - interval '10 days', now() + interval '14 months', now() + interval '14 months')
+        now() - interval '10 days', pg_temp.mid(14), pg_temp.mid(14))
 on conflict do nothing;
 update public.subscriptions set plan_id = pg_temp.plan_of(3), current_period_start = now() - interval '10 days',
-       current_period_end = now() + interval '14 months', next_charge_at = now() + interval '14 months'
+       current_period_end = pg_temp.mid(14), next_charge_at = pg_temp.mid(14)
  where user_id = '91a00000-0000-4000-8000-0000000000c1';
 insert into public.payments (space_id, user_id, reference, amount_kobo, currency, kind, status, paid_at, verified_at, paystack_id)
 values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000c1', 'plans01-old-december', 500000, 'NGN', 'membership',
         'success', now() - interval '20 days', now() - interval '20 days', 910001);
 select is(public.apply_payment_reversal('plans01-old-december', 'chargeback', 500000), 'applied', 'PLANS-01: an old N5,000 payment is charged back');
 select is((select current_period_end from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000c1'),
-  now() + interval '14 months' - interval '1 month', 'PLANS-01: it takes back one month, not her 3-month plan''s three');
+  pg_temp.mid(14) - interval '1 month', 'PLANS-01: it takes back one month, not her 3-month plan''s three');
 
 -- Switched off again (Reviewer, decision 3): a move already chosen is ignored; she renews monthly.
 insert into auth.users (id, email) values ('91a00000-0000-4000-8000-0000000000a7', 'plans-g@example.test');
