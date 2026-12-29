@@ -243,7 +243,7 @@ export function FamilyPanel() {
                   <Button disabled={busy} aria-label={`Nudge ${name}`} onClick={() => void nudge(m.userId)}>Nudge</Button>
                 ) : status === 'quiet' ? (
                   <Button disabled={busy} aria-label={`Check in with ${name}`} onClick={() => void nudge(m.userId)}>Check in</Button>
-                ) : typeof st?.pct === 'number' && status !== 'paused' && (
+                ) : typeof st?.pct === 'number' && status !== 'paused' && status !== 'none' && (
                   <span className={status === 'onTrack' ? `${s.pct} ${s.good}` : s.pct}>{st.pct}%</span>
                 )}
               </li>

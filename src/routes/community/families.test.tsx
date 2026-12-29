@@ -52,6 +52,29 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Your buddy').closest('li')?.textContent).toContain('Zainab');
   });
 
+  it('FAMILY-FIRST-TICK (Reviewer #830 18:10, item 5): at 0% before any tick, "No ticks yet" with no %; 40% is "Not yet on track"', async () => {
+    const view = renderApp('/community/family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: null,
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 0, quiet_days: null },
+        { user_id: others[0]!.userId, first_name: 'Abdullah', me: false, buddy: false, pct: 0, quiet_days: 0 },
+        { user_id: others[1]!.userId, first_name: 'Yusuf', me: false, buddy: false, pct: 40, quiet_days: 0 },
+      ],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), []);
+    const rows = within(await screen.findByRole('list', { name: 'Family members' })).getAllByRole('listitem');
+    const row = (name: string) => rows.find((r) => r.textContent?.includes(name))!;
+    expect(within(row('Abdullah')).getByText('No ticks yet')).toBeTruthy();
+    expect(row('Abdullah').textContent).not.toContain('0%');
+    expect(rows[0]!.textContent).toContain('No ticks yet');
+    expect(within(row('Yusuf')).getByText('Not yet on track')).toBeTruthy();
+    expect(row('Yusuf').textContent).toContain('40%');
+    expect(screen.queryByText(/this week\. The family target/)).toBeNull();
+  });
+
   it('FAMILY-MUST: at 80% or more with a MUST action open, the % says so, with a Nudge', async () => {
     const user = userEvent.setup();
     vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
