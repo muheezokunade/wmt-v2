@@ -1,4 +1,5 @@
--- UNDO WEDNESDAY (Reviewer, #830 28 Dec 16:16): takes Wednesday 30 December's release back, highest number first, by calling
+-- UNDO WEDNESDAY (Reviewer, #830 28 Dec 16:16): takes "Wednesday's release" back (it goes out on Thursday 31 December at
+-- 00:30 Lagos, Reviewer 29 Dec 09:42; the name stays), highest number first, by calling
 -- each update's own undo (none is copied here). Runs only by hand, with Muheez, staging first:
 --
 --   On production, by go-live's oneoff step (a file name in scripts/oneoff/, no variables), in this order:
@@ -19,8 +20,8 @@
 --   1. The app goes back first, so nothing on a phone calls what this takes away. scripts/undo-wednesday/app-back.sh makes
 --      that branch from main (everything or solah); scripts/undo-wednesday/app-prove.sh proves it builds, passes its tests
 --      and names only functions the database has, before this page and after it. Deploy it, then run this page.
---      everything: the Pages site and the coach Worker go back to the deployment from before Wednesday 23:10 (main as it
---        was then). The app then reads only what this leaves.
+--      everything: the Pages site and the coach Worker go back to the deployment from before the release at 00:30 on
+--        Thursday 31 December (main as it was then, with the sign-in release of 29 December). The app then reads only what this leaves.
 --      solah: at least src/lib/history.ts and src/lib/adminMissed.ts (#987's undo names them: they call my_day_results and
 --        admin_day_pcts, which go), with the rest of #992's and #998's screens; and #988's words, or Terms, Welcome and Our
 --        rules keep saying the prayers stand apart from 1 January. app-back.sh takes #988 back whole (in Terms only #988's
