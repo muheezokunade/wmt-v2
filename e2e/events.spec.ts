@@ -97,3 +97,21 @@ test('EVENTS: white buttons on the website keep dark text in Dusk', async ({ pag
   expect(colours.map((c) => c.text)).toContain('Join WMT');
   for (const c of colours) expect(c.colour, c.text).not.toBe('rgb(255, 255, 255)');
 });
+
+// MENU-SOLID (Muheez, 29 Dec): in Dusk (every evening) the phone menu was see-through on an event's page, with the page's words
+// behind its own and a white button with white words. It is the same solid white sheet in every look.
+for (const look of ['plain', 'dawn', 'dusk']) {
+  test(`MENU-SOLID: the phone menu is solid, and its button can be read, in ${look}`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width >= 720, 'the menu button is only on phones');
+    await page.addInitScript((value) => localStorage.setItem('wmt.look', value), look);
+    await page.goto('/dev/events');
+    await page.evaluate((value) => { document.documentElement.dataset.look = value; }, look);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Menu' });
+    await expect(sheet).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(sheet.getByRole('link', { name: 'How it works' })).toHaveCSS('color', 'rgb(23, 26, 32)');
+    const join = sheet.getByRole('link', { name: /^Join WMT 2027$|^Open/ });
+    await expect(join).toHaveCSS('background-color', 'rgb(23, 26, 32)');
+    await expect(join).toHaveCSS('color', 'rgb(255, 255, 255)');
+  });
+}
