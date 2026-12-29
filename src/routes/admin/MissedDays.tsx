@@ -14,7 +14,8 @@ import { lateThisWeek } from '../../lib/lateTicks';
 import { ClearOwedSheet } from './ClearOwedSheet';
 import { MissItemDetail, SeeDay } from './MissItemDetail';
 import { useMissedDays } from '../../lib/undoMissed';
-import { KIND, scored, shortDay, WHY } from './missedWords';
+import { KIND, missedHeading, shortDay } from './missedWords';
+import { blockedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Admin.module.css';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -71,6 +72,9 @@ export function Component() {
   const queue = useMissedQueue(space.id);
   // WHY-MISSED: the reason, from the admins' own list of missed days (31 days). Without it a row reads as before.
   const missedRead = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin');
+  // ADMIN-WORDS: the Members screen's own list (Admin home reads the same), so "can't tick" is the number Members shows.
+  const membersRead = useAdminMembers(space.id, space.role === 'owner' || space.role === 'admin');
+  const blocked = membersRead.data ? blockedCount(membersRead.data) : null;
   const missedDays = missedRead.data?.missed;
   // SYNC-LATER part B: ticks that reached us after their day's lock (by the phone's own clock), newest first.
   const late = missedRead.data?.late ?? [];
@@ -195,10 +199,11 @@ export function Component() {
               {plural(count('reflection_note'), 'voice note')} · {plural(count('buddy_note'), 'buddy note')} · {plural(count('donation'), 'donation')}
             </div>
           </div>
+          {/* ADMIN-WORDS: how many people can't tick (the Members screen's own "Blocked"), then the things overdue. */}
           <div className={s.tile}>
-            <div className={s.tileLabel}>OVERDUE</div>
-            <div className={s.tileNum}>{overdue.length}</div>
-            <div className={s.tileLine}>ticking blocked for these members</div>
+            <div className={s.tileLabel}>CAN’T TICK</div>
+            <div className={s.tileNum}>{blocked ?? '—'}</div>
+            <div className={s.tileLine}>{blocked === 1 ? 'member' : 'members'} · {plural(overdue.length, 'thing')} overdue</div>
           </div>
           <div className={s.tile}>
             <div className={s.tileLabel}>BLOCKED 3 DAYS RUNNING</div>
@@ -253,7 +258,7 @@ export function Component() {
                   <span className={s.itemBody}>
                     <span className={s.itemName}>{g.name}</span>
                     <span className={s.itemLine} style={{ display: 'block' }}>
-                      Missed {shortDay(g.day)}{scored(g.pct)}{why ? `: ${WHY[why]}` : ''} · {plural(g.items.length, 'item').replace(' ', '\u00a0')}
+                      {missedHeading(g.day, g.pct, why)} · {plural(g.items.length, 'item').replace(' ', '\u00a0')}
                     </span>
                   </span>
                 </h2>

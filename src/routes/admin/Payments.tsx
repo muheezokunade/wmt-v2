@@ -233,10 +233,12 @@ const FILTERS: Array<[PaymentFilter, string]> = [
 const PAGE = 20;
 const TONE = { bad: s.bad, warn: s.warn, ok: s.ok, quiet: s.quiet };
 
-export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false, testMode = false, sortOut, plans, lock }: {
+export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false, testMode = false, sortOut, plans, lock, priced = false }: {
   data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void; longPlans?: boolean;
   /** PAID-UP-TO: the group's lock, so "Paid up to" names the same day as the member's own page. */
   lock?: string;
+  /** ADMIN-WORDS: the group has a paid plan, so a member with none hasn't started their free days yet. */
+  priced?: boolean;
   /** REFUND-UI: Paystack test keys, where the app can refund. Off (live) unless told otherwise. */
   testMode?: boolean;
   /** Last night's check with Paystack. */
@@ -275,7 +277,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
   const wanted = search.trim().toLowerCase();
   const lastPaid = new Map<string, string>();
   for (const payment of data.payments) if (payment.user && payment.status === 'success' && !lastPaid.has(payment.user)) lastPaid.set(payment.user, payment.recorded_at);
-  const standings = data.members.map((item) => ({ item, at: memberStanding(item, formatDate, undefined, lock) }));
+  const standings = data.members.map((item) => ({ item, at: memberStanding(item, formatDate, undefined, lock, priced) }));
   const attention = standings.filter(({ at }) => at.tone === 'bad' || at.tone === 'warn').length;
   const members = standings.filter(({ item }) => item.name.toLowerCase().includes(wanted)
     || data.payments.some((payment) => payment.user === item.id && payment.reference.toLowerCase().includes(wanted)))
@@ -375,7 +377,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
       {member && <section ref={detail} className={s.member} key={member.id} aria-label={member.name + ' payments'}>
         <div className={s.back}><TextButton onClick={() => navigate(-1)}>Back to the list</TextButton></div>
         <h2>{member.name}</h2>
-        {(({ word, tone, fact }) => <><p className={TONE[tone]}>{word}</p>{fact && <p>{fact}</p>}</>)(memberStanding(member, formatDate, undefined, lock))}
+        {(({ word, tone, fact }) => <><p className={TONE[tone]}>{word}</p>{fact && <p>{fact}</p>}</>)(memberStanding(member, formatDate, undefined, lock, priced))}
         {member.membership === 'deactivated' && member.paid_until && Date.parse(member.paid_until) > Date.now() && <p>Nothing is charged while they’re inactive. The paid time they had left is kept for when they come back.</p>}
         {paying(member) && member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
         {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} coming={onItsWay(payments)} />}
@@ -447,7 +449,8 @@ export function Component() {
           <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans}
             testMode={usesTestPayments(import.meta.env.VITE_PAYSTACK_PUBLIC_KEY)}
             sortOut={{ report: reconciliation.data, failed: reconciliation.isError, retrying: reconciliation.isFetching, onRetry: () => { void reconciliation.refetch(); } }}
-            plans={longPlans && <MemberPlans spaceId={space.id} owner={space.role === 'owner'} />} lock={lock} />
+            plans={longPlans && <MemberPlans spaceId={space.id} owner={space.role === 'owner'} />} lock={lock}
+            priced={(planChoices.data?.plans.length ?? 0) > 0} />
         </>
           : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}
   </>;

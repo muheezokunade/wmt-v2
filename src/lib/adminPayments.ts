@@ -278,7 +278,7 @@ export const oldExitCharges = <T extends { amount: number; voice_notes: number }
 export type MemberStanding = { word: string; tone: 'bad' | 'warn' | 'ok' | 'quiet'; fact: string; rank: number };
 
 /** A member's line in the list: the status, how it's coloured, the date that matters, and where it sorts. */
-export function memberStanding(member: PaymentMember, date: (iso: string) => string, now = Date.now(), lock?: string): MemberStanding {
+export function memberStanding(member: PaymentMember, date: (iso: string) => string, now = Date.now(), lock?: string, priced = false): MemberStanding {
   const until = member.paid_until;
   if (member.membership !== 'active') return { word: paymentLabel(member.membership), tone: 'quiet', fact: '', rank: 5 };
   switch (member.subscription) {
@@ -287,7 +287,10 @@ export function memberStanding(member: PaymentMember, date: (iso: string) => str
     case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(paidTo(until, now, lock))}` : '', rank: 2 };
     case 'active': return { word: 'Paid', tone: 'ok', rank: 3,
       fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid up to ${date(paidTo(until, now, lock))}` : '' };
-    case null: case 'ended': return { word: 'No paid plan', tone: 'quiet', fact: '', rank: 4 };
+    // ADMIN-WORDS (Reviewer, #830 29 Dec 17:52): where the group has a paid plan, nobody has no plan at all: their free days
+    // start at their first tick (start_trial), so until then they haven't started. "No paid plan" read as not paying.
+    case null: return { word: priced ? 'Free days not started' : 'No paid plan', tone: 'quiet', fact: '', rank: 4 };
+    case 'ended': return { word: 'No paid plan', tone: 'quiet', fact: '', rank: 4 };
     default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid up to ${date(paidTo(until, now, lock))}` : '', rank: 3 };
   }
 }

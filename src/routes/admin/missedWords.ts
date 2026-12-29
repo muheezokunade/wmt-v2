@@ -7,6 +7,11 @@ export const shortDay = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** " (scored 90%)": "Missed · 90%" read as if both could not be true (N-114). */
 export const scored = (pct: number | null) => (pct === null ? '' : ` (scored ${pct}%)`);
+/** "Missed Fri 1 Jan (scored 33%): not enough was done". ADMIN-WORDS (Reviewer, #830 29 Dec 17:52): a day with nothing ticked
+ *  says so, as its own page does ("Nothing was ticked"), not "(scored 0%): not enough was done". */
+export const missedHeading = (day: string, pct: number | null, why?: MissedReason | null) =>
+  why === 'under' && pct === 0 ? `Missed ${shortDay(day)}: nothing was ticked`
+    : `Missed ${shortDay(day)}${scored(pct)}${why ? `: ${WHY[why]}` : ''}`;
 /** WHY-MISSED: why the day closed as missed, as the close decided it. An admin reads that a MUST was left open, never which. */
 // PRAYERS-APART: 'compulsory' from the start date, for an own MUST or a prayer alike; 'prayer' is only ever the member's.
 export const WHY: Record<MissedReason, string> = { must: 'a MUST was left open', overdue: 'something was overdue', under: 'not enough was done',
