@@ -42,7 +42,7 @@ export function QuranSimulator({ start, place: logged, pace: real }: {
         <p className={sim.simLine}>This reading would finish</p>
         <p className={sim.simBig}>{finish ? `About ${shortDay(finish)}` : 'Not at this pace'}</p>
         <p className={sim.simLine}>if you keep {keepWords(keep / 10)}.{finishAll && keep < 10 ? ` ${shortDay(finishAll)} if you keep every day.` : ''}</p>
-        <p className={sim.simNote}>From page {shown(place)} of {MUSHAF_PAGES}, what you’ve logged.</p>
+        <p className={sim.simNote}>{place > 0 ? `From page ${shown(place)} of ${MUSHAF_PAGES}, what you’ve logged.` : 'From the start of a new reading.'}</p>
       </section>
 
       <label className={s.label} htmlFor="q-keep">How often you keep it</label>
