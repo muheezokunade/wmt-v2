@@ -38,7 +38,7 @@ const GOAL: Goal = {
 const reason = 'My new shift starts at 6am on weekdays.';
 const shape = (a: Goal['actions'][number]) => requests.shapeOf(a);
 
-function open(path: string, mine: requests.MyActionRequest[] = []) {
+function open(path: Parameters<typeof renderApp>[0], mine: requests.MyActionRequest[] = []) {
   const view = renderApp(path);
   view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, MARCH), [GOAL]);
   view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, monthStart(MID_MONTH)), [GOAL]);

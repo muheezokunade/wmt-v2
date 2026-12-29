@@ -100,7 +100,7 @@ export function Component() {
     );
   }
 
-  const fromSim = simulated?.actionId === action.id && typeof simulated.amount === 'number' ? simulated.amount : null;
+  const fromSim = simulated && simulated.actionId === action.id && typeof simulated.amount === 'number' ? simulated.amount : null;
   const edited = draft ?? { ...action, ...(fromSim !== null ? { amount: fromSim } : {}) };
   const before = shapeOf(action);
   const after = shapeOf(edited);
