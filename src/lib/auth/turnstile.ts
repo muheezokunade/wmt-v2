@@ -62,6 +62,9 @@ function loadTurnstile(): Promise<TurnstileApi> {
 /** A token is good for 300 s at Cloudflare; use a prepared one only well inside that. */
 export const FRESH_MS = 270_000;
 
+/** A check that has run this long without asking for a tick has hung (a phone that slept, a dropped connection). */
+export const STUCK_MS = 30_000;
+
 /** Told to the screen when Cloudflare wants a click, and again once it's done. */
 export const INTERACTIVE_EVENT = 'wmt:turnstile-interactive';
 function announce(needed: boolean) {
@@ -91,8 +94,19 @@ function makeSlot(): HTMLElement {
 }
 
 type Waiter = { resolve: (token: string) => void; reject: (error: Error) => void };
-type Warm = { api: TurnstileApi; id: string; slot: HTMLElement; ready: { token: string; at: number } | null; waiters: Waiter[] };
+/** `since`: when the check that is running now began, or null when none is. `asking`: it's waiting for the member's tick. */
+type Warm = { api: TurnstileApi; id: string; slot: HTMLElement; ready: { token: string; at: number } | null; waiters: Waiter[]; since: number | null; asking: boolean };
 let warm: Warm | null = null;
+
+/** Ask Cloudflare for the next token. */
+function checkAgain(w: Warm) {
+  try {
+    w.api.reset?.(w.id);
+    w.since = Date.now();
+  } catch {
+    // Cloudflare refreshes it on its own.
+  }
+}
 
 function dropWarm(why: string) {
   if (!warm) return;
@@ -121,16 +135,13 @@ export function prepareCaptcha(): () => void {
     .then((api) => {
       if (cancelled || warm) return;
       const slot = makeSlot();
-      const state: Warm = { api, id: '', slot, ready: null, waiters: [] };
+      const state: Warm = { api, id: '', slot, ready: null, waiters: [], since: Date.now(), asking: false };
       const deliver = (token: string) => {
+        state.since = null;
         const waiter = state.waiters.shift();
         if (waiter) {
           waiter.resolve(token);
-          try {
-            api.reset?.(state.id);
-          } catch {
-            // The next token comes when Cloudflare refreshes it.
-          }
+          checkAgain(state);
         } else {
           state.ready = { token, at: Date.now() };
         }
@@ -141,10 +152,18 @@ export function prepareCaptcha(): () => void {
           action: 'sign-in-code',
           appearance: 'interaction-only',
           'refresh-expired': 'auto',
-          ...interactiveCallbacks,
+          'before-interactive-callback': () => {
+            state.asking = true;
+            announce(true);
+          },
+          'after-interactive-callback': () => {
+            state.asking = false;
+            announce(false);
+          },
           callback: deliver,
           'expired-callback': () => {
             state.ready = null;
+            state.since = null; // the phone may have slept: the tap asks again
           },
           'error-callback': () => {
             state.ready = null;
@@ -152,6 +171,7 @@ export function prepareCaptcha(): () => void {
           },
           'timeout-callback': () => {
             state.ready = null;
+            state.since = null;
           },
         });
         warm = state;
@@ -180,11 +200,7 @@ export async function captchaToken(action = 'sign-in-code'): Promise<string | un
     if (w.ready && Date.now() - w.ready.at < FRESH_MS) {
       const { token } = w.ready;
       w.ready = null;
-      try {
-        w.api.reset?.(w.id); // the next token, for a resend or a retry
-      } catch {
-        // Cloudflare refreshes it on its own.
-      }
+      checkAgain(w); // the next token, for a resend or a retry
       return token;
     }
     w.ready = null;
@@ -204,14 +220,14 @@ export async function captchaToken(action = 'sign-in-code'): Promise<string | un
         },
       };
       w.waiters.push(waiter);
-      try {
-        w.api.reset?.(w.id); // a stale or missing token: ask for a fresh one now
-      } catch {
-        // Cloudflare refreshes it on its own.
-      }
+      // CODE-WAIT (Muheez, 29 Dec: "sending" for about 40 seconds): a reset here threw away the check that was already
+      // running and began again from nothing. Ask for a new one only when none is running, or it has hung.
+      if (w.since === null || (!w.asking && Date.now() - w.since > STUCK_MS)) checkAgain(w);
     });
   }
   const api = await loadTurnstile();
+  // Tapped while the script was still loading: the screen's own check has begun by now, so wait for that one.
+  if (warm && action === 'sign-in-code') return captchaToken(action);
   return new Promise<string>((resolve, reject) => {
     const slot = makeSlot();
     let id: string | undefined;
