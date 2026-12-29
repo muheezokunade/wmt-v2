@@ -1,3 +1,4 @@
+import { prayerLocationKey } from '../../lib/prayerLocation';
 import { finishLater, onboardingKey } from '../../lib/onboarding';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -440,6 +441,36 @@ describe('Today (D-02)', () => {
     });
     expect(await screen.findByText(/Prayer times from 2027-03-09: today.s couldn.t load/)).toBeTruthy();
   });
+
+  // PLACE-NOT-FOUND (Reviewer #830 16:12): a city the service can't find says so; offline keeps today's words.
+  it.each([
+    ['a city it can\'t find', () => Promise.resolve(Response.json({ code: 400, data: 'Unable to find the city.' }, { status: 400 })), /We can.t find prayer times for Lagoss\. Check your city in Settings\./],
+    ['offline', () => Promise.reject(new TypeError('Failed to fetch')), /Prayer times couldn.t load\. They.ll show when you.re back online\./],
+  ])('PLACE-NOT-FOUND: %s', async (_, answer, words) => {
+    vi.stubGlobal('fetch', (url: string) => (String(url).includes('aladhan') ? answer() : Promise.reject(new Error('not in this test'))));
+    const view = open(day());
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: 'Lagoss', prayer_country: 'Nigeria', prayer_method: 3,
+    });
+    const note = await screen.findByText((_, el) => el?.tagName === 'P' && words.test(el.textContent ?? ''), {}, { timeout: 5000 });
+    if (String(words).includes('Settings')) expect(note.querySelector('a')?.getAttribute('href')).toBe('/you/settings');
+    vi.unstubAllGlobals();
+  }, 10_000);
+
+  it('PLACE-NOT-FOUND: a place from "Use my location" has no city to correct, so it keeps the usual line (Reviewer 17:03)', async () => {
+    vi.stubGlobal('fetch', (url: string) => (String(url).includes('aladhan')
+      ? Promise.resolve(Response.json({ code: 400, data: 'Unable to find the place.' }, { status: 400 })) : Promise.reject(new Error('not in this test'))));
+    const view = open(day());
+    view.queryClient.setQueryData(prayerLocationKey(TEST_USER.id), { lat: 6.45, lng: 3.39, label: 'Near you', tz: null });
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: null, prayer_country: null, prayer_method: 3,
+    });
+    expect(await screen.findByText(/Prayer times couldn.t load\. They.ll show when you.re back online\./, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByText(/We can.t find prayer times/)).toBeNull();
+    vi.unstubAllGlobals();
+  }, 10_000);
 
   it('keeps unsent ticks for the right member and day only', () => {
     act(() => {

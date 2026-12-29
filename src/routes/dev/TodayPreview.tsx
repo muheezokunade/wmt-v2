@@ -26,6 +26,8 @@ import { monthRecapKey, reviewMonthFor } from '../../lib/monthReview';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
+import { salahFlagKey } from '../../lib/salahAlerts';
+import { notificationSettingsKey } from '../../lib/notificationTopics';
 import { addDays } from '../../lib/excused';
 
 /**
@@ -247,6 +249,11 @@ export function TodayPreview() {
     if (located === 'late') {
       void qc.fetchQuery({ queryKey: prayerLocationKey(USER.id), queryFn: () => new Promise((done) => { window.setTimeout(() => done(DEV_LOCATION), 1500); }) });
     } else qc.setQueryData(prayerLocationKey(USER.id), located === null ? null : DEV_LOCATION);
+    // SALAH-ALERTS (Reviewer #830 28 Dec 17:12): the flag is seeded like everything else, so nobody signed out asks for it (a 401).
+    // Off, or on with ?salah=on.
+    qc.setQueryData(salahFlagKey(SPACE.id), new URLSearchParams(window.location.search).get('salah') === 'on');
+    // With the card drawn (?salah=on, off or blocked), no topic is turned off: it asks for none.
+    qc.setQueryData(notificationSettingsKey(USER.id), new Set<string>());
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
     // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
@@ -378,9 +385,17 @@ export function TodayPreview() {
       id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
       ...(new URLSearchParams(window.location.search).has('nocity')
         ? { prayer_city: null, prayer_country: null, prayer_method: null }
-        : { prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 }),
+        : { prayer_city: params.get('prayer') === 'lost' ? 'Lagoss' : 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 }),
       deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
+    // PLACE-NOT-FOUND: ?prayer=lost, a misspelt city that the prayer-times service doesn't know (a 400, as for a city it
+    // can't find). Only the preview's own fetch of times is answered here.
+    if (params.get('prayer') === 'lost') {
+      const real = window.fetch.bind(window);
+      window.fetch = (input, init) => (String(input instanceof Request ? input.url : input).includes('aladhan.com')
+        ? Promise.resolve(Response.json({ code: 400, status: 'BAD_REQUEST', data: 'Unable to find the city.' }, { status: 400 }))
+        : real(input, init));
+    }
     return qc;
   });
   const [coach] = useState(() => {

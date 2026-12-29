@@ -38,3 +38,22 @@ bash await-tail.sh <(probe 123 2 | filter) fixture
 curl() { printf '200'; }
 export -f curl
 if bash await-tail.sh <(probe 123 2 | filter) fixture >/dev/null; then exit 1; fi
+
+# SALAH-QUEUE: a queued run keeps only its numbers, CPU and outcome; 150 needs every group once, under 9 ms, in 3 minutes.
+qtrace() {
+  jq -nc --arg tag "$1" --argjson offset "$2" --argjson cpu "$3" --argjson last "$4" \
+    '{event:{batchSize:1,queue:"wmt-salah-runs-staging"},cpuTime:$cpu,outcome:"ok",
+      logs:[{message:["notify queued run: private fixture"]},{message:[({drill:$tag,offset:$offset,sent:3,first:1000,last:$last}|tojson)]}]}'
+}
+one=$(qtrace 123 3 4 2000 | filter)
+[[ "$(jq -c . <<< "$one")" == '{"queued":true,"offset":3,"sent":3,"first":1000,"last":2000,"cpuMs":4,"ok":true}' ]]
+if grep -q fixture <<< "$one"; then exit 1; fi
+[[ -z "$(qtrace 999 3 4 2000 | filter)" ]]
+vq() { jq -es --argjson at 1000 -f verify-queue.jq >/dev/null; }
+all=$(for o in $(seq 0 3 147); do qtrace 123 "$o" 8 170000; done | filter)
+vq <<< "$all"
+if for o in $(seq 0 3 147); do qtrace 123 "$o" 9 170000; done | filter | vq; then exit 1; fi
+if for o in $(seq 0 3 147); do qtrace 123 "$o" 8 190000; done | filter | vq; then exit 1; fi
+if { printf '%s\n' "$all"; qtrace 123 0 5 2000 | filter; } | vq; then exit 1; fi
+if for o in $(seq 0 3 144); do qtrace 123 "$o" 8 170000; done | filter | vq; then exit 1; fi
+echo "SALAH-QUEUE: numbers only, every group once, under 9 ms and within 3 minutes passed"

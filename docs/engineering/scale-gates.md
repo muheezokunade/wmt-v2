@@ -39,6 +39,12 @@ Workers Free allows 100,000 requests a day, **10 ms of CPU per invocation (HTTP 
 | Scheduled sender (estimate) | 12 | 7 | 84 |
 | Isolated drill | 9 | 9 measured | 112 estimated |
 
+### Salah alerts at a prayer's minute (SALAH-QUEUE, not yet measured)
+
+Salah alerts all fall due in the same minute for a city, so the sender above would need about 13 minutes for 150 devices. The Reviewer's aim is **150 devices within 3 minutes**, still on the free plan (#830, 27 Dec 01:12). With salah alerts due, the cron's minute puts one "run once" message on the Cloudflare queue `wmt-salah-runs` for every three devices, up to 60. The database counts them (`salah_fanout`) and keeps the day under 2,000 messages, about 6,000 of the free plan's 10,000 operations. Each queued invocation does one ordinary run of three, so its CPU is the 8 ms above. At most 10 run at once (`max_concurrency`), so the database sees at most 10 claims together. Locally, with 1,000 alerts waiting, a claim took 4 to 8 ms. Meanwhile the cron's own run takes the other notices first. No queue, or an error from it, means the minute runs exactly as before.
+
+**The proof:** Staging jobs › `notify-drill` › **150**. It passes only if every synthetic device is delivered within 3 minutes of being queued, none twice, and no queued run reaches 9 ms (`scripts/staging/drill/verify-queue.jq`). If the deploy key can't make the queue, the deploy leaves the queue out and warns: the key needs the account permission for Queues (Edit).
+
 ## What we can prove for $0
 
 Run [F-01](https://github.com/muheezokunade/wmt-v2/issues/254) on a fresh GitHub Actions runner in the public repository. The [workflow](../../.github/workflows/f01-local.yml) starts a local Supabase database. The [harness](../../scripts/load/README.md) replays a compressed Lagos hour with 1,000 synthetic members. Its report measures local database paths, locks, claims and ledger integrity. It cannot establish hosted capacity or delivery time.

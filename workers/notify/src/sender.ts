@@ -16,7 +16,11 @@ export interface Env {
   SEND_ENABLED?: string;
 }
 
-export type Claimed = { id: string; user_id: string; title: string; body: string; url: string; urgent: boolean; devices: Device[] };
+/** kind: 'salah' for a salah alert (SALAH-ALERTS), which lives 20 minutes and offers "Turn off Salah alerts". */
+export type Claimed = { id: string; user_id: string; title: string; body: string; url: string; urgent: boolean; devices: Device[]; kind?: string };
+
+/** SALAH-ALERTS: a salah alert that can't reach the phone within 20 minutes is never shown late (Reviewer, #830 25 Dec 19:26). */
+export const SALAH_TTL = 1200;
 export type Push = typeof sendPush;
 
 // New-style secret keys go in apikey only; a legacy service_role JWT in both headers.
@@ -25,7 +29,7 @@ const headers = (key: string): Record<string, string> =>
     ? { apikey: key, 'Content-Type': 'application/json' }
     : { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 
-async function rpc(env: Env, name: string, args: Record<string, unknown>): Promise<unknown> {
+export async function rpc(env: Env, name: string, args: Record<string, unknown>): Promise<unknown> {
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: headers(env.SUPABASE_SERVICE_KEY),
@@ -54,14 +58,18 @@ type Report = { id: string; sent: boolean; error: string | null; gone: string[] 
  * single-device reminders a run instead of the 15 that one report per notification allowed (A-03).
  * If the report fails, the claims stay "sending" and are reclaimed after 10 minutes.
  */
-export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, synthetic?: Claimed[]): Promise<RunResult> {
+/**
+ * othersFirst (SALAH-QUEUE): the cron's own run takes the other notices before salah alerts while queued runs take the
+ * salah alerts, so everything else keeps moving at prayer time.
+ */
+export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, synthetic?: Claimed[], othersFirst = false): Promise<RunResult> {
   if (env.SEND_ENABLED !== 'true' || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
     return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0, requests: 0, full: false };
   }
   const limit = Math.max(3, Math.min(REQUEST_BUDGET, Math.floor(budget)));
   const keys: VapidKeys = { tokens: new Map(), publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
   // The drill supplies its entire claim in memory. Never fall through to either database RPC.
-  const due = synthetic ?? ((await rpc(env, 'claim_notification_batch', { p_budget: limit })) ?? []) as Claimed[];
+  const due = synthetic ?? ((await rpc(env, 'claim_notification_batch', othersFirst ? { p_budget: limit, p_others_first: true } : { p_budget: limit })) ?? []) as Claimed[];
   const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0, requests: 1, full: false };
   if (due.length === 0) return result;
 
@@ -73,14 +81,15 @@ export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, synthet
       result.full = true;
       break;
     }
-    const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.id });
+    const salah = n.kind === 'salah';
+    const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.id, ...(salah ? { kind: 'salah' } : {}) });
     const gone: string[] = [];
     let delivered = false;
     let error: string | null = null;
     for (const device of n.devices) {
       result.requests += 1;
       try {
-        const status = await push(device, payload, keys, n.urgent);
+        const status = salah ? await push(device, payload, keys, true, undefined, SALAH_TTL) : await push(device, payload, keys, n.urgent);
         if (status === 404 || status === 410) gone.push(device.endpoint);
         else if (status >= 200 && status < 300) delivered = true;
         else error = `HTTP ${status}`;

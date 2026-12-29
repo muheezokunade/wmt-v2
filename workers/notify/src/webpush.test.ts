@@ -64,9 +64,10 @@ describe('VAPID (RFC 8292)', () => {
   });
 });
 
-it('shares VAPID only within one run and origin, never shares encryption', async () => {
+it('keeps VAPID by origin across runs for some hours (Reviewer, 27 Dec 00:11), never shares encryption', async () => {
   const { run } = await import('./sender');
-  const { sendPush } = await import('./webpush');
+  const { sendPush, forgetKeptTokens } = await import('./webpush');
+  forgetKeptTokens();
   const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const point = b64urlEncode(await crypto.subtle.exportKey('raw', keys.publicKey));
   const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_KEY: 'fixture', SEND_ENABLED: 'true',
@@ -87,7 +88,9 @@ it('shares VAPID only within one run and origin, never shares encryption', async
     for (let i = 0; i < 2; i++) expect((await run(env, sendPush)).sent).toBe(1);
     expect(headers[0] === headers[1]).toBe(true);
     expect(headers[0] === headers[2]).toBe(false);
-    expect(headers[0] === headers[3]).toBe(false);
+    // The next run, in the same isolate, uses the token it already signed for that push service.
+    expect(headers[0] === headers[3]).toBe(true);
+    expect(headers[2] === headers[5]).toBe(true);
     expect(new Set(bodies).size).toBe(6);
   } finally { vi.unstubAllGlobals(); }
 });

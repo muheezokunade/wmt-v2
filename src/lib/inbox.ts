@@ -36,6 +36,7 @@ export function useInbox() {
       const { data, error } = await supabase()
         .from('notifications')
         .select('id, kind, title, body, url, read_at, send_after, topic')
+        .neq('kind', 'salah') // SALAH-ALERTS: five a day would bury everything else; they live on the phone only.
         .lte('send_after', new Date().toISOString())
         .order('send_after', { ascending: false })
         .limit(100);
@@ -71,6 +72,7 @@ export function useUnreadCount(): number {
         .from('notifications')
         .select('id', { count: 'exact', head: true })
         .is('read_at', null)
+        .neq('kind', 'salah')
         .lte('send_after', new Date().toISOString());
       if (error) throw error;
       return count ?? 0;

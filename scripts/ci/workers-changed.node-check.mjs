@@ -35,7 +35,9 @@ test('the files Worker is released with the app when it changed or can’t be to
 });
 
 test('every Worker with a production deploy is listed, with the code it is built from', () => {
-  const live = readFileSync('.github/workflows/go-live.yml', 'utf8').match(/deploy --config workers\/(\w+)\/wrangler\.toml --env production/g).map((m) => m.match(/workers\/(\w+)/)[1]);
+  // SALAH-QUEUE: notify deploys the config scripts/workers/notify-config.sh prints ("$notify_config").
+  const live = readFileSync('.github/workflows/go-live.yml', 'utf8').match(/deploy --config (workers\/\w+\/wrangler\.toml|"\$\w+_config") --env production/g)
+    .map((m) => m.match(/workers\/(\w+)/)?.[1] ?? m.match(/\$(\w+)_config/)[1]);
   assert.deepEqual(WORKERS.map((w) => w.name).sort(), ['files', ...live].sort());
   for (const w of WORKERS) assert.ok(w.paths.includes(`workers/${w.name}`) && w.paths.includes('workers/shared'), w.name);
 });
@@ -43,7 +45,7 @@ test('every Worker with a production deploy is listed, with the code it is built
 test('every deploy to production is stamped with its commit', () => {
   for (const file of ['go-live.yml', 'workers.yml']) {
     const text = readFileSync(`.github/workflows/${file}`, 'utf8');
-    for (const line of text.split('\n').filter((l) => /wrangler@\S+ deploy --config workers\/\w+\/wrangler\.toml --env (production|\$\{\{ matrix\.target)/.test(l))) assert.match(line, /--message "commit \$/, `${file}: ${line.trim()}`);
+    for (const line of text.split('\n').filter((l) => /wrangler@\S+ deploy --config (workers\/\w+\/wrangler\.toml|"\$\w+_config") --env (production|\$\{\{ matrix\.target)/.test(l))) assert.match(line, /--message "commit \$/, `${file}: ${line.trim()}`);
   }
 });
 
