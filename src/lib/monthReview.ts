@@ -31,8 +31,15 @@ export function lateFirstMonth(month: string, firstDay: string | null, today: st
 /** "1 day", "2 days" (M-36). */
 export const count = (n: number, one: string) => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
 /** What "on track" and "perfect" mean, without a percentage: each Space sets its own, and whether a missed MUST fails the day. */
-export const onTrackOnly = (mustRule = true) => `On track: you did enough of your actions that day${mustRule ? ', and every MUST' : ''}.`;
-export const onTrackMeans = (mustRule = true) => `${onTrackOnly(mustRule)} Perfect: you did them all.`;
+export const onTrackOnly = (mustRule = true, apart = false, excused = false) => apart
+  ? `On track: all five prayers${excused ? ' (none on excused days)' : ''}, enough of your own actions${mustRule ? ', and every MUST done' : ''}.`
+  : `On track: you did enough of your actions that day${mustRule ? ', and every MUST' : ''}.`;
+/** SAYS-OTHERWISE 4 (Reviewer, c697): from the start date the prayers are in it. `excused`: a sister, whose perfect days on
+ * excused days had no prayer due, so "Perfect" can't say five prayers were done. */
+export const onTrackMeans = (mustRule = true, apart = false, excused = false) =>
+  `${onTrackOnly(mustRule, apart, excused)} ${!apart ? 'Perfect: you did them all.' : excused ? 'Perfect: everything due that day.' : 'Perfect: all five prayers and every action.'}`;
+/** SAYS-OTHERWISE 5: true for everyone, excused days too. */
+export const perfectMeans = (apart = false) => (apart ? 'Perfect: everything due that day.' : 'Perfect: you did all of your actions that day.');
 
 export const monthRecapKey = (spaceId: string, userId: string, month: string) => ['month-recap', spaceId, userId, month] as const;
 
