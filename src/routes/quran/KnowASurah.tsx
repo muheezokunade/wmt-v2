@@ -223,7 +223,7 @@ export function KnowASurahList({ again = 0 }: { again?: number }) {
         <span><span className={s.cardTitle}>Practise</span><span className={s.cardSub}>The questions on their own, any time</span></span><ChevronIcon />
       </Link>}
       {/* FAMILY-GAME: one phone, read out loud. */}
-      {familyGameEnabled && <Link className={`${s.cardRow} ${s.againRow}`} to={`${HOME}/family`}>
+      {import.meta.env.VITE_FAMILY_GAME === 'true' && familyGameEnabled && <Link className={`${s.cardRow} ${s.againRow}`} to={`${HOME}/family`}>
         <span><span className={s.cardTitle}>Family Qur&apos;an night</span><span className={s.cardSub}>Learn a surah together, then play. One phone</span></span><ChevronIcon />
       </Link>}
       {/* Shades, not lines, in the Qur'an pages: one soft card a surah. */}
@@ -316,7 +316,8 @@ function useTodaysReturns(space: string, user?: string) {
 }
 
 // FAMILY-GAME: its own chunk, folded out unless both switches are on.
-const FamilyGame = knowSurahEnabled && import.meta.env.VITE_FAMILY_GAME === 'true' ? lazy(() => import('./FamilyGame').then((m) => ({ default: m.FamilyGamePage }))) : null;
+const familyOn = import.meta.env.VITE_FAMILY_GAME === 'true' && familyGameEnabled;
+const FamilyGame = familyOn ? lazy(() => import('./FamilyGame').then((m) => ({ default: m.FamilyGamePage }))) : null;
 
 export function Component() {
   const { surah } = useParams();
