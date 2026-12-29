@@ -12,3 +12,31 @@
 .nameRow { display: flex; gap: 8px; align-items: center; }
 .nameRow .input { flex: 1; min-width: 0; }
 .add { justify-self: start; margin-top: 8px; }
+/* The night itself: read across a room. */
+.game .big { margin: .25rem 0 .75rem; font-size: 1.5rem; line-height: 1.3; font-weight: 700; }
+.round { display: grid; gap: .75rem; }
+.choices { list-style: none; margin: 0; padding: 0; }
+.choice { width: 100%; border-radius: 18px; background: var(--know-shade); font-size: 1.0625rem; }
+.choice[data-state="picked"] { outline: 2px solid var(--ink); outline-offset: -2px; }
+.choice[data-gone] { opacity: .35; }
+.number {
+  flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--surface); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.countdown { margin: 1.5rem 0; text-align: center; font-size: 4.5rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.steps li {
+  display: grid; place-items: center; height: 2.25rem; border-radius: 12px; background: var(--know-shade);
+  font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-muted);
+}
+.steps li[data-safe] { box-shadow: inset 0 0 0 2px var(--accent); }
+.steps li[data-done] { color: var(--ink); }
+.steps li[data-now] { background: var(--ink); color: var(--surface); }
+.helps { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
+.call { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0; padding: .75rem 1rem;
+  border-radius: 18px; background: var(--know-shade); font-weight: 600; font-variant-numeric: tabular-nums; }
+.board { list-style: none; margin: 0; padding: 0; display: grid; gap: .375rem; }
+.board li { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 1rem; border-radius: 18px; background: var(--know-shade); font-size: 1.0625rem; }
+.points { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ask { display: grid; gap: .75rem; padding: 1rem; border-radius: 18px; background: var(--know-shade); }
+.endGame { justify-self: center; margin-top: .5rem; }
