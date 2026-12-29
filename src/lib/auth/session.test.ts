@@ -5,7 +5,7 @@ import { SignInError, sendCode, signInWithGoogle } from './session';
 // Auth's hourly budget and Resend Free's daily one). These checks are about telling its failures apart
 // and not spending the allowance on retries that can't help.
 const signInWithOtp = vi.fn();
-const signInWithOAuth = vi.hoisted(() => vi.fn(async (_: { provider: string; options: { redirectTo: string; queryParams?: Record<string, string> } }) => ({ error: null })));
+const signInWithOAuth = vi.hoisted(() => vi.fn<(asked: { provider: string; options: { redirectTo: string; queryParams?: Record<string, string> } }) => Promise<{ error: null }>>(async () => ({ error: null })));
 vi.mock('../supabase', () => ({ supabase: () => ({ auth: { signInWithOtp, signInWithOAuth } }) }));
 
 const authError = (status: number, code: string, message: string) =>
