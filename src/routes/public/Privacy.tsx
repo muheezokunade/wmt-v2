@@ -156,6 +156,10 @@ export function Component() {
         <li>Paystack: membership payments.</li>
         <li>Google: sign-in, only if you choose Continue with Google.</li>
         <li>Sentry: error reports, so we can fix problems.</li>
+        <li>
+          OpenAI: its ChatGPT runs Moon, the AI assistant that answers WMT&apos;s WhatsApp line. If you message that line, it gets what
+          you write there and the name and number WhatsApp shows with it. It&apos;s outside Nigeria. (Added 29 December 2026.)
+        </li>
         {COACH && <li>Anthropic: the coach&apos;s replies, only if you agree to use it (outside Nigeria).</li>}
         <li>
           Aladhan: prayer times. We send the city you type and your calculation method or, if you tap Use my location, your

@@ -1,5 +1,4 @@
 import type { CoachSubject } from './coachShape';
-import { LAST_STEP_WHATSAPP } from './whatsappLastStep';
 
 /**
  * COACH: every fixed word the member reads that isn't the model's. The agreement has a version: change what is sent, to whom,
@@ -28,11 +27,14 @@ export const unreadWords = (month: string) => `I couldn’t read that one. Tell 
 /** The model answered twice and our own check refused both. */
 export const STUCK = 'I couldn’t find a good answer to that. Try other words, or tell me one thing you want to do and when you’re usually free.';
 
+/** Muheez's own phone. Never WMT's line (support.ts): Moon, an AI, answers that one, and someone in distress must reach a person. */
+export const MUHEEZ_PHONE = '2348108114407';
+
 /**
- * The person to contact when someone is in distress: Muheez's own choice (26 Dec), on the line new members already use. One person
+ * The person to contact when someone is in distress: Muheez's own choice (26 Dec), on his own phone. One person
  * can't answer at every hour, so danger now comes first on the screen. The WhatsApp link carries no words, theirs or ours.
  */
-export const DISTRESS_CONTACT = { who: 'Muheez', whatsapp: `https://wa.me/${LAST_STEP_WHATSAPP}`, call: `tel:+${LAST_STEP_WHATSAPP}` };
+export const DISTRESS_CONTACT = { who: 'Muheez', whatsapp: `https://wa.me/${MUHEEZ_PHONE}`, call: `tel:+${MUHEEZ_PHONE}` };
 
 /**
  * On every screen where the coach couldn't answer. Our own list hears plain words of distress before anything is sent; words that could
