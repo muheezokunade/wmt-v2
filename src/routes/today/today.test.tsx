@@ -1,3 +1,4 @@
+import { prayerLocationKey } from '../../lib/prayerLocation';
 import { finishLater, onboardingKey } from '../../lib/onboarding';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -454,6 +455,20 @@ describe('Today (D-02)', () => {
     });
     const note = await screen.findByText((_, el) => el?.tagName === 'P' && words.test(el.textContent ?? ''), {}, { timeout: 5000 });
     if (String(words).includes('Settings')) expect(note.querySelector('a')?.getAttribute('href')).toBe('/you/settings');
+    vi.unstubAllGlobals();
+  }, 10_000);
+
+  it('PLACE-NOT-FOUND: a place from "Use my location" has no city to correct, so it keeps the usual line (Reviewer 17:03)', async () => {
+    vi.stubGlobal('fetch', (url: string) => (String(url).includes('aladhan')
+      ? Promise.resolve(Response.json({ code: 400, data: 'Unable to find the place.' }, { status: 400 })) : Promise.reject(new Error('not in this test'))));
+    const view = open(day());
+    view.queryClient.setQueryData(prayerLocationKey(TEST_USER.id), { lat: 6.45, lng: 3.39, label: 'Near you', tz: null });
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: null, prayer_country: null, prayer_method: 3,
+    });
+    expect(await screen.findByText(/Prayer times couldn.t load\. They.ll show when you.re back online\./, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByText(/We can.t find prayer times/)).toBeNull();
     vi.unstubAllGlobals();
   }, 10_000);
 

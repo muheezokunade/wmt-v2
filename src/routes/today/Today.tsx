@@ -463,7 +463,7 @@ export function Component() {
   const salahAlerts = userId && later && (tasks.some((t) => t.builtin) || window.location.pathname.startsWith('/dev/')) ? (
     <Suspense fallback={null}>
       <SalahAlertsToday spaceId={space.id} builtin={tasks.some((t) => t.builtin)} userId={userId}
-        place={place ? (place.city || 'near you') : null} method={profile.data?.prayer_method ?? 3} day={data.day} lost={placeNotFound(prayerTimes.error)} />
+        place={place ? (place.city || 'near you') : null} method={profile.data?.prayer_method ?? 3} day={data.day} lost={Boolean(place?.city) && placeNotFound(prayerTimes.error)} />
     </Suspense>
   ) : null;
   const prayersAll = prayerTasks.length > 0 && prayerTasks.every((t) => t.done);
@@ -834,7 +834,7 @@ export function Component() {
   // G-17 (audit, 6 Dec): never silently without prayer times. PRAYER-NOTE (Reviewer, #830 27 Dec): the times can fail
   // seconds after the list shows, so the note takes no room above the list. In Dawn and Dusk it sits in the hero's
   // skyline band, which is there anyway; in Plain it goes after everything on Today, where nothing below it moves.
-  const prayerNote = place && placeNotFound(prayerTimes.error) ? (
+  const prayerNote = place?.city && placeNotFound(prayerTimes.error) ? (
     <p className={themed ? s.skyNote : s.endNote} role="status">We can&apos;t find prayer times for {place.city}. Check your city in <Link to="/you/settings">Settings</Link>.</p>
   ) : place && prayerTimes.isError ? (
     <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>

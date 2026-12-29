@@ -59,9 +59,10 @@ function writeCache(cache: Cache): void {
 const hhmm = (s: string) => s.slice(0, 5); // Aladhan sometimes adds " (WAT)"
 
 /**
- * PLACE-NOT-FOUND (Reviewer, #830 29 Dec 16:12): Aladhan answered and has no times for this place (a misspelt city): a 4xx
- * other than 408 and 429, or a JSON answer with no timings. Offline, slow or down stays an ordinary error, because then
- * the times, and the alerts, may still come.
+ * PLACE-NOT-FOUND (Reviewer, #830 29 Dec 16:12 and 17:03): Aladhan answered and has no times for this place (a misspelt
+ * city): a 400 or 404, or a JSON answer with no timings. Anything else (401 or 403 would be the service refusing us,
+ * offline, slow or down) stays an ordinary error, because then the times, and the alerts, may still come, and no member
+ * should read that their city is wrong.
  */
 export class PlaceNotFound extends Error {}
 export const placeNotFound = (error: unknown) => error instanceof PlaceNotFound;
@@ -75,7 +76,7 @@ export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher:
   try {
     const response = await fetcher(url);
     const status = response.status;
-    if (!response.ok) throw status >= 400 && status < 500 && status !== 408 && status !== 429 ? new PlaceNotFound() : new Error(`HTTP ${status}`);
+    if (!response.ok) throw status === 400 || status === 404 ? new PlaceNotFound() : new Error(`HTTP ${status}`);
     const json = (await response.json()) as { data?: { timings?: Record<string, string>; meta?: { timezone?: string } } };
     const t = json.data?.timings;
     if (!t?.Fajr || !t.Isha) throw new PlaceNotFound();

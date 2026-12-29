@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import SalahAlertsToday from './SalahAlertsToday';
 import { salahFlagKey } from '../../lib/salahAlerts';
 import { profileKey } from '../../lib/you';
+import { prayerLocationKey } from '../../lib/prayerLocation';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); window.localStorage.clear(); });
@@ -50,6 +51,13 @@ describe('PLACE-NOT-FOUND: Notifications', () => {
   it('a city the service doesn\'t know: "We can\'t find prayer times for Lagoss, so no alerts can come…"', async () => {
     await settings(() => Promise.resolve(Response.json({ code: 400, data: 'Unable to find the city.' }, { status: 400 })));
     expect(await screen.findByText("We can't find prayer times for Lagoss, so no alerts can come. Check your city above, or use your location.", {}, { timeout: 4000 })).toBeTruthy();
+  });
+  it('a place from "Use my location" (no city): the usual line, as there is no city to correct', async () => {
+    const view = await settings(() => Promise.resolve(Response.json({ code: 400, data: 'Unable to find the place.' }, { status: 400 })));
+    view.queryClient.setQueryData(prayerLocationKey(TEST_USER.id), { lat: 6.45, lng: 3.39, label: 'Near you', tz: null });
+    expect(await screen.findByText(/An alert at each prayer time, for/, {}, { timeout: 4000 })).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 1500));
+    expect(screen.queryByText(/We can't find prayer times/)).toBeNull();
   });
   it('offline: the usual line, because the alerts may still come', async () => {
     await settings(() => Promise.reject(new TypeError('Failed to fetch')));

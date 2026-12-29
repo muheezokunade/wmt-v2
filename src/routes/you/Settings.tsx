@@ -107,8 +107,10 @@ export function Component() {
   const salahFlag = useSalahAlertsFlag(salahPreview ? null : space.id);
   const salahShown = salahPreview || salahFlag.data === true;
   // PLACE-NOT-FOUND (Reviewer, #830 29 Dec 16:12): the same lookup as Today's, asked only while the switch shows.
-  const salahTimes = usePrayerTimes(salahShown && !salahPreview ? prayerPlaceOf(profile.data, prayerLocation.data) : null, todayIn(profile.data?.time_zone));
-  const salahLost = placeNotFound(salahTimes.error) || (salahPreview && new URLSearchParams(window.location.search).get('salah') === 'lost');
+  // A place from "Use my location" has no city to correct, so it keeps the usual line (Reviewer, 17:03).
+  const salahPlace = salahShown && !salahPreview ? prayerPlaceOf(profile.data, prayerLocation.data) : null;
+  const salahTimes = usePrayerTimes(salahPlace, todayIn(profile.data?.time_zone));
+  const salahLost = (Boolean(salahPlace?.city) && placeNotFound(salahTimes.error)) || (salahPreview && new URLSearchParams(window.location.search).get('salah') === 'lost');
   const salahOffAsked = useRef(new URLSearchParams(window.location.search).get('salah') === 'off');
   const [salahPreviewOff, setSalahPreviewOff] = useState(false);
   // Opened from the alert, the switch and what happened are brought into view: they sit far down the page.
