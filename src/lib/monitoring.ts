@@ -53,9 +53,10 @@ export function appSampleRate(build: string | undefined = import.meta.env.VITE_W
 // 10-minute repeat limit stay on throughout.
 const PRODUCTION_SAMPLE_RATE = 1;
 
+// Sentry adds the address to the browser's own words, "Load failed (wemovetomorrow.com)" (WMT-V2-APP-G, 28 Dec), so both forms count.
 const NOISE = [
-  /^Failed to fetch$/i, // Chrome, offline or the connection dropped
-  /^Load failed$/i, // Safari
+  /^Failed to fetch( \([^)]*\))?$/i, // Chrome, offline or the connection dropped
+  /^Load failed( \([^)]*\))?$/i, // Safari
   /NetworkError when attempting to fetch resource/i, // Firefox
   /Internet connection appears to be offline/i,
   /network connection was lost/i,
