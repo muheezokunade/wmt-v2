@@ -38,7 +38,7 @@ describe('MEMORISE-PLACES switched on', () => {
     const save = vi.fn(async () => undefined);
     render(<MemoryRouter><LogMemorisation progress={progress} save={save} /></MemoryRouter>);
     await user.type(screen.getByLabelText('Portion memorised'), 'Al-Mulk 1-30');
-    expect(screen.getByText('Al-Mulk 1–30?')).toBeTruthy();
+    expect(screen.getByText('Surah Al-Mulk, ayat 1 to 30?')).toBeTruthy();
     expect((screen.getByLabelText('From: surah') as HTMLSelectElement).value).toBe('');
     await user.type(screen.getByLabelText('Amount in ayat'), '30');
     await user.click(screen.getByRole('button', { name: 'Save memorisation' }));
@@ -107,7 +107,7 @@ describe('MEMORISE-PLACES switched on', () => {
     const asks = document.querySelectorAll('[data-place-question]');
     expect(asks).toHaveLength(1); // the revision shares its portion's place: no second question
     const box = within(asks[0] as HTMLElement);
-    expect(box.getByText(/Is/).textContent).toBe('Is Al-Mulk 1-30 Al-Mulk 1–30?');
+    expect(box.getByText(/Is this/).textContent).toBe('Is this Surah Al-Mulk, ayat 1 to 30?');
     await user.click(box.getByRole('button', { name: 'Yes' }));
     expect(save).toHaveBeenCalledWith('set_quran_hifdh_place', { p_id: 'a', p_first: '67:1', p_last: '67:30' });
   });

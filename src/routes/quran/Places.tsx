@@ -82,7 +82,7 @@ export function PlaceQuestion({ log, save }: { log: HifdhLog; save: (place: Plac
   return <div className={s.placeQuestion} data-place-question={log.id}>
     {!editing && suggestion
       ? <>
-        <p>Is <strong>{log.portion}</strong> {placeName(suggestion)}?</p>
+        <p>Is this <strong>{placeName(suggestion)}</strong>?</p>
         <div className={s.pair}>
           <Button disabled={state === 'saving'} onClick={() => void send(suggestion)}>Yes</Button>
           <Button variant="secondary" onClick={() => setEditing(true)}>Not quite</Button>
@@ -109,12 +109,9 @@ export function MemorisedRow({ logs, to }: { logs: HifdhLog[]; to: string }) {
 }
 
 /** The page it opens: By surah and By juz, for the member alone. A whole surah reads "all 30": no badge, no share. */
-export function MemorisedPage({ backTo = '/grow/quran', revisionTo = '/grow/quran/revision' }: { backTo?: string; revisionTo?: string }) {
-  const quran = useQuran();
+export function MemorisedPage({ logs, backTo = '/grow/quran', revisionTo = '/grow/quran/revision' }: { logs: HifdhLog[]; backTo?: string; revisionTo?: string }) {
   const [view, setView] = useState<'surah' | 'juz'>('surah');
-  if (notLoaded(quran)) return <div className={s.body}><LoadError what="what you’ve memorised" reads={[quran]} /></div>;
-  if (!quran.data) return <p className={s.body} role="status">Loading…</p>;
-  const originals = quran.data.logs.filter((l) => !l.revises);
+  const originals = logs.filter((l) => !l.revises);
   const ranges = memorisedRanges(originals);
   const count = memorisedCount(ranges);
   const parts = view === 'surah' ? bySurah(ranges) : byJuz(ranges);
@@ -139,5 +136,8 @@ export function MemorisedPage({ backTo = '/grow/quran', revisionTo = '/grow/qura
 
 /** The route: its own page, lazy, so the Qur'an tab only gains one row. */
 export function Component() {
-  return <MemorisedPage />;
+  const quran = useQuran();
+  if (notLoaded(quran)) return <div className={s.body}><LoadError what="what you’ve memorised" reads={[quran]} /></div>;
+  if (!quran.data) return <p className={s.body} role="status">Loading…</p>;
+  return <MemorisedPage logs={quran.data.logs} />;
 }

@@ -13,13 +13,13 @@ export const COUNTED_ONCE = 'Counted once, from the portions you’ve placed.';
 
 export type Place = { first: string; last: string };
 
-/** "Al-Mulk 1–30", "An-Naba 1 – 'Abasa 42": a place in words, from its ayah numbers. */
+/** "Surah Al-Mulk, ayat 1 to 30", "Surah An-Naba ayah 1 to Surah 'Abasa ayah 42": a place in words, never "67:1". */
 export function placeName({ first, last }: Place): string {
   const [s1, a1] = first.split(':');
   const [s2, a2] = last.split(':');
-  const name = (s: string | undefined) => SURAH_NAMES[Number(s) - 1] ?? `Surah ${s}`;
-  if (s1 === s2) return a1 === a2 ? `${name(s1)} ${a1}` : `${name(s1)} ${a1}–${a2}`;
-  return `${name(s1)} ${a1} – ${name(s2)} ${a2}`;
+  const name = (s: string | undefined) => 'Surah ' + (SURAH_NAMES[Number(s) - 1] ?? s);
+  if (s1 !== s2) return `${name(s1)} ayah ${a1} to ${name(s2)} ayah ${a2}`;
+  return a1 === a2 ? `${name(s1)}, ayah ${a1}` : `${name(s1)}, ayat ${a1} to ${a2}`;
 }
 
 /**

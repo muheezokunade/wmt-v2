@@ -1,3 +1,4 @@
+import { MemorisedPage } from '../quran/Places';
 import { useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
@@ -32,10 +33,20 @@ const details: CircleDetails = {
   meetings: [{ id: 'm1', title: 'Circle meeting', starts_at: new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 + 3 * 86_400_000).toISOString(), quran_attendance: [] }], notes: [],
 };
 
-const logs: HifdhLog[] = [
+const plainLogs: HifdhLog[] = [
   { id: 'p1', day: '2026-11-28', portion: 'Al-Mulk 10–12', unit: 'ayat', units: 3, firmness: 3, revises: null },
   { id: 'p2', day: '2026-11-12', portion: 'Al-Mulk 1–9', unit: 'ayat', units: 9, firmness: 4, revises: null },
 ];
+/** MEMORISE-PLACES: ?places adds made-up portions, some placed (one twice), one its words can't place, one a revision. */
+const placedLogs: HifdhLog[] = [
+  { ...plainLogs[0]!, first_ayah: '67:10', last_ayah: '67:12' },
+  plainLogs[1]!,
+  { id: 'p3', day: '2026-10-02', portion: 'Juz Amma, the short surahs', unit: 'ayat', units: 120, firmness: 4, revises: null, first_ayah: '93:1', last_ayah: '114:6' },
+  { id: 'p4', day: '2026-10-20', portion: 'An-Naba', unit: 'ayat', units: 40, firmness: 5, revises: null, first_ayah: '78:1', last_ayah: '78:40' },
+  { id: 'p5', day: '2026-10-21', portion: 'An-Naba again', unit: 'ayat', units: 40, firmness: 5, revises: null, first_ayah: '78:1', last_ayah: '78:40' },
+  { id: 'p6', day: '2026-12-01', portion: 'The first half', unit: 'pages', units: 2, firmness: 2, revises: null },
+];
+const logs: HifdhLog[] = new URLSearchParams(window.location.search).has('places') ? placedLogs : plainLogs;
 const circle: QuranCircle = { id: 'sample', name: 'Ihsan circle', goal: 'Read Surah Al-Kahf together before Jumu’ah.', role: 'checker' };
 
 // A local preview fixture: the whole of pages 604 and 1. No provider credentials are used here.
@@ -113,6 +124,7 @@ export function Component() {
       after={search.get('log') && <LogRevision log={logs.find((log) => log.id === search.get('log')) ?? logs[0]!} today={progress.today} save={save} />} />;
   }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
+  if (screen === 'memorised') return <MemorisedPage logs={logs} backTo="/dev/quran?places" revisionTo="/dev/quran/revision?places" />;
   if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"
     resume={{ page: page ?? (tracked ? undefined : bookmarkPage ?? place.reader_page ?? undefined), browse: Boolean(page),
       ayah: page ? ayah : tracked ? undefined : (bookmarkPage && bookmark) || place.reader_ayah || undefined,
@@ -145,7 +157,7 @@ export function Component() {
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
-        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
+        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" memorisedTo="/dev/quran/memorised?places" place={place}
           khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
           week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))} />
         <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>

@@ -127,8 +127,10 @@ function nextVerse(progress: QuranProgress, memoriseTo: string) {
   return range ? { label: `Practise verse ${verse}`, to: memorisePath(memoriseTo, range) } : null;
 }
 
-export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', memoriseTo = '/grow/quran/memorise', place, khatm, sample, logs = [], space = '', user = '', week }: {
+export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', memoriseTo = '/grow/quran/memorise', memorisedTo = '/grow/quran/memorised', place, khatm, sample, logs = [], space = '', user = '', week }: {
   progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; memoriseTo?: string; place?: ReaderPlace;
+  /** MEMORISE-PLACES: the By surah / By juz page. */
+  memorisedTo?: string;
   /** For the next memorisation step and the last 7 days. */
   logs?: HifdhLog[]; space?: string; user?: string;
   /** A sample week, for the preview. */
@@ -205,7 +207,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
         {/* Finding 15: a list row with a chevron, not an underlined link. */}
         <Row title="Revision" subline={due ? `${due} ${due === 1 ? 'portion' : 'portions'} due today` : 'Nothing due today'}
           value={due ? <span className={s.due}>DUE</span> : undefined} chevron to={revisionTo} />
-        {placesOn() && <MemorisedRow logs={logs} to="/grow/quran/memorised" />}
+        {placesOn() && <MemorisedRow logs={logs} to={memorisedTo} />}
         <Row title="Goals" subline={`${progress.monthly_goal} pages a month${progress.focus ? ' · ' + (focusSurah(progress.focus)?.name ?? progress.focus) : ''}`}
           onClick={() => setGoals(!goals)} expanded={goals} controls="quran-goals-form" />
         {goals && <div id="quran-goals-form">
