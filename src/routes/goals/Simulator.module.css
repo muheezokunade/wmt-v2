@@ -10,4 +10,3 @@
 /* The five quick choices always on one line, as the app's chips look (Reviewer #830 06:10). */
 .simKeeps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 .simKeep { justify-content: center; padding: 0 4px; white-space: nowrap; }
-.simAfter { margin-top: 12px; }

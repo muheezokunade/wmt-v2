@@ -78,7 +78,7 @@ export function Component() {
             <Chip key={k} mode="radio" selected={keep === k} className={sim.simKeep} onClick={() => setKeep(k)}>{k * 10}%</Chip>
           ))}
         </div>
-        <p className={`${s.help} ${sim.simAfter}`}>80% is WMT’s mark. Moving this changes nothing in your goals.</p>
+        <p className={s.help} style={{ marginTop: 14 }}>80% is WMT’s mark. Moving this changes nothing in your goals.</p>
 
         <label className={s.label} htmlFor="sim-amount">Each time</label>
         <div className={s.amount}>
