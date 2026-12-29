@@ -331,3 +331,30 @@ describe('every ayah on the page its words are printed on, once', () => {
     expect((await read(1)).status).toBe(200);
   });
 });
+
+it('QURAN-105: a tafsir passage that starts in another surah is not served for this ayah; one that runs on into the next is', async () => {
+  // Made-up words only. The range is what matters: Ibn Kathir's passage for Al-Feel is given for 104:1 to 105:1.
+  const passage = { text: '<p>Made-up passage.</p>', resource_name: 'Ibn Kathir (Abridged)', verses: Object.fromEntries(['104:1', '104:2', '104:9', '105:1'].map((k) => [k, { id: 1 }])) };
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
+    if (/\/tafsirs\/169\/by_ayah\/(104:1|105:1|105:3)$/.test(url)) return Response.json({ tafsir: passage });
+    if (url.includes('/tafsirs/169/by_ayah/2:255')) return Response.json({ tafsir: { text: '<p>Made-up.</p>', resource_name: 'Ibn Kathir (Abridged)', verses: { '2:255': { id: 2 } } } });
+    throw new Error('unexpected ' + url);
+  }));
+  const entries = new Map<string, Response>();
+  const cache = { match: async (k: Request) => entries.get(k.url)?.clone(), put: async (k: Request, v: Response) => { entries.set(k.url, v); } } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+  const call = (path: string) => handle(new Request('https://worker.example.test' + path, {
+    headers: { Origin: 'https://app.wemovetomorrow.com', Authorization: 'Bearer app-token' },
+  }), env, { waitUntil: vi.fn() }, cache);
+  // Kept the day before the fix, under the old version: it isn't served any more.
+  entries.set('https://worker.example.test/cache/v1/v1/ayah/105:1/tafsir/ibn-kathir', Response.json({ text: '<p>Another surah.</p>' }));
+  for (const ayah of ['105:1', '105:3']) {
+    const refused = await call(`/v1/ayah/${ayah}/tafsir/ibn-kathir`);
+    expect([ayah, refused.status, refused.headers.get('X-Reader-Error')]).toEqual([ayah, 404, 'not_available:tafsir']);
+  }
+  // Al-Humazah keeps its passage, though it runs on into 105:1.
+  expect(await (await call('/v1/ayah/104:1/tafsir/ibn-kathir')).json()).toMatchObject({ text: '<p>Made-up passage.</p>' });
+  expect((await call('/v1/ayah/2:255/tafsir/ibn-kathir')).status).toBe(200);
+});

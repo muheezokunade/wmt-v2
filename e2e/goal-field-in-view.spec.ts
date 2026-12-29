@@ -57,6 +57,8 @@ for (const [width, height, text] of [[390, 844, 100], [360, 640, 100], [360, 640
 test('A long name with no spaces wraps on the goal pages, and nothing scrolls sideways', async ({ page }) => {
   test.skip(test.info().project.name !== '390', 'sets its own sizes');
   const long = 'Memorise'.repeat(15);
+  // On the 1st, until noon, Plan is about last month, and the preview has no goals in it.
+  await page.clock.setSystemTime(new Date('2027-01-14T10:00:00Z'));
   for (const [path, name] of [['/dev/goals', null], ['/dev/goals/plan', '[class*="planTitle"] > span:nth-child(2)'], ['/dev/goals/g1/change/a2', 'h2'], ['/dev/goals/g1/edit', null]] as const) {
     for (const width of [360, 390, 1024]) {
       await page.setViewportSize({ width, height: 740 });

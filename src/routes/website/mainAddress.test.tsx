@@ -81,10 +81,14 @@ describe('MAIN-ADDRESS: the pages on wemovetomorrow.com', () => {
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 
-  it('a link shared in WhatsApp has a title and a picture, at the address links already shared use', () => {
+  it('a link shared in WhatsApp has a title and a picture, and links already shared keep theirs', () => {
     const html = readFileSync('index.html', 'utf8');
     expect(html).toContain('<meta property="og:title" content="We Move Tomorrow" />');
-    expect(html).toContain('<meta property="og:image" content="https://wemovetomorrow.com/og-image.png" />');
+    // LINK-PICTURE: a new address, so WhatsApp fetches it instead of the old app's picture it kept. Under 300 KB.
+    expect(html).toContain('<meta property="og:image" content="https://wemovetomorrow.com/img/website/wmt-link.jpg" />');
+    const picture = readFileSync('public/img/website/wmt-link.jpg');
+    expect(picture.subarray(0, 3).toString('hex')).toBe('ffd8ff');
+    expect(picture.length).toBeLessThan(300_000);
     expect(readFileSync('public/og-image.png').subarray(1, 4).toString()).toBe('PNG');
   });
 

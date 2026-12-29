@@ -8,6 +8,9 @@ One page for the night. The Reviewer presses the buttons in steps 1 to 4, with M
 - [ ] What's left to spend: **Go live** → `oneoff` → `coach-spend.private.sql` (its answer is encrypted to the Reviewer). One pot for all four people together, with no new money.
 - [ ] The Reviewer has written the three emails into the first script, in the private chat with Muheez.
 
+## Emergency stop, at any time
+**Go live** → `oneoff` → `coach-close.sql`. It closes the coach for everyone at once: no more calls, and nothing about it on any screen. Nobody's chats or goals change. `coach-open-again.sql` opens it again.
+
 ## The night
 | | Do | Check | The way back |
 | --- | --- | --- | --- |

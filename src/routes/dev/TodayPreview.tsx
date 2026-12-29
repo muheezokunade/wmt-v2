@@ -47,6 +47,8 @@ import { addDays } from '../../lib/excused';
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
+/** PRAYER-STILL: a made-up saved location near Lagos, for ?located. */
+const DEV_LOCATION = { lat: 6.45, lng: 3.39, label: 'Near you', tz: 'Africa/Lagos' };
 const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
 
 /** MISS-REASON: ?locked=must, =overdue or =under is a day of ten actions that closed as missed, and why. */
@@ -211,8 +213,13 @@ export function TodayPreview() {
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
       new URLSearchParams(window.location.search).has('moved')
         ? new Map([['m1', '100 times'], ['m5', '10 pages'], ['m6', '2 litres']]) : new Map<string, string>());
-    // SALAH-LOC: the sample member has no saved location (no request is made for it).
-    qc.setQueryData(prayerLocationKey(USER.id), null);
+    // SALAH-LOC: the sample member has no saved location (no request is made for it). PRAYER-STILL: ?located gives them one
+    // (made up, near Lagos), and ?located=late brings it 1.5 seconds after the page opens, as when Today is opened from
+    // another page first.
+    const located = new URLSearchParams(window.location.search).get('located');
+    if (located === 'late') {
+      void qc.fetchQuery({ queryKey: prayerLocationKey(USER.id), queryFn: () => new Promise((done) => { window.setTimeout(() => done(DEV_LOCATION), 1500); }) });
+    } else qc.setQueryData(prayerLocationKey(USER.id), located === null ? null : DEV_LOCATION);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
     // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
@@ -239,8 +246,9 @@ export function TodayPreview() {
     // (open ?date= in its last 3 days or the first 3 of the next).
     const firstDay = new URLSearchParams(window.location.search).get('first');
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], firstDay);
-    const reviewing = firstDay ? reviewMonthFor(day.day) : null;
-    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
+    // Without it there's no recap: from a month's last three days the page would ask the real server for one.
+    const reviewing = reviewMonthFor(day.day);
+    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), !firstDay ? null : { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
