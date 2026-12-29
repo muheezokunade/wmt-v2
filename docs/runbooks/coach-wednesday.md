@@ -26,7 +26,7 @@ One page for the night. The Reviewer presses the buttons in steps 1 to 4, with M
 **Don't run `coach-open-owner.sql` again.** With more than one person on the list it stops and changes nothing. After `coach-close.sql`, use `coach-open-again.sql`: it opens the coach for the people already on the list, and adds nobody. If anyone was taken off, the owner too, use the third script to put them back. The first script can't.
 
 ## The next morning
-- [ ] `coach-spend.private.sql` again. Under a fifth left: tell Muheez before it runs out.
+- [ ] `coach-spend.private.sql` again. `coach-spend.private.sql` again. $2.50 or less left: tell Muheez that day.
 - [ ] `coach-day.private.sql`, the same way: how many messages had no answer, what they cost, goals saved and reports by reason. Its last line says `look` or `fine`. Every morning until 6 January.
 - [ ] Admin → Problems → Coach answers, on the owner's account.
 

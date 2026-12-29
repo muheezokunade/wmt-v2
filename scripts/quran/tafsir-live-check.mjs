@@ -1,7 +1,8 @@
 // QURAN-105 (Reviewer, 28 Dec): asks production's own source (Quran Foundation, production client) and passes each answer
 // through the reader's own getTafsir. A tafsir passage is given for a run of ayat, so one that starts in another surah must
 // include this surah's first ayah: asking for the first ayah of all 114, and all of Al-Feel, finds every one. Prints ayah
-// numbers and counts only: never the text, a token or a header. Fails unless exactly Al-Feel (Ibn Kathir) is held back.
+// numbers and counts only: never the text, a token or a header. Production's source is right (29 Dec: Al-Feel's passage covers
+// 105:1 to 105:5; only the public API mixes it up), so it fails if any ayah is held back.
 // Run by Go live, step "quran-check". It changes nothing.
 import { getTafsir, NotAvailable } from '../../workers/quran/src/ayah.ts';
 
@@ -80,14 +81,14 @@ async function main() {
     if (ayah === '104:1') humazah = String(tafsir?.verses?.[ayah]?.text || tafsir?.text || '');
   }
   let right = true;
-  for (const [choice, name, expected] of [['ibn-kathir', 'Ibn Kathir', FEEL], ['sadi', 'as-Sa’di', []]]) {
+  for (const [choice, name] of [['ibn-kathir', 'Ibn Kathir'], ['sadi', 'as-Sa’di']]) {
     const answers = await check(getContent, choice, ayat);
     const held = heldBack(answers);
     const count = (what) => [...answers.values()].filter((a) => a === what).length;
     console.log(`${name}: ${answers.size} ayat asked · ${count('served')} served · held back: ${held.join(' ') || 'none'} · no passage: ${count('none')}`);
-    if (held.join() !== expected.join()) right = false;
+    if (held.length) right = false;
   }
-  if (!right) { console.log('::error::Not what was expected: only Al-Feel in Ibn Kathir should be held back.'); process.exit(1); }
-  console.log('As expected: only Al-Feel in Ibn Kathir is held back.');
+  if (!right) { console.log('::error::The source gives these ayat a passage that starts in another surah. The reader hides it if it has QURAN-105 (startsInAnotherSurah).'); process.exit(1); }
+  console.log('As expected: every passage starts in its own surah.');
 }
 if (process.argv[1] && import.meta.url.endsWith('/' + process.argv[1].split('/').pop())) await main();
