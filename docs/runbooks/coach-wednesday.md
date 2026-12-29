@@ -20,7 +20,7 @@ One page for the night. The Reviewer presses the buttons in steps 1 to 4, with M
 | 2 | **Database migrations**, `production` | Green. The coach still works for the owner, with no new button | None needed: its switch is off, so nobody sees a change |
 | 3 | The app's release, which follows by itself. Then the **Workers** run it starts | Both green. The Worker's health says `service_key`, `model` and `version` are true. The old Worker's health says the same, so also ask it: `POST /v1/report` with `{}` and no sign-in answers 400 from the new one and 404 from the old. Don't go on before the new one is live: until then "This answer isn't right" says "That didn't go through", and a message over 600 characters gets "The coach couldn't answer that", with the words kept | **Go live** → `oneoff` → `coach-close.sql` closes the coach for everyone at once. Nothing else in WMT changes |
 | 4 | **Go live** → `oneoff` → `coach-report-on.sql` | It prints `coach_report_on t`, `coach_on t`. The owner opens the coach again and sees "This answer isn't right" under an answer | `coach-report-off.sql`. Read what's in Admin → Problems first |
-| 5 | **Muheez** pastes the first script, already filled in, into Supabase → SQL Editor, and taps Run. **Then deletes it there** (below) | It prints **4** people, **35** places, and `t` twice: the calls and the coach are on. `f` means the coach is stopped: run `coach-open-again.sql`. An error means it changed nothing. "2 of 3 were found": one email is misspelt, is there twice, is the owner's own, or belongs to somebody who has left or never said they're an adult. Run twice, it says four are on the list already | **Muheez** pastes the second script, filled in the same way, once for each person, and deletes it too |
+| 5 | **Muheez** pastes the first script, already filled in, into Supabase → SQL Editor, and taps Run. **Then deletes it there** (below) | It prints **4** people, **35** places, and `t` twice: the calls and the coach are on. `f` means the coach is stopped: run `coach-open-again.sql`. An error means it changed nothing. It refuses before step 2, but it can't see the Worker: run it only after step 3. "2 of 3 were found": one email is misspelt, is there twice, is the owner's own, or belongs to somebody who has left or never said they're an adult. Run twice, it says four are on the list already | **Muheez** pastes the second script, filled in the same way, once for each person, and deletes it too |
 | 6 | **Muheez** tells the three. The offer is on **Goals**, once they close the app and open it again | Each sees "Plan with me", ticks two boxes, and starts | As step 5 |
 
 **Don't run `coach-open-owner.sql` again.** With more than one person on the list it stops and changes nothing. After `coach-close.sql`, use `coach-open-again.sql`: it opens the coach for the people already on the list, and adds nobody. If anyone was taken off, the owner too, use the third script to put them back. The first script can't.
@@ -31,18 +31,18 @@ One page for the night. The Reviewer presses the buttons in steps 1 to 4, with M
 
 ## What the three can expect
 - **Stop** (You → Settings) deletes their chats and what they reported at once. Goals they saved stay. They're still on the list, so they may agree again.
-- **Taken off the list:** it works at once, also in the middle of a chat. They read "The coach is closed for now", with the WhatsApp and Call links. Their goals stay. Their chats stay until they tap Stop, or for 30 days. Put back on the list, they carry on without agreeing again.
+- **Taken off the list:** it works at once, also in the middle of a chat. They read "The coach is closed for now", with the WhatsApp and Call links. Their goals stay. Their chats stay until they tap Stop, or for 30 days. Put back on the list with the third script, they carry on without agreeing again. It prints `people_on_the_list` (one more than before, never over 4), `places` 35, and `t` for `calls_on` and `flag_on`. `f` means the coach is stopped. Delete the query afterwards, like the other two.
 - **The pot is used up:** all four read "The coach is resting". Words of distress on our own list still get our screen.
 
 ## The three scripts
-The Reviewer fills them in, in the private chat. Muheez pastes them. Never put one with an email in it in the repo, on the board or in a workflow.
+The Reviewer fills them in, in the private chat. Muheez pastes them. An email with an apostrophe in it: type the apostrophe twice. Never put one with an email in it in the repo, on the board or in a workflow.
 
 **Delete the query afterwards.** The editor may save what's typed. In the list on the left, under **PRIVATE**, right-click the query → **Delete query**, and confirm. Then close its tab, and look that it's gone from the list.
 
 Add the three:
 ```sql
 -- THE COACH: add three people. For the private SQL editor only: delete it there afterwards, and never put it in the repo.
--- It changes nothing and says why, unless the list holds exactly the owner, there are places for all four, and all three
+-- It changes nothing and says why, unless Wednesday's database update is in, the list holds exactly the owner, there are places for all four, and all three
 -- are active members of WMT who said they're adults. So a second run changes nothing. Prints counts only.
 begin;
 do $$
@@ -55,6 +55,7 @@ declare
   v_places int := (select max_members from private.coach_settings for update);
   v_others int;
 begin
+  if to_regclass('public.coach_reports') is null then raise exception 'Nothing was changed: Wednesday''s database update is not in yet'; end if;
   select array_agg(user_id) into v_owners from public.memberships where space_id = v_space and role = 'owner' and status = 'active';
   select array_agg(user_id) into v_list from private.coach_people;
   if coalesce(cardinality(v_list), 0) = 4 then raise exception 'Nothing was changed: four people are on the list already'; end if;
