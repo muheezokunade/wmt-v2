@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { clearFriendCode, readFriendCode } from './friendCode';
 import { isNetworkFailure } from './spaces';
+import { dayKey } from './dayKey';
 
 /**
  * JOIN-DIRECT (Reviewer, #27 22 Dec; Muheez: at launch "people can just sign up directly there and then continue their
@@ -12,9 +13,10 @@ const KEY = 'wmt.join-intent';
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const JOIN_SEASON = '2027';
 
-export function keepJoinIntent(season = JOIN_SEASON, now = Date.now()) {
+export function keepJoinIntent(season = JOIN_SEASON, now = Date.now(), saved = false) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ season, at: now }));
+    // SIGNUP-NEXT: `saved` says the place was saved on this phone (no email, no name: the same record as before, one flag more).
+    window.localStorage.setItem(KEY, JSON.stringify({ season, at: now, ...(saved ? { saved: true } : {}) }));
   } catch {
     // Private mode: the "Join WMT 2027" button after sign-in does the same.
   }
@@ -31,6 +33,21 @@ export function readJoinIntent(now = Date.now()): string | null {
       return null;
     }
     return kept.season;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SIGNUP-NEXT: a place saved on this phone today (Lagos), not yet joined. The Join page comes back to "Your place is saved"
+ * after Google's back button or a restart, instead of the form.
+ */
+export function savedPlaceToday(now = Date.now()): string | null {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw || !readJoinIntent(now)) return null;
+    const kept = JSON.parse(raw) as { season?: string; at?: number; saved?: boolean };
+    return kept.saved === true && typeof kept.at === 'number' && dayKey(kept.at, 'Africa/Lagos') === dayKey(now, 'Africa/Lagos') ? kept.season ?? null : null;
   } catch {
     return null;
   }
@@ -70,6 +87,9 @@ export function clearPlaceEmail() {
   try { window.sessionStorage.removeItem(PLACE_KEY); } catch { /* nothing kept */ }
 }
 
+/** SIGNUP-NEXT: Google can sign in a Gmail address with no code; any other address gets its code first. */
+export const isGmail = (email: string) => /@g(?:oogle)?mail\.com$/i.test(email.trim());
+
 /** One mailbox, two spellings: Gmail ignores dots, and googlemail.com is gmail.com. Google may give back the other spelling. */
 export function sameMailbox(a: string, b: string): boolean {
   const plain = (email: string) => {
@@ -86,8 +106,8 @@ export function sameMailbox(a: string, b: string): boolean {
 export const PLACE_NEEDED_FOR = 'No place is saved for';
 export const PLACE_NEEDED_NEXT = 'Save your place with this email. It takes a minute, and your family needs your WhatsApp number.';
 
-export type JoinDirectFailure = 'season_unavailable' | 'place_needed' | 'removed' | 'deactivated' | 'deletion_requested' | 'space_closed' | 'network' | 'unknown';
-const FAILURES: JoinDirectFailure[] = ['season_unavailable', 'place_needed', 'removed', 'deactivated', 'deletion_requested', 'space_closed'];
+export type JoinDirectFailure = 'season_unavailable' | 'place_needed' | 'other_account' | 'removed' | 'deactivated' | 'deletion_requested' | 'space_closed' | 'network' | 'unknown';
+const FAILURES: JoinDirectFailure[] = ['season_unavailable', 'place_needed', 'other_account', 'removed', 'deactivated', 'deletion_requested', 'space_closed'];
 
 export class JoinDirectError extends Error {
   readonly reason: JoinDirectFailure;
@@ -116,6 +136,8 @@ export async function joinOpenSeason(season = JOIN_SEASON): Promise<string> {
 export const JOIN_DIRECT_WHY: Record<JoinDirectFailure, string> = {
   season_unavailable: 'Sign-ups aren’t open right now.',
   place_needed: 'First, save your place on the Join page with this email. It takes a minute, and your family needs your WhatsApp number.',
+  // SIGNUP-NEXT: one Gmail mailbox, spelled with other dots, already joined with another account.
+  other_account: 'This Gmail address has already joined WMT, spelled another way. Sign out, then sign in with the email you joined with.',
   removed: 'You can’t rejoin this group. Ask the WMT team if you think this is wrong.',
   deactivated: 'Your membership is on hold. Ask an admin to bring you back.',
   deletion_requested: 'This account is being deleted, so it can’t join.',

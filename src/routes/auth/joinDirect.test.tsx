@@ -252,7 +252,7 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     expect(buttons.indexOf('Continue with Google')).toBeLessThan(buttons.indexOf('Send me a code'));
   });
 
-  it('"Your place is saved": Google first and biggest, straight from there, or a code by email; the wish to join is kept', async () => {
+  it('"Your place is saved" (a Gmail address; SIGNUP-NEXT puts the code first for any other): Google first and biggest, straight from there, or a code by email; the wish to join is kept', async () => {
     const google = vi.mocked(auth.signInWithGoogle).mockResolvedValue();
     vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
     vi.stubGlobal('fetch', async () => Response.json({ ok: true }));
@@ -262,10 +262,10 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
     fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '0801 234 5678' } });
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@gmail.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
-    expect(screen.getByText('example@example.test')).toBeTruthy();
+    expect(screen.getByText('example@gmail.com')).toBeTruthy();
     const byCode = screen.getByRole('link', { name: 'Get a code by email' });
     expect(byCode.getAttribute('href')).toBe('/today');
     const first = screen.getByRole('button', { name: 'Continue with Google' });
@@ -274,9 +274,9 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     expect(joinDirect.readJoinIntent()).toBe('2027');
     joinDirect.clearJoinIntent();
     fireEvent.click(first);
-    expect(google).toHaveBeenCalledWith('example@example.test');
+    expect(google).toHaveBeenCalledWith('example@gmail.com');
     expect(joinDirect.readJoinIntent()).toBe('2027');
-    expect(joinDirect.readPlaceEmail()).toBe('example@example.test');
+    expect(joinDirect.readPlaceEmail()).toBe('example@gmail.com');
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });

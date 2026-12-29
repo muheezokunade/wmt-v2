@@ -17,7 +17,7 @@ import {
 } from '../../lib/seasonJoin';
 import { eventWhen } from '../../lib/eventWhen';
 import { readFriendCode } from '../../lib/friendCode';
-import { clearJoinEmail, keepJoinEmail, keepJoinIntent, keepPlaceEmail, readJoinEmail } from '../../lib/joinDirect';
+import { clearJoinEmail, clearJoinIntent, isGmail, keepJoinEmail, keepJoinIntent, keepPlaceEmail, readJoinEmail, readPlaceEmail, savedPlaceToday } from '../../lib/joinDirect';
 import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, oldSignUpOpen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { imageSet } from './imageSet';
@@ -59,9 +59,11 @@ function OpeningSoon() {
 
 export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const { season = '2027' } = useParams();
-  const [step, setStep] = useState(1);
+  // SIGNUP-NEXT: a place saved on this phone today and not joined yet: back to "Your place is saved", not the form.
+  const [restored] = useState(() => !preview && savedPlaceToday() === season);
+  const [step, setStep] = useState(restored ? 3 : 1);
   // #750 review: from "Save my place" in the app, the email she is signed in with is already filled in.
-  const [details, setDetails] = useState(() => ({ name: '', email: readJoinEmail(), phone: '' }));
+  const [details, setDetails] = useState(() => ({ name: '', email: readJoinEmail() || (restored ? readPlaceEmail() : ''), phone: '' }));
   useEffect(() => clearJoinEmail(), []);
   const [focus, setFocus] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -146,6 +148,9 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           phone: normalizeWhatsapp(details.phone)!,
           focus,
         });
+      // SIGNUP-NEXT: remembered on this phone (the wish to join, with "saved"; the email for this tab only, as before).
+      keepJoinIntent(season, Date.now(), true);
+      keepPlaceEmail(details.email.trim().toLowerCase());
       setStep(3);
     } catch (cause) {
       if (cause instanceof Error && cause.message === 'registration_closed') {
@@ -189,10 +194,27 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 <p>You’re signed in already. Open the app to go to your first steps.</p>
                 <a className={s.button} href="/today" onClick={keepForTheApp}>Open the app</a>
               </>
+            ) : savedEmail && !isGmail(savedEmail) ? (
+              <>
+                {/* SIGNUP-NEXT: not a Gmail address, so the code comes first: Google would need a Google account for it. */}
+                <p>
+                  Next, sign in to start. We’ll send a code to <strong className={s.savedEmail}>{savedEmail}</strong>, so we find your place.
+                </p>
+                {error && <p className={s.notice} role="alert">{error}</p>}
+                <a className={s.button} href="/today" onClick={keepForTheApp}>Get a code by email</a>
+                {inApp ? (
+                  <OpenOutside browser={inApp} address={signInAddress(null, true)} button={s.ghost} />
+                ) : (
+                  <button type="button" className={`${s.ghost} ${s.google}`} disabled={busy} onClick={() => void withGoogle()}>
+                    <GoogleG />
+                    {busy ? 'Opening Google…' : 'Continue with Google'}
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 <p>
-                  Next, sign in to start. Use the Google account for <strong className={s.savedEmail}>{savedEmail || 'the email you just gave'}</strong>, so we find your place.
+                  Next, sign in to start. Use the Google account for <strong className={s.savedEmail}>{savedEmail || (restored ? 'the email you saved your place with' : 'the email you just gave')}</strong>, so we find your place.
                 </p>
                 {error && <p className={s.notice} role="alert">{error}</p>}
                 {inApp ? (
@@ -220,6 +242,12 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
               <a className={s.ghost} href="/goal-setting-night.ics">
                 Add to my calendar
               </a>
+            )}
+            {restored && (
+              // SIGNUP-NEXT: someone else on this phone, or another email.
+              <button type="button" className={s.ghost} onClick={() => { clearJoinIntent(); setDetails({ name: '', email: '', phone: '' }); setStep(1); }}>
+                Save a place with another email
+              </button>
             )}
             <Link className={s.ghost} to="/">
               Back to WMT

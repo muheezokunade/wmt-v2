@@ -83,7 +83,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   // isn't said above "you can't join". A dropped connection isn't a refusal.
   const refused = Boolean(failure) && failure !== 'network' && failure !== 'unknown';
   // A refusal trying again won't change (removed, switched off, being deleted): no Join button under it (Reviewer, #830 06:12).
-  const final = failure === 'removed' || failure === 'deactivated' || failure === 'deletion_requested';
+  const final = failure === 'removed' || failure === 'deactivated' || failure === 'deletion_requested' || failure === 'other_account';
   // WRONG-EMAIL (Muheez, 29 Dec): she saved her place with one email and Google came back with another. The way in is the
   // email that has the place, so she never starts a second one by mistake; a typo in it still has a way round. The same Gmail
   // mailbox spelled with other dots isn't another email: Google would only bring her back here with the same spelling.
