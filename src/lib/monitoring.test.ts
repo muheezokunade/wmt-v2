@@ -52,6 +52,9 @@ describe('AUD2-11: app errors leave Sentry quota for real alarms', () => {
   it('AUD2-11: drops known noise: offline, aborted fetches, browser extensions and the ResizeObserver loop', () => {
     expect(isNoiseReport(report('Failed to fetch', 'TypeError'))).toBe(true);
     expect(isNoiseReport(report('Load failed', 'TypeError'))).toBe(true);
+    // Sentry adds the address (WMT-V2-APP-G).
+    expect(isNoiseReport(report('Load failed (wemovetomorrow.com)', 'TypeError'))).toBe(true);
+    expect(isNoiseReport(report('Failed to fetch (app.wemovetomorrow.com)', 'TypeError'))).toBe(true);
     expect(isNoiseReport(report('NetworkError when attempting to fetch resource.', 'TypeError'))).toBe(true);
     expect(isNoiseReport(report('The Internet connection appears to be offline.'))).toBe(true);
     expect(isNoiseReport({}, { originalException: new DOMException('The user aborted a request.', 'AbortError') })).toBe(true);
@@ -69,6 +72,7 @@ describe('AUD2-11: app errors leave Sentry quota for real alarms', () => {
     expect(isNoiseReport({}, { originalException: new Error('Payment failed') })).toBe(false);
     expect(isNoiseReport({})).toBe(false);
     expect(isNoiseReport(report('Payment aborted by the bank'))).toBe(false);
+    expect(isNoiseReport(report('Load failed (a) for the goals'))).toBe(false);
   });
 
   it('AUD2-11: sends the same error from the same device once per 10 minutes', () => {
