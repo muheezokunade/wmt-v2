@@ -7,6 +7,8 @@ name: Update rehearsal
 #
 #   Pull request  -> staging, with the migrations on `c4-launch` (only when this workflow or its script changes).
 #   Run workflow  -> staging or production (production only from main, and only when the Reviewer says Muheez agreed).
+#   walk: first-close (FRIDAY-CLOSE, off by default) -> in place of running each job once, walks the copy from Thu 31 Dec
+#   12:00 to Sat 2 Jan 07:00 Lagos and answers six yes/no questions (scripts/rehearsal/first-close-walk.sh).
 #
 # Needs per environment: SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD; secrets.SUPABASE_ACCESS_TOKEN (as backups.yml).
 
