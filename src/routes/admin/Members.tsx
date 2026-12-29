@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { LoadError, Button, SubHeader, Toggle } from "../../components/ui";
 import { useSpace } from "../../app/space";
+import { useSpaceRules } from "../../lib/onboarding";
 import { beltFor } from "../../lib/belts";
 import {
   adminMembersKey,
@@ -84,6 +85,7 @@ export function Component() {
   // MEMBERS-FILTERS: the owner's list carries each member's WhatsApp number (the read is logged).
   const owner = space.role === "owner";
   const members = useAdminMembers(space.id, true, owner);
+  const lock = useSpaceRules(space.id).data?.lockTime;   // PAID-UP-TO: "access until" by the group's own lock
   const families = useFamiliesAdmin(space.id);
   const me = useAuth().user?.id;
   // N-119: /admin/members?member=… (from Problems) opens that member. ADMIN-WAITING: ?show=unpaired (from Admin home) opens on "No buddy".
@@ -273,7 +275,7 @@ export function Component() {
                 <span className={s.badge}>
                   <span className={`${s.status} ${TONE[statusChip(m).tone]}`}>{statusChip(m).label}</span>
                 </span>
-                <span className={s.badge}>{membershipLabel(m).short}</span>
+                <span className={s.badge}>{membershipLabel(m, undefined, lock).short}</span>
               </button>
               {/* MEMBERS-FILTERS: the owner's only. Beside the row, not in it: a link can't sit inside a button. */}
               {owner && (m.whatsapp
@@ -407,6 +409,7 @@ function MemberDetail({
   families: Families;
   onChanged: () => Promise<void>;
 }) {
+  const lock = useSpaceRules(spaceId).data?.lockTime;   // PAID-UP-TO: "access until" by the group's own lock
   const [moveTo, setMoveTo] = useState("");
   const [reason, setReason] = useState("");
   const [buddy, setBuddy] = useState("");
@@ -502,7 +505,7 @@ function MemberDetail({
             : `${m.leave_left} ${m.leave_left === 1 ? "day" : "days"}`}
         </dd>
         <dt>Membership</dt>
-        <dd>{membershipLabel(m).long}</dd>
+        <dd>{membershipLabel(m, undefined, lock).long}</dd>
       </dl>
       {!me && <MemberWhatsapp spaceId={spaceId} userId={m.user_id} name={m.first_name ?? "This member"} owner={owner} />}
 

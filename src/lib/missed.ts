@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { pronouns, type Gender } from './pronouns';
 import { useQuery } from '@tanstack/react-query';
 import { dayLabel } from './overdue';
@@ -158,7 +159,7 @@ export function dueText(dueAt: string, timeZone: string, now = Date.now()): stri
 
 /** "yesterday", or "on Mon 8 Mar" when the missed day is further back. DAY-ONE: "today" from the close until midnight. */
 function missedWhen(day: string, timeZone: string, now: number): string {
-  const today = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now));
+  const today = Date.parse(dayKey(now, timeZone));
   const at = Date.parse(day);
   if (at >= today) return 'today';
   if (at >= today - 86_400_000) return 'yesterday';
@@ -231,7 +232,7 @@ export async function shrinkImage(file: File, max = 1600): Promise<Blob> {
  */
 export function dueWhen(dueAt: string, timeZone: string, now = Date.now()): { when: string; left: string | null } {
   const at = new Date(dueAt);
-  const dayOf = (t: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(t);
+  const dayOf = (t: Date) => dayKey(t, timeZone);
   const day = dayOf(at);
   const today = dayOf(new Date(now));
   const tomorrow = dayOf(new Date(now + 86_400_000));
