@@ -20,8 +20,17 @@ returns table (user_id uuid, pct integer, done integer, total integer)
 language sql stable security definer set search_path = ''
 as $$
   with everyone as (
-    select m.user_id, private.member_time_zone(p_space, m.user_id) as tz
+    -- LEADERBOARD-FAST (Reviewer, #830 29 Dec 16:13): private.member_time_zone's own rule, for everyone at once instead of
+    -- a call each. leaderboard_fast.test.sql holds the two together.
+    select m.user_id, coalesce(case when s.use_member_time_zone then pz.tz else s.default_time_zone end, pz.tz) as tz
       from public.memberships m
+      left join public.space_settings s on s.space_id = p_space
+      left join public.profiles p on p.id = m.user_id
+      cross join lateral (
+        select coalesce(case when p.time_zone_next is not null
+                                  and ((select private.rules_now()) at time zone p.time_zone)::date >= p.time_zone_from
+                                  and ((select private.rules_now()) at time zone p.time_zone_next)::date >= p.time_zone_from
+                             then p.time_zone_next else p.time_zone end, 'Africa/Lagos') as tz) pz
      where m.space_id = p_space and m.status = 'active'
   ), who as (
     select e.user_id, e.tz, r.status, r.pct
@@ -31,7 +40,7 @@ as $$
     -- Not closed yet: today where they live, or yesterday until the close reaches them.
     select w.user_id from who w
      where w.status is null
-       and p_day between (private.rules_now() at time zone w.tz)::date - 1 and (private.rules_now() at time zone w.tz)::date
+       and p_day between ((select private.rules_now()) at time zone w.tz)::date - 1 and ((select private.rules_now()) at time zone w.tz)::date
        and not exists (select 1 from public.free_days f where f.space_id = p_space and f.day = p_day)
        and not exists (select 1 from public.pauses z where z.space_id = p_space and z.user_id = w.user_id
                           and z.cancelled_at is null and p_day between z.start_day and z.end_day)
@@ -39,12 +48,15 @@ as $$
                           and l.day = p_day and l.status = 'booked')
        and private.counts_on(p_space, w.user_id, p_day)
   ), actions as (
+    -- LEADERBOARD-FAST: the space's actions for this day, read once, and only this month's goals' actions and the built-in
+    -- prayers. Starting from whose day is open made the database go member by member through every action they ever had,
+    -- because it can't tell how many days are open; that is applied at the end instead.
     select t.owner_id, t.id
-      from open_now o
-      join public.tasks t on t.owner_id = o.user_id
+      from public.tasks t
       left join public.goals g on g.id = t.goal_id
      where t.space_id = p_space and t.builtin is distinct from 'taraweeh'
        and p_day >= t.effective_from and (t.effective_to is null or p_day <= t.effective_to)
+       and (t.builtin is not null or t.goal_id in (select g2.id from public.goals g2 where g2.space_id = p_space and g2.month = date_trunc('month', p_day)::date))
        and case when t.builtin is not null
                 then coalesce((select s.salah_built_in from public.space_settings s where s.space_id = p_space), false)
                 else g.month = date_trunc('month', p_day)::date and (g.dropped_from is null or p_day < g.dropped_from) end
@@ -69,7 +81,7 @@ as $$
          case when w.status is null then l.done::integer end,
          case when w.status is null then l.total::integer end
     from who w
-    left join live l on l.owner_id = w.user_id
+    left join live l on l.owner_id = w.user_id and w.user_id in (select o.user_id from open_now o)
 $$;
 revoke all on function private.group_day(uuid, date) from public, anon, authenticated;
 
