@@ -38,6 +38,8 @@ export function Component() {
   const today = new Date();
   const goals = useGoals(space.id, auth.user?.id ?? null, monthStart(today));
   const goal = goals.data?.find((g) => g.id === params.get('goal'));
+  // Goals' actions never carry `builtin`: the five built-in prayers aren't goal actions (src/lib/goals.ts reads no such
+  // column), so the title is all there is. One list, numbered the same way for ?action= and for the screen.
   const action = goal?.actions.filter((a) => simulable({ title: a.title }))[Number(params.get('action') ?? 0)];
 
   const [amount, setAmount] = useState(() => Number(params.get('amount') ?? action?.amount ?? 1) || 1);

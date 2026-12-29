@@ -139,7 +139,8 @@ export function Component() {
   const motion = useMotion();
   const tick = useTick();
   // GOAL-SIM (Claude 4's read, 1): "Apply to my goal" opens this with the simulated amount filled in. Nothing saves until Save.
-  const simulated = (useLocation().state as { simulated?: { actionId?: string; amount?: number } } | null)?.simulated;
+  const location = useLocation();
+  const simulated = (location.state as { simulated?: { actionId?: string; amount?: number } } | null)?.simulated;
   const simApplied = useRef(false);
   const [fromSim, setFromSim] = useState<number | null>(null);
 
@@ -156,8 +157,12 @@ export function Component() {
       changed.current = true;
       setOpenAction(at);
       setFromSim(simulated.amount);
+      // Reviewer 14:18, C: used once. Going back here after saving, or a reload, mustn't fill it in again.
+      navigate(location.pathname + location.search, { replace: true, state: null });
     }
     setDraft(start);
+    // The address is read once, when the amount is used; it isn't a reason to set the draft up again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing, written, keepAs, simulated]);
   useEffect(() => {
     if (!written || !keepAs || finished.current || (id && !existing)) return;
@@ -172,6 +177,7 @@ export function Component() {
   };
   function empty() {
     changed.current = false;
+    setFromSim(null);
     if (keepAs) dropGoalDraft(keepAs);
     setRestored(false);
     setProblems([]);
