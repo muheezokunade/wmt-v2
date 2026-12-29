@@ -64,16 +64,18 @@ export function emailResting(address: string, now = Date.now()): boolean {
   return Boolean(saved && (saved.address === null || saved.address === address));
 }
 
-/** Whether Google is the only way in for now, so its button belongs beside the message. */
-export const needsGoogle = (error: unknown) =>
-  error instanceof SignInError && (error.kind === 'email-refused' || error.kind === 'email-capacity');
-
 /**
  * NEWEST-CODE: each new code stops the one before it, so once a second was asked for, the first email's code can never
  * work, however late it arrives. "Send a new code" would only stop the next one too.
  */
 export const NEW_CODE_SENT = 'A new code is on its way. Use that one: the last code has stopped working.';
 export const NEWEST_CODE_ONLY = 'That code doesn’t work. Only the code in the newest email does, and it can take a few minutes to arrive.';
+
+/** GOOGLE-FIRST (Muheez, 29 Dec): a code this late gets a message that says what to do, with Google beside it. */
+export const LATE_SECONDS = 60;
+export const CODE_LATE = 'Code not here yet? It can take a few minutes, and it may be in Spam.';
+/** Over the button. The same email matters: another Google account is another person to WMT. */
+export const GOOGLE_INSTEAD = 'Or use the Google account with this same email. It needs no code.';
 
 export function signInMessage(error: unknown): string {
   const kind = error instanceof SignInError ? error.kind : 'unknown';

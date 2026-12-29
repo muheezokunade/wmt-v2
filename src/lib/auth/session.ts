@@ -111,10 +111,13 @@ export async function verifyCode(email: string, code: string, stay: boolean): Pr
   if (error) throw toSignInError(error);
 }
 
-/** Leaves the app for Google; Google sends the member back to /auth/callback. */
+/**
+ * Leaves the app for Google; Google sends the member back to /auth/callback. With a Gmail address, Google opens on that
+ * account, so someone with several doesn't pick another by mistake. Any other address may have no Google account: not said.
+ */
 const GOOGLE_STARTED = 'wmt.google-sign-in-started';
 
-export async function signInWithGoogle(): Promise<void> {
+export async function signInWithGoogle(email?: string): Promise<void> {
   setStaySignedIn(true);
   // So the callback can tell a Google sign-in from an email link (#27 item 7).
   try {
@@ -124,7 +127,10 @@ export async function signInWithGoogle(): Promise<void> {
   }
   const { error } = await supabase().auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: `${window.location.origin}/auth/callback` },
+    options: {
+      redirectTo: `${window.location.origin}/auth/callback`,
+      ...(email && /@(gmail|googlemail)\.com$/i.test(email) ? { queryParams: { login_hint: email } } : {}),
+    },
   });
   if (error) throw toSignInError(error);
 }

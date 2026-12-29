@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { setNext } from '../../app/next';
+import { GoogleG } from '../../components/GoogleG';
 import { FieldError } from '../../components/ui';
+import { signInWithGoogle } from '../../lib/auth';
+import { isSignInSaved } from '../../lib/supabase';
 
 type FieldProblems = Partial<Record<'name' | 'phone' | 'email', string>>;
 import {
@@ -67,6 +71,24 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const [refused, setRefused] = useState(false);
   // No answer isn't a no: the form opens, and the database has the last word when she sends it.
   const open = (!join.closed || preview) && !refused;
+  const savedEmail = details.email.trim().toLowerCase();
+  function keepForTheApp() {
+    keepJoinIntent(season);
+    if (savedEmail) keepJoinEmail(savedEmail);
+  }
+  // GOOGLE-FIRST (Muheez, 29 Dec): straight to Google from here, without the sign-in page in between.
+  async function withGoogle() {
+    setError('');
+    setBusy(true);
+    keepForTheApp();
+    setNext('/today');
+    try {
+      await signInWithGoogle(savedEmail);
+    } catch {
+      setError('Google didn’t open. Try again, or get a code by email.');
+      setBusy(false);
+    }
+  }
   const group = joinGroupLink(import.meta.env.VITE_WMT_2027_WHATSAPP_GROUP);
   useEffect(() => {
     document.title = 'Join WMT ' + season;
@@ -155,10 +177,24 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             <h1 ref={heading} tabIndex={-1}>Your place is saved</h1>
             {beforeLaunch() && <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>}
             {/* JOIN-DIRECT (#27, 22 Dec): straight into the app. Signing in (Google first) puts her in WMT, at Welcome. */}
-            <p>Next, open the app and sign in with Google or this email. You’ll go straight to your first steps.</p>
-            <a className={s.button} href="/today" onClick={() => { keepJoinIntent(season); if (details.email.trim()) keepJoinEmail(details.email.trim().toLowerCase()); }}>
-              Open the app
-            </a>
+            {isSignInSaved() ? (
+              <>
+                <p>You’re signed in already. Open the app to go to your first steps.</p>
+                <a className={s.button} href="/today" onClick={keepForTheApp}>Open the app</a>
+              </>
+            ) : (
+              <>
+                <p>
+                  Next, sign in to start. Use the Google account for <strong className={s.savedEmail}>{savedEmail || 'the email you just gave'}</strong>, so we find your place.
+                </p>
+                {error && <p className={s.notice} role="alert">{error}</p>}
+                <button type="button" className={`${s.button} ${s.google}`} disabled={busy} onClick={() => void withGoogle()}>
+                  <GoogleG />
+                  {busy ? 'Opening Google…' : 'Continue with Google'}
+                </button>
+                <a className={s.ghost} href="/today" onClick={keepForTheApp}>Get a code by email</a>
+              </>
+            )}
             {group && (
               <a
                 className={s.ghost}

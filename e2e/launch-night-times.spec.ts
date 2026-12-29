@@ -33,7 +33,8 @@ for (const t of TIMES) {
     await page.getByLabel('Email').fill('amina@example.test');
     await page.getByRole('button', { name: 'Save my place' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your place is saved' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Open the app' })).toHaveAttribute('href', '/today');
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Get a code by email' })).toHaveAttribute('href', '/today');
     // The Goal-Setting Night line goes once the night is over (midnight in Lagos), never a date that has passed.
     await expect(page.getByText(/Goal-Setting Night is Wednesday 30 December/)).toHaveCount(t.day === '2026-12-30' ? 1 : 0);
     expect(await sideways(page)).toBe(false);

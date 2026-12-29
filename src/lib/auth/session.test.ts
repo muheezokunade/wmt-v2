@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SignInError, sendCode } from './session';
+import { SignInError, sendCode, signInWithGoogle } from './session';
 
 // F-06 (#259): the sign-in email is the one thing WMT sends through a small shared allowance (Supabase
 // Auth's hourly budget and Resend Free's daily one). These checks are about telling its failures apart
 // and not spending the allowance on retries that can't help.
 const signInWithOtp = vi.fn();
-vi.mock('../supabase', () => ({ supabase: () => ({ auth: { signInWithOtp } }) }));
+const signInWithOAuth = vi.hoisted(() => vi.fn(async (_: { provider: string; options: { redirectTo: string; queryParams?: Record<string, string> } }) => ({ error: null })));
+vi.mock('../supabase', () => ({ supabase: () => ({ auth: { signInWithOtp, signInWithOAuth } }) }));
 
 const authError = (status: number, code: string, message: string) =>
   Object.assign(new Error(message), { name: 'AuthApiError', status, code });
@@ -107,5 +108,17 @@ describe('sign-in email failures (F-06)', () => {
       expect((await sent).kind).not.toBe('wait');
       expect(signInWithOtp).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe('GOOGLE-FIRST: which Google account opens', () => {
+  it('a Gmail address opens on that account; any other address, or none, leaves the choice to her', async () => {
+    const asked = async (email?: string) => {
+      await signInWithGoogle(email);
+      return signInWithOAuth.mock.lastCall![0].options;
+    };
+    expect((await asked('amina@gmail.com')).queryParams).toEqual({ login_hint: 'amina@gmail.com' });
+    for (const other of ['amina@yahoo.com', 'amina@gmail.com.example.test', undefined]) expect(await asked(other)).not.toHaveProperty('queryParams');
+    expect((await asked('amina@gmail.com')).redirectTo).toBe(`${window.location.origin}/auth/callback`);
   });
 });

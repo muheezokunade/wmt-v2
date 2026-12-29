@@ -7,6 +7,7 @@ import { inviteStatus } from '../../lib/spaces';
 import { useQuery } from '@tanstack/react-query';
 import { WHY } from './inviteWords';
 import { errorId, useFormErrors } from '../../components/ui';
+import { GoogleG } from '../../components/GoogleG';
 import { AuthScreen } from './AuthScreen';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { clearJoinEmail, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';
@@ -146,7 +147,7 @@ export function Component() {
     setBusy('google');
     setError(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(joining ? email.trim().toLowerCase() : undefined);
     } catch (err) {
       setError(signInMessage(err));
       setBusy(null);
@@ -185,7 +186,8 @@ export function Component() {
         {clientId && <div ref={googleSlot} className={s.googleSlot} data-google-button={googleReady ? 'ready' : 'waiting'} hidden={!googleReady || busy !== null} />}
         {googleReady && busy === 'google' && <p className={s.codeTip} role="status">Signing you in…</p>}
         {!googleReady && (
-          <button type="button" className={s.button} disabled={busy !== null} onClick={onGoogle}>
+          <button type="button" className={`${s.button} ${s.google}`} disabled={busy !== null} onClick={onGoogle}>
+            <GoogleG />
             {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
           </button>
         )}

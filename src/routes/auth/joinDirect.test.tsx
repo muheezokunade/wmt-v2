@@ -252,7 +252,8 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     expect(buttons.indexOf('Continue with Google')).toBeLessThan(buttons.indexOf('Send me a code'));
   });
 
-  it('"Your place is saved" opens the app, and keeps the wish to join', async () => {
+  it('"Your place is saved": Google first and biggest, straight from there, or a code by email; the wish to join is kept', async () => {
+    const google = vi.mocked(auth.signInWithGoogle).mockResolvedValue();
     vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
     vi.stubGlobal('fetch', async () => Response.json({ ok: true }));
     render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
@@ -264,9 +265,16 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
-    const openApp = screen.getByRole('link', { name: 'Open the app' });
-    expect(openApp.getAttribute('href')).toBe('/today');
-    fireEvent.click(openApp);
+    expect(screen.getByText('example@example.test')).toBeTruthy();
+    const byCode = screen.getByRole('link', { name: 'Get a code by email' });
+    expect(byCode.getAttribute('href')).toBe('/today');
+    const first = screen.getByRole('button', { name: 'Continue with Google' });
+    expect(first.compareDocumentPosition(byCode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(byCode);
+    expect(joinDirect.readJoinIntent()).toBe('2027');
+    joinDirect.clearJoinIntent();
+    fireEvent.click(first);
+    expect(google).toHaveBeenCalledWith('example@example.test');
     expect(joinDirect.readJoinIntent()).toBe('2027');
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

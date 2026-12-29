@@ -4,9 +4,13 @@ import { Toggle } from '../../components/ui';
 import { SignInError, sendCode, signInWithGoogle, useAuth, verifyCode } from '../../lib/auth';
 import { reportError } from '../../lib/monitoring';
 import { peekNext } from '../../app/next';
+import { GoogleG } from '../../components/GoogleG';
 import { AuthScreen } from './AuthScreen';
 import {
+  CODE_LATE,
   CODE_LENGTH,
+  GOOGLE_INSTEAD,
+  LATE_SECONDS,
   OLD_CODE_LENGTH,
   CODE_MINUTES,
   EMAIL_REFUSED,
@@ -16,7 +20,6 @@ import {
   emailResting,
   holdResendUntil,
   maskEmail,
-  needsGoogle,
   pendingEmail,
   restEmail,
   savePendingEmail,
@@ -45,9 +48,10 @@ export function Component() {
   const [stay, setStay] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(() => (emailResting(pending.current?.email ?? '') ? EMAIL_REFUSED : null));
-  // EMAIL-LIMIT: when no email can go, Google is offered right here.
+  // GOOGLE-FIRST (Muheez, 29 Dec): once anything goes wrong, or the code is a minute late, Google is offered right here.
   const [google, setGoogle] = useState(() => emailResting(pending.current?.email ?? ''));
   const [resting, setResting] = useState(google);
+  const [late, setLate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // The code may still be good: her line or our side failed, not the code. "Try again" sends the same one; no new email.
   const [again, setAgain] = useState(false);
@@ -67,6 +71,15 @@ export function Component() {
 
   const email = pending.current?.email;
 
+  // From the first code, so asking for another one doesn't take the message away. A phone stops timers while she looks
+  // in her mail, and this one goes off as she comes back.
+  useEffect(() => {
+    const sentAt = pending.current?.sentAt;
+    if (sentAt === undefined) return undefined;
+    const timer = window.setTimeout(() => setLate(true), Math.max(0, sentAt + LATE_SECONDS * 1000 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, []);
+
   async function submit(value: string) {
     if (!email || !fullCode(value) || busy || submitted.current === value) return;
     submitted.current = value;
@@ -82,6 +95,7 @@ export function Component() {
       const badCode = err instanceof SignInError && err.kind === 'bad-code';
       setError(badCode && (pending.current?.sends ?? 1) > 1 ? NEWEST_CODE_ONLY : signInMessage(err));
       setAgain(!badCode);
+      setGoogle(true);
       setBusy(false);
     }
   }
@@ -102,7 +116,7 @@ export function Component() {
       setNotice(NEW_CODE_SENT);
     } catch (err) {
       setError(sendCodeMessage(err));
-      if (needsGoogle(err)) setGoogle(true);
+      setGoogle(true);
       if (err instanceof SignInError && err.kind === 'email-refused') {
         reportError(new Error('Sign-in codes: the mail service refused an email'));
         restEmail(email);
@@ -156,7 +170,7 @@ export function Component() {
   async function withGoogle() {
     setError(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(email);
     } catch (err) {
       setError(signInMessage(err));
     }
@@ -215,6 +229,26 @@ export function Component() {
             onPaste={onPaste}
           />
         </div>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className={s.lead} role="status">
+            {notice}
+          </p>
+        )}
+        {(google || late) && !busy && (
+          <div className={s.instead}>
+            {!error && !notice && <p className={s.insteadLead} role="status">{CODE_LATE}</p>}
+            <p className={s.insteadText}>{GOOGLE_INSTEAD}</p>
+            <button type="button" className={`${s.button} ${s.google}`} onClick={() => void withGoogle()}>
+              <GoogleG />
+              Continue with Google
+            </button>
+          </div>
+        )}
         {typeof navigator.clipboard?.readText === 'function' && (
           <button type="button" className={s.paste} onClick={() => void pasteCode()} disabled={busy}>
             Paste code
@@ -223,21 +257,6 @@ export function Component() {
         <div className={s.remember}>
           <Toggle title="Stay signed in on this phone" checked={stay} onChange={setStay} />
         </div>
-        {error && (
-          <p className={s.error} role="alert">
-            {error}
-          </p>
-        )}
-        {google && (
-          <div className={s.actions}>
-            <button type="button" className={s.button} onClick={() => void withGoogle()}>Continue with Google</button>
-          </div>
-        )}
-        {notice && (
-          <p className={s.lead} role="status">
-            {notice}
-          </p>
-        )}
         {again && (
           <div className={s.actions}>
             <button type="submit" className={s.button}>Try again</button>
