@@ -498,11 +498,12 @@
 .day li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; line-height: 1.35; color: #ffffffa6; }
 .day .ticked { color: white; }
 .day small { flex: none; font-size: 0.875rem; color: #a9b8cb; }
-/* The home page's buttons are rounded like the app's cards, and the second one is a soft shade, not an outline. */
-.actions .button, .actions .ghost { min-height: 52px; border-radius: 18px; }
-.actions .ghost { border: 0; background: #ffffff24; }
-.opening .actions .ghost, .art ~ .actions .ghost { background: #0f1a2cd9; }
-.scene .joinNav { border-radius: 14px; }
+/* The home page's buttons are rounded like the app's cards, and the second one is a soft shade, not an outline.
+   Only the home page: the event pages use .actions too, beside square fields. */
+.home .actions .button, .home .actions .ghost { min-height: 52px; border-radius: 18px; }
+.home .actions .ghost { border: 0; background: #ffffff24; }
+.home .art ~ .actions .ghost { background: #0f1a2cd9; }
+.home .joinNav { border-radius: 14px; }
 @media (max-width: 719px) {
   .belts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
