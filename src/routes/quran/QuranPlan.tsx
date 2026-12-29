@@ -153,6 +153,9 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
   const from = plan.from ?? data.page;
   const part = plan.parts && plan.parts.length ? nextPart(plan.parts) : null;
   const choices = replanChoices(data);
+  // The card is open unless "Spread the pages" closed it for these pages a day (on this device).
+  const [spreadKey, setSpreadKey] = useState(() => replanSpread());
+  const replanOpen = Boolean(choices && spreadKey !== replanSpreadKey(plan.id, choices.spread.pages));
   return <>
     <SubHeader title="Finish the Qur'an" subline={subline(plan.finish)} backTo="/grow/quran" />
     <main className={s.page}>
@@ -206,7 +209,7 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
 
       {/* REPLAN (Reviewer, #830 29 Dec 02:55): when the days left take more pages, three choices with where each leads,
           before anything is applied. Only they see it. Without a choice to make, the line that was here stays. */}
-      {choices ? <Replan plan={plan} choices={choices} />
+      {choices ? <Replan plan={plan} choices={choices} spread={!replanOpen} onSpread={(key) => { setReplanSpread(key); setSpreadKey(key); }} />
         : !plan.over && !plan.excused && share > plan.planned && (
         <section className={c.private} aria-label="Only you see this">
           <span className={c.icon} aria-hidden="true">i</span>
@@ -223,11 +226,12 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
         <p className={s.meta}>{pageCount(data.left)} left{plan.over ? '' : ` · by ${longDay(plan.last_day)}`}</p>
       </section>
       {plan.action && data.action_title && !plan.excused && !plan.over && <p className={s.note}>Ticks &ldquo;{data.action_title}&rdquo; on Today when today&apos;s pages are read.</p>}
-      <div className={s.wide}>
+      {/* While REPLAN's "Choose another day" shows, this would be the same thing twice (Reviewer 06:06). */}
+      {!replanOpen && <div className={s.wide}>
         {plan.over || plan.heavy
           ? <Button onClick={() => navigate('/grow/quran/plan/change')}>Change the finish day</Button>
           : <button type="button" className={`${s.soft} ${p.wideSoft}`} onClick={() => navigate('/grow/quran/plan/change')}>Change the finish day</button>}
-      </div>
+      </div>}
       {!asking
         ? <button type="button" className={c.leave} onClick={() => setAsking(true)}>Stop this plan</button>
         : (
@@ -248,13 +252,12 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
  * REPLAN: Spread the pages (changes nothing), Keep my pages (sets that finish day once they confirm), or Choose another
  * day (the change screen). "Spread" closes the card on this device until the pages a day change again.
  */
-function Replan({ plan, choices }: { plan: Plan; choices: ReplanChoices }) {
+function Replan({ plan, choices, spread, onSpread }: { plan: Plan; choices: ReplanChoices; spread: boolean; onSpread: (key: string) => void }) {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
   const navigate = useNavigate();
   const save = useChangePlanFinish(space, user);
   const key = replanSpreadKey(plan.id, choices.spread.pages);
-  const [spread, setSpread] = useState(() => replanSpread() === key);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   if (spread) return <section className={c.private} aria-label="Only you see this">
@@ -271,7 +274,7 @@ function Replan({ plan, choices }: { plan: Plan; choices: ReplanChoices }) {
   return <section className={c.replan} aria-labelledby="replan-h" data-replan="">
     <p className={c.kicker} id="replan-h">The days ahead · only you see this</p>
     <div className={c.list}>
-      <button type="button" className={c.choice} style={{ gridTemplateColumns: '1fr' }} onClick={() => { setReplanSpread(key); setSpread(true); }}>
+      <button type="button" className={c.choice} style={{ gridTemplateColumns: '1fr' }} onClick={() => onSpread(key)}>
         <span className={c.choiceWords}><span className={c.choiceName}>Spread the pages</span>
           <span className={s.meta}>{capitalFirst(pageCount(choices.spread.pages))} a day, still by {longDay(choices.spread.by)}</span></span>
       </button>
@@ -279,18 +282,19 @@ function Replan({ plan, choices }: { plan: Plan; choices: ReplanChoices }) {
         <span className={c.choiceWords}><span className={c.choiceName}>Keep my pages</span>
           <span className={s.meta}>{keepLine}</span></span>
       </button>
+      {/* The confirm sits right under the choice it confirms (Reviewer 06:06). */}
+      {confirming && <div className={c.confirm} data-keep-confirm="">
+        <p>{keepLine}?{after ? ` This finishes ${after === 1 ? '1 day' : `${after} days`} after Ramadan, as it's expected now.` : ''}</p>
+        <div className={c.actions}>
+          <button type="button" className={`${s.soft} ${p.wideSoft}`} onClick={() => setConfirming(false)}>Not now</button>
+          <button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={save.isPending} onClick={() => void keep()}>Set this day</button>
+        </div>
+      </div>}
       <button type="button" className={c.choice} style={{ gridTemplateColumns: '1fr' }} onClick={() => navigate('/grow/quran/plan/change')}>
         <span className={c.choiceWords}><span className={c.choiceName}>Choose another day</span>
           <span className={s.meta}>You choose the finish day</span></span>
       </button>
     </div>
-    {confirming && <div className={c.confirm}>
-      <p>{keepLine}?{after ? ` This finishes ${after === 1 ? '1 day' : `${after} days`} after Ramadan, as it's expected now.` : ''}</p>
-      <div className={c.actions}>
-        <button type="button" className={`${s.soft} ${p.wideSoft}`} onClick={() => setConfirming(false)}>Not now</button>
-        <button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={save.isPending} onClick={() => void keep()}>Set {longDay(choices.keep.by)}</button>
-      </div>
-    </div>}
     {error && <p className={s.error} role="alert">{error}</p>}
   </section>;
 }

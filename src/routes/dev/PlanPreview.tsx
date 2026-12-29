@@ -18,7 +18,8 @@ import f from './FocusNightPreview.module.css';
  *   /dev/plan/change      Change the finish day           /dev/plan/waits      Before 1 Ramadan
  *   /dev/plan/finished    Finished                        /dev/plan/home       The way in (?running)
  *   /dev/plan/stop        The plan with "Stop the plan?" open
- *   /dev/plan/behind-date REPLAN on a plan by a date (/dev/plan/behind is the Ramadan one)
+ *   /dev/plan/behind-more REPLAN: 19 instead of 17 on day 4 of Ramadan (/dev/plan/behind, one more, keeps its line)
+ *   /dev/plan/behind-date REPLAN on a plan by a date
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -34,6 +35,8 @@ function plan(screen: string): QuranPlan | null {
   if (screen === 'over') return { ...base, page: 420, left: 185, over: true, day_no: 29 };
   if (screen === 'excused') return { ...base, page: 185, left: 420, excused: true, day_no: 4, read: 0 };
   if (screen === 'behind') return { ...base, page: 151, left: 454, day_no: 4, from: 151, share: 18, read: 0, parts: [] };
+  // REPLAN: two or more pages a day above their own (19 instead of 17), where the choices show.
+  if (screen === 'behind-more') return { ...base, page: 125, left: 480, day_no: 4, from: 125, share: 19, read: 0, parts: [] };
   // REPLAN: ?date is the same, on a plan "By a date" (Friday 26 March), so Keep my pages has no Ramadan to land after.
   if (screen === 'behind-date') return { ...base, finish: 'date' as const, last_day: '2027-03-26', days: 79, page: 300, left: 305, day_no: 64, from: 300, share: 20, planned: 18, read: 0, parts: [] };
   const parts = screen === 'prayers'
@@ -46,7 +49,7 @@ function sample(screen: string): QuranPlanState {
   const home = new URLSearchParams(window.location.search);
   const p = screen === 'choose' || (screen === 'home' && !home.has('running')) ? null : plan(screen === 'home' || screen === 'change' || screen === 'stop' ? 'today' : screen);
   // REPLAN: the behind days are inside their plans (day 4 of Ramadan; day 64 of a plan by a date).
-  const day = screen === 'behind' ? '2027-02-11' : screen === 'behind-date' ? '2027-03-11' : '2027-01-07';
+  const day = screen === 'behind' || screen === 'behind-more' ? '2027-02-11' : screen === 'behind-date' ? '2027-03-11' : '2027-01-07';
   return { day, page: p?.page ?? 134, left: p?.left ?? 471, ramadan: RAMADAN, plan: p, action_title: "Read the Qur'an",
     // The action row (?actions): two of their own Qur'an actions, none chosen.
     actions: home.has('actions') ? [{ series: 's1', title: "Read 2 pages of Qur'an" }, { series: 's2', title: 'Listen to a surah' }] : [] };

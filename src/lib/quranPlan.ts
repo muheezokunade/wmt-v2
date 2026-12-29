@@ -104,7 +104,7 @@ export const nextPart = (parts: PlanPart[]) => parts.find((p) => p.read < p.page
  *   spread: the pages a day it takes now, still by the same finish day (changes nothing);
  *   keep:   their own pages a day, and the finish day that gives (set only once they confirm, with change_quran_plan_finish);
  *           for a Ramadan plan that lands after Ramadan, how many days after (Ramadan's dates are expected ones).
- * Null when there's nothing to choose: no plan, an excused day, a finish day passed, or the pages a day haven't grown.
+ * Null when there's nothing to choose: no plan, an excused day, a finish day passed, or fewer than two pages a day more.
  */
 export type ReplanChoices = {
   spread: { pages: number; by: string };
@@ -114,7 +114,8 @@ export function replanChoices(data: QuranPlanState): ReplanChoices | null {
   const plan = data.plan;
   if (!plan || plan.over || plan.excused || plan.waiting || plan.finished || data.left <= 0) return null;
   const share = plan.share ?? 0;
-  if (!(share > plan.planned) || plan.planned <= 0) return null;
+  // Only when it matters (Reviewer 06:06): two or more pages a day above their own. One more keeps today's single line.
+  if (share - plan.planned < 2 || plan.planned <= 0) return null;
   const days = Math.ceil(data.left / plan.planned);
   const by = addDays(data.day, days - 1);
   const pages = pagesADay(data.left, daysBetween(data.day, by));
