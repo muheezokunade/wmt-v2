@@ -4,10 +4,13 @@ begin;
 do $$
 declare
   edits constant text[][] := array[
-    array['public.admin_season_signups(uuid)', 'private.place_matches(r.email, here.email)', 'here.email = r.email'],
-    array['public.admin_season_signups(uuid)', 'private.place_matches(r.email, h.email)', 'r.email = h.email'],
-    array['public.member_whatsapp(uuid, uuid)', 'private.place_matches(r.email, u.email)', 'lower(u.email) = lower(r.email)'],
-    array['public.admin_members(uuid, boolean)', 'private.place_matches(r.email, u.email)', 'lower(r.email) = lower(u.email)']
+    array['public.admin_season_signups(uuid)', 'here.mailbox = (select private.mailbox(r.email)) and (lower(btrim(r.email)) = btrim(here.email) or here.sharing = 1)', 'here.email = r.email'],
+    array['public.admin_season_signups(uuid)', 'private.mailbox(r.email) = h.mailbox and (lower(btrim(r.email)) = btrim(h.email) or h.sharing = 1)', 'r.email = h.email'],
+    array['public.admin_season_signups(uuid)', 'select a.id, a.email, a.mailbox, a.sharing,', 'select a.id, a.email,'],
+    array['public.admin_season_signups(uuid)', 'select u.id, lower(u.email) as email, private.mailbox(u.email) as mailbox, u.sharing,', 'select u.id, lower(u.email) as email,'],
+    array['public.admin_season_signups(uuid)', E'from (select u0.*, count(*) over (partition by private.mailbox(u0.email)) as sharing from auth.users u0) u\n', E'from auth.users u\n'],
+    array['public.member_whatsapp(uuid, uuid)', 'private.mailbox(r.email) = private.mailbox(u.email) and private.place_matches(r.email, u.email)', 'lower(u.email) = lower(r.email)'],
+    array['public.admin_members(uuid, boolean)', 'private.mailbox(r.email) = private.mailbox(u.email) and private.place_matches(r.email, u.email)', 'lower(r.email) = lower(u.email)']
   ];
   e text[];
   v_old text;
@@ -18,5 +21,6 @@ begin
     execute replace(v_old, e[2], e[3]);
   end loop;
 end $$;
+drop index public.website_registrations_space_mailbox;
 drop function private.place_matches(text, text);
 commit;
