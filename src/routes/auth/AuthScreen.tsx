@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Logo } from '../../components/Logo';
 import s from './AuthScreen.module.css';
-import { BuildBadge } from '../../components/ui';
+import { BuildBadge } from '../../components/ui/BuildBadge';
 
 type AuthScreenProps = {
   documentTitle: string;
