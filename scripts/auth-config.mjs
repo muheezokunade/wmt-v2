@@ -40,6 +40,14 @@ export function desiredSettings() {
     }
     raw.rate_limit_email_sent = Number(hourly);
   }
+  // ONE-NIGHT (Muheez, 29 Dec): for a big evening, more people may share one internet address. Only by hand, only this
+  // number, and only these two limits; the next ordinary run puts back the repo's 30.
+  const perAddress = process.env.CODES_PER_ADDRESS;
+  if (perAddress && perAddress !== '30') {
+    if (perAddress !== '150') throw new Error('CODES_PER_ADDRESS must be 30 or 150');
+    raw.rate_limit_otp = 150;
+    raw.rate_limit_verify = 150;
+  }
   for (const [key, value] of Object.entries(raw)) {
     if (typeof value === 'string' && value.startsWith('@')) {
       raw[key] = readFileSync(join(root, 'supabase', value.slice(1)), 'utf8');
