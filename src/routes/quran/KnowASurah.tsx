@@ -10,12 +10,14 @@ import { notLoaded } from '../../lib/loaded';
 import { myReturns, recordAnswers, surahReturnsKey, todaysReturns, type ReturnItem } from '../../lib/knowAgain';
 import { practiseItems, scoreWords, sendAnswers, type PractiseAnswer, type PractiseItem } from '../../lib/practise';
 import { triviaEnabled } from '../../lib/triviaSwitch';
+import { useWithdrawnQuestions } from '../../lib/questionReports';
 import { useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import { mushafNumber } from '../../lib/surahNames';
 import { mushafPageQuery } from './readerQueries';
 import './Reader.module.css';
 import './quranFont.css';
+import { ReportQuestion } from './ReportQuestion';
 import s from './KnowASurah.module.css';
 
 const HOME = '/grow/quran/know';
@@ -100,6 +102,8 @@ function Question({ entry, q, index, total, choices, answered, verses, reads, on
       {!answered.right && q.ayah !== null && failed && <LoadError strip what="the ayaat" reads={reads} />}
       {!answered.right && (q.ayah === null ? <About entry={entry} />
         : <ol className={s.list}><Ayah number={q.ayah} verse={verses.get(q.ayah)} explanation={entry.explanations[q.ayah - 1]!} /></ol>)}
+      {/* QUESTION-REPORT: on every answered question. */}
+      <ReportQuestion surah={entry.surah} q={q} />
       <Button block className={s.button} onClick={onNext}>{index + 1 < total ? 'Next question' : 'See how you did'}</Button>
     </div>}
   </section>;
@@ -320,6 +324,8 @@ export function Component() {
   const refresh = () => void cache.invalidateQueries({ queryKey: surahReturnsKey(space, user) });
   // TRIVIA-PRACTICE: practice answers that didn't reach us last time go again.
   useEffect(() => { if (triviaEnabled && user) void sendAnswers(space, []).catch(() => undefined); }, [space, user]);
+  // QUESTION-REPORT: leave out what an admin has withdrawn, everywhere below.
+  useWithdrawnQuestions(space, knowSurahEnabled && Boolean(user));
   if (!knowSurahEnabled) return <Navigate to="/grow/quran" replace />;
   if (!surah) return <KnowASurahList again={returns.data?.length ?? 0} />;
   if (triviaEnabled && surah === 'practise') return <PractiseList />;

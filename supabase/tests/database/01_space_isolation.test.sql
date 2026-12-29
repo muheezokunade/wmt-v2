@@ -325,6 +325,10 @@ where o.space_id in (select id from pg_temp.fixture_spaces);
 insert into public.problem_reports (space_id, user_id, message, screen) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'Fixture problem', '/today');
+-- QUESTION-REPORT: a withdrawn Know a surah question each.
+insert into public.withdrawn_questions (space_id, surah, question) values
+  ('0000000a-0000-0000-0000-000000000000', 103, '000000000000000a'),
+  ('0000000b-0000-0000-0000-000000000000', 103, '000000000000000b');
 
 -- G-09: personal money is independent per Space, including preserved legacy rows.
 insert into public.money_entries (id,space_id,user_id,kind,amount_kobo,category,entry_on)

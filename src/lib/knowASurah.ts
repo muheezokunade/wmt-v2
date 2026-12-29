@@ -5,6 +5,7 @@
 import data from '../../docs/content/know-a-surah.json';
 import { mushafAyah } from './quranFocusMetadata';
 import { pageForAyah } from './quranIndex';
+import { withdrawnTexts } from './withdrawnStore';
 
 export { knowSurahEnabled } from './knowSurahSwitch';
 
@@ -62,7 +63,13 @@ export function surahProblems(entry: KnownSurah): string[] {
 }
 
 /** The surahs that can be shown, in the file's order. */
-export const shownSurahs = () => knownSurahs.filter((entry) => surahProblems(entry).length === 0);
+/** The surahs ready to show, each without any question an admin has withdrawn (QUESTION-REPORT). */
+export const shownSurahs = () => {
+  const gone = withdrawnTexts();
+  return knownSurahs.filter((entry) => surahProblems(entry).length === 0)
+    .map((entry) => (gone.size && entry.questions.some((q) => gone.has(q.question)) ? { ...entry, questions: entry.questions.filter((q) => !gone.has(q.question)) } : entry))
+    .filter((entry) => entry.questions.length > 0);
+};
 
 const byNumber = new Intl.Collator('en', { numeric: true });
 
