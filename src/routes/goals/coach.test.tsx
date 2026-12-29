@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { CoachApiContext, CoachError, coachKey, FAILURES, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, FAILURES, keepWords, keptWords, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, MUHEEZ_PHONE, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
@@ -342,10 +342,114 @@ it('Settings: stop is there for anyone who agreed, even while the coach is close
   show({ ...open, open: false }, <CoachStop userId={USER.id} />);
   api.stop.mockRejectedValueOnce(new CoachError('network'));
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('nothing was deleted');
+  expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t check that it went through. Try again.');
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
   await screen.findByText(/Your chats are deleted/);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+// COACH-FULL-BOX: nothing they typed, pasted or spoke is cut.
+const BUS = 'I work from eight to six and by night I am too tired to read. ';
+const write = (words: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value: words } });
+const box = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+
+it('a message over the limit keeps every word, says how many are over, and waits until it fits', async () => {
+  show(open);
+  const long = BUS.repeat(20).trim(); // 1,239 characters
+  write(long);
+  expect(box().value).toBe(long);
+  expect(box().getAttribute('maxlength')).toBeNull();
+  expect(screen.getByText('One message holds up to 1,000 characters. Yours is 239 over, and all of it is still here.')).toBeTruthy();
+  const send = screen.getByRole('button', { name: 'Send' });
+  expect(send.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(send);
+  expect(api.ask).not.toHaveBeenCalled();
+  expect(box().value).toBe(long);
+  expect(document.activeElement).toBe(box());
+  // It's kept on this phone too, whole.
+  cleanup();
+  show(open);
+  expect(box().value).toBe(long);
+  write(long.slice(0, 1000));
+  expect(screen.queryByText(/One message holds/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(1));
+  expect(api.ask.mock.calls[0]![0].text).toBe(long.slice(0, 1000).trim());
+});
+
+it('a line of distress in a message that is too long still gets our screen, and nothing is sent', () => {
+  show(open);
+  write(`${BUS.repeat(18)}I want to kill myself. ${BUS}`);
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByRole('link', { name: /WhatsApp/ })).toBeTruthy();
+  expect(api.ask).not.toHaveBeenCalled();
+});
+
+it('a very long paste doesn’t hold the phone up', () => {
+  show(open);
+  const started = performance.now();
+  write('a'.repeat(100_000));
+  expect(performance.now() - started).toBeLessThan(1500);
+  expect(screen.getByText(/Yours is 99,000 over/)).toBeTruthy();
+});
+
+it('what is sent is what has to fit: a short address becomes longer words', () => {
+  show(open);
+  write(`${'a@b.co '.repeat(130)}I want to read`);
+  expect(box().value.length).toBeLessThan(1000);
+  expect(screen.getByText(/One message holds up to 1,000 characters/)).toBeTruthy();
+});
+
+it('“Start again” brings back the first message and what they were typing, whole', () => {
+  const first = BUS.repeat(15).trim(), typed = BUS.repeat(5).trim();
+  show({ ...open, session: { id: 'c1', month: monthStart(new Date()), turns: [{ id: 't1', said: first, reply: ASK }], turns_left: 0 } });
+  keepWords(USER.id, typed);
+  cleanup();
+  show({ ...open, session: { id: 'c1', month: monthStart(new Date()), turns: [{ id: 't1', said: first, reply: ASK }], turns_left: 0 } });
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+  return waitFor(() => expect(box().value).toBe(`${first}\n${typed}`));
+});
+
+it('resting: no day is promised, because the testing pot doesn’t refill', async () => {
+  show(open);
+  api.ask.mockRejectedValueOnce(new CoachError('resting'));
+  write('I want to read');
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('It has reached its limit for now, for everyone. What you typed is kept.')).toBeTruthy();
+  cleanup();
+  show(open);
+  expect(box().value).toBe('I want to read');
+});
+
+// Stop, when the connection drops after it worked: we don't say nothing was deleted, and trying again ends calmly.
+const UNSURE = 'We couldn’t check that it went through. Try again.';
+const STOP = { name: 'Stop and delete my chats' };
+it.each(['tap again', 'the app looks again'] as const)('Stop worked but its answer was lost, in About: %s', async (how) => {
+  keepWords(USER.id, 'something they began');
+  const client = show(open);
+  fireEvent.click(screen.getByRole('button', { name: 'About' }));
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', STOP));
+  expect((await screen.findByRole('alert')).textContent).toBe(UNSURE);
+  expect(screen.queryByText(/nothing was deleted/)).toBeNull();
+  if (how === 'tap again') fireEvent.click(screen.getByRole('button', STOP));
+  else await act(async () => { client.setQueryData(coachKey(USER.id), { ...open, agreed: null, session: null }); await new Promise((r) => { setTimeout(r, 0); }); });
+  await screen.findByRole('heading', { name: 'You’ve stopped the coach' });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(keptWords(USER.id)).toBe('');
+});
+it.each(['tap again', 'the app looks again'] as const)('the same in Settings: %s', async (how) => {
+  keepWords(USER.id, 'something they began');
+  const client = show(open, <CoachStop userId={USER.id} />);
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', STOP));
+  expect((await screen.findByRole('alert')).textContent).toBe(UNSURE);
+  if (how === 'tap again') fireEvent.click(screen.getByRole('button', STOP));
+  else await act(async () => { client.setQueryData(coachKey(USER.id), { ...open, agreed: null, session: null }); await new Promise((r) => { setTimeout(r, 0); }); });
+  await screen.findByText(/^Stopped\. Your chats are deleted/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(keptWords(USER.id)).toBe('');
 });
 
 // The quiet line: words we leave to the model must still meet a person's number when the model isn't there.
@@ -382,5 +486,23 @@ it.each([['closed', { ...open, open: false }], ['full', { ...open, agreed: null,
 });
 it('an ordinary chat doesn’t have it', () => {
   show(talking(ASK));
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+});
+
+it('a message that is too long has the contact under it, once, until it fits', async () => {
+  show(talking(ASK));
+  write(BUS.repeat(20));
+  quiet();
+  api.ask.mockRejectedValueOnce(new CoachError('server'));
+  write('I want to read');
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await screen.findByText(QUIET[0]);
+  write(BUS.repeat(20));
+  quiet();
+});
+it('a chat that has ended doesn’t show it because of words they left', () => {
+  keepWords(USER.id, BUS.repeat(20));
+  show(talking(ASK, 0));
   expect(screen.queryByText(QUIET[0])).toBeNull();
 });

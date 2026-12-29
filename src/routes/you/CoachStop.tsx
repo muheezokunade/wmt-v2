@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import { CoachApiContext, coachKey, keepWords, useCoach, type CoachState } from '../../lib/coach';
@@ -10,7 +10,11 @@ export function CoachStop({ userId }: { userId: string }) {
   const queryClient = useQueryClient();
   const agreed = useCoach(userId).data?.agreed;
   const [now, setNow] = useState<'' | 'busy' | 'done' | 'bad'>('');
-  if (!agreed && now !== 'done') return null;
+  // The answer was lost, and a later look says they no longer agree: it had worked.
+  const worked = now === 'bad' && agreed === null;
+  const done = now === 'done' || worked;
+  useEffect(() => { if (worked) keepWords(userId, ''); }, [worked, userId]);
+  if (!agreed && !done) return null;
   async function stop() {
     setNow('busy');
     try {
@@ -25,13 +29,13 @@ export function CoachStop({ userId }: { userId: string }) {
   return (
     <section className={s.section} aria-labelledby="coach-h">
       <h3 id="coach-h">Plan with me</h3>
-      {now === 'done' ? <p className={s.notice} role="status">Stopped. Your chats are deleted, and nothing more is sent.</p> : (
+      {done ? <p className={s.notice} role="status">Stopped. Your chats are deleted, and nothing more is sent.</p> : (
         <>
           <p className={s.help}>You agreed that what you type to the coach is sent to Anthropic. Stopping deletes your chats at once. Goals you saved stay.</p>
           <div className={s.actions}>
             <Button variant="secondary" disabled={now === 'busy'} onClick={() => void stop()}>{now === 'busy' ? 'Stopping…' : 'Stop and delete my chats'}</Button>
           </div>
-          {now === 'bad' && <p className={s.notice} role="alert">That didn’t go through, so nothing was deleted. Check your connection and try again.</p>}
+          {now === 'bad' && <p className={s.notice} role="alert">We couldn’t check that it went through. Try again.</p>}
         </>
       )}
     </section>
