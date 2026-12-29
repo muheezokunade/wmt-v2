@@ -23,23 +23,31 @@ export function BeltProgression() {
 
 const DAY = [['After Fajr', 'Read Qur’an'], ['After Dhuhr', 'Drink water'], ['After Asr', 'Walk 20 minutes'], ['After Maghrib', 'Study'], ['After Isha', 'Plan tomorrow']] as const;
 const DONE = 4;
-/** N-133: a sample day in one look: five small tasks, four ticked, so the day counts. */
+/** The five prayers evenly along the day's arc, Fajr to Isha. */
+const ARC = [[20, 160], [63.9, 54], [170, 10], [276.1, 54], [320, 160]] as const;
+/** N-133: a sample day in one look: five small tasks along the day's arc, four ticked, so the day counts. */
 function SampleDay() {
   return (
     <div className={s.day} role="img" aria-label={`A sample day: ${DONE} of ${DAY.length} tasks ticked, 80%. The day counts.`}>
-      <div className={s.ring}>
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="44" />
-          <circle className={s.ringDone} cx="50" cy="50" r="44" pathLength="100" strokeDasharray="80 100" />
+      <div className={s.arc}>
+        <svg viewBox="0 -8 340 186" aria-hidden="true">
+          <defs>
+            <linearGradient id="home-arc" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#ffe08a" /><stop offset="1" stopColor="#ffc904" /></linearGradient>
+          </defs>
+          <path className={s.arcRest} d="M20 160A150 150 0 0 1 320 160" />
+          <path className={s.arcDone} d="M20 160A150 150 0 0 1 276.1 54" stroke="url(#home-arc)" />
+          {ARC.map(([x, y], i) => (
+            <g key={x} transform={`translate(${x} ${y})`} className={i < DONE ? s.arcTicked : s.arcNext}>
+              <circle r="13" />
+              {i < DONE && <path d="M-5 .5l3.5 3.5 6.5-7.5" />}
+            </g>
+          ))}
         </svg>
-        <strong>80%</strong>
+        <p><strong>80%</strong><span>This day counts</span></p>
       </div>
       <ul>
         {DAY.map(([when, what], i) => (
-          <li key={when} className={i < DONE ? s.ticked : undefined}>
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" />{i < DONE && <path d="M7.5 12.5l3 3 6-6.5" />}</svg>
-            <span>{what}<small>{when}</small></span>
-          </li>
+          <li key={when} className={i < DONE ? s.ticked : undefined}><span>{what}</span><small>{when}</small></li>
         ))}
       </ul>
     </div>
@@ -141,7 +149,7 @@ export function Landing() {
               className={[s.scene, i === 0 ? s.opening : '', scene.art === 'belt' ? s.beltScene : '', scene.art === 'day' ? s.dayScene : ''].filter(Boolean).join(' ')}
               aria-labelledby={'scene-' + i}
             >
-              {scene.art !== 'belt' && <SceneArt name={scene.art} opening={i === 0} />}
+              {scene.art !== 'belt' && scene.art !== 'day' && <SceneArt name={scene.art} opening={i === 0} />}
               {i === 0 && <SiteNav />}
               <div className={s.intro}>
                 <Heading id={'scene-' + i}>{scene.title}</Heading>
