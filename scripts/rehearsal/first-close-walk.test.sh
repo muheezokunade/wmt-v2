@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# FRIDAY-CLOSE's own test (local): the walk on a made-up WMT, green; then twice more with one thing broken, red each time
-# with the right question answered "no".
+# FRIDAY-CLOSE's own test (local): the walk on a made-up WMT, green; then once for each thing that can be broken, red each
+# time with the right question answered "no". The walks run side by side, each on its own database (WALK_TEST_AT_ONCE, 4).
 #
 #   scripts/rehearsal/first-close-walk.test.sh <template-db> <oneoff-folder> [psql connection options...]
 #
@@ -26,6 +26,9 @@ insert into kinds values
   (10, 'prayers_first_day', 'Africa/Lagos'), (11, 'joins_friday', 'Africa/Lagos'), (12, 'family_a', 'Africa/Lagos'),
   (13, 'family_b', 'Africa/Lagos'), (14, 'admin', 'Africa/Lagos'), (15, 'owner', 'Africa/Lagos');
 insert into kinds select n, 'ordinary_' || n, 'Africa/Lagos' from generate_series(16, 40) n;
+insert into kinds values (41, 'pause_ends_thursday', 'Africa/Lagos'), (42, 'pause_ends_friday', 'Africa/Lagos'), (43, 'no_goals', 'Africa/Lagos'),
+  (44, 'december_dropped', 'Africa/Lagos'), (45, 'planned_none', 'Africa/Lagos'), (46, 'january_only', 'Africa/Lagos'),
+  (47, 'not_started', 'Africa/Lagos');
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('fc000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.who(p text) returns uuid language sql as $$ select pg_temp.u(n) from kinds where k = p $$;
 create temp table w as select id as s from public.spaces where slug = 'wmt';
@@ -40,18 +43,27 @@ update public.tasks set effective_from = case when owner_id = pg_temp.who('praye
  where space_id = (select s from w) and builtin is not null;
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
 select gen_random_uuid(), (select s from w), pg_temp.u(n), m::date, 'faith'::public.pillar, 'Goal', 30, 'days'
-  from kinds cross join (values ('2026-12-01'), ('2027-01-01')) mm(m) where k not in ('admin', 'owner');
+  from kinds cross join (values ('2026-12-01'), ('2027-01-01')) mm(m) where k not in ('admin', 'owner', 'no_goals')
+    -- December's only, so the app itself has to carry them into January. Two have January's only: they had nothing to carry.
+    and (m = '2027-01-01') = (k in ('joins_friday', 'january_only'));
 insert into public.tasks (space_id, owner_id, goal_id, title, effective_from)
-select g.space_id, g.owner_id, g.id, 'Action ' || x, greatest(g.month, date '2026-12-02')
+-- One of each member's own actions names a prayer, in the member's own words, as real ones do.
+select g.space_id, g.owner_id, g.id, case x when 1 then 'Two pages after Fajr' else 'Action ' || x end, greatest(g.month, date '2026-12-02')
   from public.goals g cross join generate_series(1, 3) x where g.space_id = (select s from w);
--- Their December, closed: every day met, as on staging (so the walk closes the days it's about, not a month).
+update public.goals set dropped_from = '2026-12-20' where owner_id = pg_temp.who('december_dropped');
+update public.tasks set effective_to = '2026-12-19' where owner_id = pg_temp.who('december_dropped') and builtin is null;
+insert into private.month_plans (space_id, user_id, month, planned_at) values ((select s from w), pg_temp.who('planned_none'), '2027-01-01', '2026-12-28 09:00+00');
+-- Someone who hasn't accepted the rules yet: their days don't count.
+insert into private.rules_first (space_id, user_id, since) values ((select s from w), pg_temp.who('not_started'), '2026-12-01');
+-- Their December, every day met up to Tuesday 29. Wednesday is still open, as it is in the copy taken on Wednesday
+-- afternoon.
 insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked)
 select (select s from w), pg_temp.u(n), d::date, 'met', 8, 7, 87, false, false
   from kinds cross join generate_series(date '2026-12-02', date '2026-12-30', interval '1 day') d where k <> 'joins_friday'
-    and d::date < case when k = 'prayers_first_day' then date '2027-01-01' else date '2026-12-31' end;
+    and d::date < case when k = 'prayers_first_day' then date '2027-01-01' else date '2026-12-30' end;
 select private.refresh_streak((select s from w), pg_temp.u(n)) is null from kinds where k <> 'joins_friday';
 -- A family of two, buddies.
-insert into public.buddy_families (id, space_id, name) values ('fc000000-0000-4000-8000-0000000000f1', (select s from w), 'Made-up');
+insert into public.buddy_families (id, space_id, name) values ('fc000000-0000-4000-8000-0000000000f1', (select s from w), 'The Fajr family');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
 select (select s from w), 'fc000000-0000-4000-8000-0000000000f1', pg_temp.who(k), '2026-12-02' from kinds where k in ('family_a', 'family_b');
 insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
@@ -63,15 +75,19 @@ set role authenticated;
 select public.admin_create_pause((select id from public.spaces where slug = 'wmt'), 'fc000000-0000-4000-8000-000000000007',
                                  '2026-12-31', '2027-01-02', true, '{}', 'A made-up reason for the walk.') is not null;
 reset role;
+-- Two more pauses: one's last day is Thursday, so Friday is their first day back; the other's is Friday.
+insert into public.pauses (space_id, user_id, start_day, end_day) values
+  ((select s from w), pg_temp.who('pause_ends_thursday'), '2026-12-31', '2026-12-31'), ((select s from w), pg_temp.who('pause_ends_friday'), '2026-12-31', '2027-01-01');
 insert into public.leave_days (space_id, user_id, day) values ((select s from w), pg_temp.who('on_leave'), '2027-01-01');
 insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.who('excused'), '2026-12-30', '2027-01-04');
 SQL
 }
 
-run_walk() {   # <db> <label>: runs the walk, keeps its output in /tmp/first-close-<label>.md, returns its exit code
-  local db="$1" label="$2" conn
-  conn="postgresql:///$db?$(printf '%s' "$CONNQ")"
-  APP_URL="$conn" DB_URL="$conn" bash "$here/first-close-walk.sh" "$oneoff" > "/tmp/first-close-$label.md" 2>&1
+out="$(mktemp -d)"
+run_walk() {   # <label> [oneoff folder]: walks fc_walk_<label>, keeping its output in $out/<label>.md, its details in .txt and its exit code in .rc
+  local conn="postgresql:///fc_walk_$1?$CONNQ"
+  APP_URL="$conn" DB_URL="$conn" WALK_DETAILS_COPY="$out/$1.txt" bash "$here/first-close-walk.sh" "${2:-$oneoff}" > "$out/$1.md" 2>&1
+  echo $? > "$out/$1.rc"
 }
 
 # The psql options as a connection string's query (host, port, user).
@@ -82,34 +98,89 @@ while [ $i -lt ${#args[@]} ]; do
 done
 CONNQ="${CONNQ%&}"
 
-mk() { local db="$1"; shift; psql "$@" -Xq -d postgres -c "drop database if exists $db" -c "create database $db template $template" >/dev/null && seed "$@" -d "$db"; }
+drop_all() { for l in green $labels; do psql "${args[@]}" -Xq -d postgres -c "drop database if exists fc_walk_$l" >/dev/null 2>&1; done; }
+trap 'drop_all; rm -rf "$out"' EXIT
+labels='paused_missed names_prayer admin_sees new_rule_early no_result not_carried carried_late told_twice paused_told back_not_told'
+drop_all
+# One made-up WMT, copied for each walk.
+psql "${args[@]}" -Xq -d postgres -c "create database fc_walk_green template $template" >/dev/null && seed "${args[@]}" -d fc_walk_green ||
+  { echo 'not ok - the made-up WMT could not be made'; exit 1; }
+for l in $labels; do psql "${args[@]}" -Xq -d postgres -c "create database fc_walk_$l template fc_walk_green" >/dev/null || exit 1; done
+break_it() { psql "${args[@]}" -Xq -v ON_ERROR_STOP=1 -d "fc_walk_$1" -c "$2" >/dev/null || { echo "not ok - $1: could not break it"; exit 1; }; }
 
-# 1. Green.
-mk fc_walk_green "$@" || { echo 'not ok - the made-up WMT could not be made'; exit 1; }
-run_walk fc_walk_green green; st=$?
-ok "$st" 'the walk on the made-up WMT is green'
-for n in 1 2 3 4 5 6; do grep -Eq "^\| $n \| .* \| yes" /tmp/first-close-green.md; ok $? "question $n: yes"; done
-grep -Eq '^\| [a-z0-9-]+ \| 0 \|' /tmp/first-close-green.md; [ $? = 1 ]; ok $? 'every job ran at least once'
-grep -q 'failed' /tmp/first-close-green.md; [ $? = 1 ]; ok $? 'no job failed'
-grep -Eq 'fc000000|example\.test' <(sed '/BEGIN CMS/,/END CMS/d' /tmp/first-close-green.md); [ $? = 1 ]; ok $? 'no id, email or name outside the encrypted part'
-grep -q 'BEGIN CMS' /tmp/first-close-green.md; ok $? 'the details are there, encrypted'
-
-# 2. Red: a paused member's day stored as missed (a trigger turns it), so question 3 says no.
-mk fc_walk_red3 "$@" && psql "$@" -Xq -d fc_walk_red3 -c "
+# What is broken in each, and the question that must say no.
+break_it paused_missed "
   create function public.walk_test_break() returns trigger language plpgsql as \$\$
     begin if new.status = 'paused' then new.status := 'missed'; end if; return new; end \$\$;
   create trigger walk_test_break before insert or update on public.day_results for each row execute function public.walk_test_break();"
-run_walk fc_walk_red3 red3; st=$?
-[ "$st" = 1 ]; ok $? 'broken close: the walk is red'
-grep -Eq '^\| 3 \| .* \| \*\*no\*\* \|' /tmp/first-close-red3.md; ok $? 'broken close: question 3 says no'
-
-# 3. Red: the family page names a prayer, so question 6 says no.
-mk fc_walk_red6 "$@" && psql "$@" -Xq -d fc_walk_red6 -c "
+break_it names_prayer "
   create or replace function public.family_space(p_space uuid) returns jsonb language sql stable as \$\$ select jsonb_build_object('left', 'Isha') \$\$;"
-run_walk fc_walk_red6 red6; st=$?
-[ "$st" = 1 ]; ok $? 'family page naming a prayer: the walk is red'
-grep -Eq '^\| 6 \| .* \| \*\*no\*\* \|' /tmp/first-close-red6.md; ok $? 'family page naming a prayer: question 6 says no'
+# An admin's page of someone else's day shows the prayers, beside the member's own words that name one.
+break_it admin_sees "
+  do \$\$ declare d text := pg_get_functiondef((select oid from pg_proc where proname = 'missed_day_page')); n text;
+  begin
+    n := replace(d, 'and (v_own or not coalesce(v_apart and k.builtin is not null, false))', '');
+    if n = d then raise exception 'nothing to break'; end if;
+    execute n;
+  end \$\$;"
+break_it new_rule_early "
+  create or replace function private.prayers_apart_on(p_space uuid, p_day date) returns boolean language sql stable security definer set search_path = ''
+    as \$\$ select p_day >= date '2026-12-31' \$\$;"
+break_it no_result "
+  create function public.walk_test_break() returns trigger language plpgsql as \$\$
+    begin if new.day = '2026-12-31' and new.user_id = 'fc000000-0000-4000-8000-000000000016' then return null; end if; return new; end \$\$;
+  create trigger walk_test_break before insert on public.day_results for each row execute function public.walk_test_break();"
+break_it not_carried "
+  create or replace function private.goals_carry_for(p_space uuid, p_user uuid, p_month date) returns boolean language sql stable security definer set search_path = ''
+    as \$\$ select p_user <> 'fc000000-0000-4000-8000-000000000016' \$\$;"
+# Nobody's are carried from Thursday noon to Friday noon; the catch-up after it starts their actions on Saturday.
+break_it carried_late "
+  create or replace function private.goal_window_open(p_month date, p_user uuid default private.current_user_id()) returns boolean language sql stable
+    security definer set search_path = '' as \$\$ select false \$\$;"
+break_it told_twice "
+  create function public.walk_test_break() returns trigger language plpgsql as \$\$
+    begin insert into public.notifications (space_id, user_id, kind, title, body, url, dedupe_key, urgent)
+          values (new.space_id, new.user_id, new.kind, new.title, new.body, new.url, new.dedupe_key || ':again', new.urgent); return null; end \$\$;
+  create trigger walk_test_break after insert on public.notifications for each row
+    when (new.dedupe_key = 'prayers-apart-day:2027-01-01') execute function public.walk_test_break();"
+mkdir "$out/told" "$out/left_out"; cp "$oneoff"/prayers-apart-*.sql "$out/told"; cp "$oneoff"/prayers-apart-*.sql "$out/left_out"
+sed -i 's/^    where not t\.paused;/    where true;/' "$out/told/prayers-apart-eve.sql"
+sed -i "s/^    where not t\.paused;/    where not t.paused and right(t.user_id::text, 2) <> '41';/" "$out/left_out/prayers-apart-eve.sql"
+for d in told left_out; do cmp -s "$oneoff/prayers-apart-eve.sql" "$out/$d/prayers-apart-eve.sql" && { echo "not ok - $d: the evening script was not changed"; exit 1; }; done
 
-for db in fc_walk_green fc_walk_red3 fc_walk_red6; do psql "$@" -Xq -d postgres -c "drop database if exists $db" >/dev/null; done
+for l in green $labels; do
+  case "$l" in paused_told) o="$out/told" ;; back_not_told) o="$out/left_out" ;; *) o="$oneoff" ;; esac
+  run_walk "$l" "$o" &
+  while [ "$(jobs -rp | wc -l)" -ge "${WALK_TEST_AT_ONCE:-4}" ]; do wait -n; done
+done
+wait
+
+# 1. Green, every question a yes with somebody in the case it asks about.
+[ "$(cat "$out/green.rc")" = 0 ]; ok $? 'the walk on the made-up WMT is green'
+for n in 1 2 3 4 5 6 7 8 9; do grep -Eq "^\| $n \| .* \| yes \|" "$out/green.md"; ok $? "question $n: yes"; done
+grep -Eq '^\| [a-z0-9-]+ \| 0 \|' "$out/green.md"; [ $? = 1 ]; ok $? 'every job ran at least once'
+grep -q 'failed' "$out/green.md"; [ $? = 1 ]; ok $? 'no job failed'
+grep -Eq 'fc000000|example\.test' <(sed '/BEGIN CMS/,/END CMS/d' "$out/green.md"); [ $? = 1 ]; ok $? 'no id, email or name outside the encrypted part'
+grep -q 'Every kind of day reached Friday.s close: yes' "$out/green.md"; ok $? 'every kind of day reached Friday'"'"'s close'
+grep -q 'BEGIN CMS' "$out/green.md"; ok $? 'the details are there, encrypted'
+grep -Eiq '[0-9]+ (active )?members?\b' <(sed '/BEGIN CMS/,/END CMS/d' "$out/green.md"); [ $? = 1 ]; ok $? 'no number of members outside the encrypted part'
+
+# 2. Red, one thing broken each time.
+red() {   # <label> <question> <what>
+  [ "$(cat "$out/$1.rc")" = 1 ]; ok $? "$3: the walk is red"
+  grep -Eq "^\| $2 \| .* \| \*\*no\*\* \|" "$out/$1.md"; ok $? "$3: question $2 says no"
+}
+red paused_missed 3 'a paused day stored as missed'
+red names_prayer 6 'the family page names a prayer'
+red admin_sees 6 'an admin shown someone'"'"'s prayers'
+red new_rule_early 7 'Thursday closed by the new rule'
+red no_result 7 'no result for one member on Thursday'
+red not_carried 8 'one member'"'"'s goals not carried'
+red carried_late 8 'goals carried only on Friday afternoon'
+red told_twice 9 'the Friday notice sent twice'
+red paused_told 9 'the evening notice sent to someone paused on Friday'
+red back_not_told 9 'the evening notice missing for someone back on Friday'
+
+[ -z "${WALK_TEST_KEEP:-}" ] || cp "$out"/*.md "$out"/*.txt "$WALK_TEST_KEEP"/
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

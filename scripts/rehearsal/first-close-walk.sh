@@ -14,12 +14,14 @@
 #   2. The made-up clock (wmt.test_now) from Thursday 31 December 12:00 to Saturday 2 January 07:00 Lagos in 5-minute
 #      steps. At each step, every scheduled job whose schedule fell due since the last one runs once, in its own
 #      transaction, in the order the jobs were made. prayers-apart-eve.sql runs at 19:00 Lagos on Thursday.
-#   3. Made-up ticks from a fixed seed (WALK_SEED): on Thursday and Friday, each active member at noon in their own time
+#   3. First, everything ticked at 9pm on any day from 28 to 30 December that is still open on the copy (it is taken on
+#      Wednesday afternoon; left alone, Wednesday would close as missed and block Friday's ticks). Then, made-up ticks
+#      from a fixed seed (WALK_SEED): on Thursday and Friday, each active member at noon in their own time
 #      zone ticks, through the app's own call (set_task_done, as the member), one of: everything; every action of their
 #      own and four of the five prayers; the five prayers and two thirds of their own actions; the prayers only; nothing.
-#   4. first-close-checks.sql: six yes/no answers.
+#   4. first-close-checks.sql: nine yes/no answers.
 #
-# Prints only: each job, ok or its error codes, and its slowest run; the slowest step; the six answers. No count of
+# Prints only: each job, ok or its error codes, and its slowest run; the slowest step; the nine answers. No count of
 # members, no name, no id. Everything else (the date and evening scripts' own lines, refused ticks, what's behind a "no")
 # is encrypted to the Reviewer's certificate (ops/oneoff-recipient.pem), as the private one-offs are, and printed as
 # ciphertext. Exits 1 if any answer is "no", any job failed, or a step of its own failed.
@@ -143,14 +145,22 @@ create temp table if not exists walk_refused (user_id uuid, day date, code text,
 create function pg_temp.walk_ticks(p_after timestamptz, p_upto timestamptz) returns void language plpgsql as $$
 declare
   m record; t record; d date; v_noon timestamptz; v_pat integer; v_skip text; v_own integer; v_keep integer; v_i integer;
+  v_at timestamptz;
 begin
   for m in select ms.space_id, ms.user_id, private.member_time_zone(ms.space_id, ms.user_id) as tz
              from public.memberships ms join public.spaces s on s.id = ms.space_id and s.slug = 'wmt' where ms.status = 'active' loop
-    foreach d in array array[date '2026-12-31', date '2027-01-01'] loop
+    foreach d in array array[date '2026-12-28', date '2026-12-29', date '2026-12-30', date '2026-12-31', date '2027-01-01'] loop
       v_noon := (d + time '12:00') at time zone m.tz;
       continue when v_noon > p_upto or (p_after is not null and v_noon <= p_after)
                  or exists (select 1 from walk_ticked w where w.user_id = m.user_id and w.day = d);
       v_pat := pg_temp.pick(m.user_id, d);
+      v_at := p_upto;
+      if d < date '2026-12-31' then   -- open since before the walk: a full day, ticked that evening
+        continue when p_after is not null or exists (select 1 from public.day_results r where r.space_id = m.space_id and r.user_id = m.user_id and r.day = d);
+        v_pat := 0;
+        v_at := (d + time '21:00') at time zone m.tz;
+      end if;
+      perform set_config('wmt.test_now', v_at::text, true);
       v_skip := (array['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'])[1 + pg_temp.pick(m.user_id, d, ':prayer')];
       insert into walk_ticked values (m.user_id, d, v_pat);
       select count(*) filter (where x.builtin is null or x.builtin not in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha')) into v_own
@@ -177,6 +187,7 @@ begin
     end loop;
   end loop;
   perform set_config('request.jwt.claims', '', true);
+  perform set_config('wmt.test_now', p_upto::text, true);
 end $$;
 SQL
 
@@ -269,8 +280,8 @@ if [ "$has_net" = 1 ]; then
   [ "$net_after" = "$net_before" ] || { echo; echo '**pg_net'"'"'s queue changed during the walk.**'; red=1; }
 fi
 
-# 4. The six answers.
-psql "$APP_URL" -Xq -v VERBOSITY=sqlstate -v pub="$w/pub.txt" -v priv="$w/checks-private.txt" -v walk_to="$to" -v walk_from="$from" \
+# 4. The nine answers.
+psql "$APP_URL" -Xq -v VERBOSITY=sqlstate -v pub="$w/pub.txt" -v priv="$w/checks-private.txt" -v walk_to="$to" -v walk_from="$from" -v walk_eve="$eve_at" \
   -v fc_body="$repo/scripts/oneoff/prayers-apart-first-closes-body.sql" -f "$repo/scripts/rehearsal/first-close-checks.sql" \
   >/dev/null 2>"$w/checks.log" || { cat "$w/checks.log" >> "$w/private.txt"; cat "$w/checks-private.txt" >> "$w/private.txt" 2>/dev/null
                                    stop "the checks stopped ($(code_of "$w/checks.log"))"; }
@@ -292,5 +303,10 @@ ask 3 'Nobody paused or on leave is missed; nobody excused is missed for a praye
 ask 4 'Nobody is missed for a prayer on their first prayers day'
 ask 5 'Each result from 1 January agrees with private.prayers_apart_judge worked out again, and with FIRST-CLOSES'
 ask 6 'No family, buddy or admin page, and no notice about someone else, names a prayer'
+ask 7 'Thursday closed by the old rule, with the date already set; a day that gave nothing has a known reason (paused, on leave, nothing to tick, free days not started)'
+ask 8 'Everyone with a December goal has one on 1 January, or planned January and chose none'
+ask 9 'The prayers'"'"' first day: the evening notice once each, one notice at most on Friday, and none to anyone paused that day'
+echo
+echo "Every kind of day reached Friday's close: $(grep '^COVER|' "$w/pub.txt" | cut -d'|' -f2 | sed 's/^no$/no, so the answers above tested less than they could/')."
 if [ "$red" = 1 ]; then echo; echo '**Red.** The failing lines are above; the ids and days behind them are in the encrypted details.'; fi
 finish
