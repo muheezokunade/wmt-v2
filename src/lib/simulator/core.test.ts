@@ -88,7 +88,7 @@ describe('GOAL-SIM core: the Reviewer\'s cases (#830 c790)', () => {
     expect(opportunities(daily, '2027-02-28', '2027-03-01')).toBe(2);
     expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
     expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
-    expect(periodEnd('2028-02-29', { kind: 'calendar', unit: 'year', count: 1 })).toBe('2029-02-27');
+    expect(periodEnd('2028-02-29', { kind: 'calendar', unit: 'year', count: 1 })).toBe('2029-02-28');
   });
 
   it('a quarter that starts mid-month counts only what is left of it', () => {
@@ -155,5 +155,37 @@ describe('GOAL-SIM core: bad input', () => {
 
   it('an end before the start counts nothing', () => {
     expect(project(plan(1, 0, { period: { kind: 'until', date: '2026-12-01' } }), 1)).toMatchObject({ opportunities: 0, total: 0 });
+  });
+});
+
+import { periodEnd as endOf } from './core';
+describe('GOAL-SIM (Claude 4\'s read, 4): calendar months at a month\'s end', () => {
+  const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000) + 1;
+  const month = (n: number) => ({ kind: 'calendar' as const, unit: 'month' as const, count: n });
+  // Claude 4's table, now right: a start a day later never ends earlier, and no day of the month is left out.
+  it.each([
+    ['2027-01-28', 1, '2027-02-27', 31], ['2027-01-29', 1, '2027-02-28', 31], ['2027-01-30', 1, '2027-02-28', 30],
+    ['2027-01-31', 1, '2027-02-28', 29], ['2027-03-31', 1, '2027-04-30', 31], ['2026-11-29', 3, '2027-02-28', 92],
+    ['2027-01-28', 3, '2027-04-27', 90], ['2027-01-31', 3, '2027-04-30', 90],
+  ] as const)('%s + %i month(s) ends %s (%i days)', (start, n, end, count) => {
+    expect(endOf(start, month(n))).toBe(end);
+    expect(days(start, end)).toBe(count);
+  });
+  it('29 February 2028 and 31 December', () => {
+    expect(endOf('2028-02-29', { kind: 'calendar', unit: 'year', count: 1 })).toBe('2029-02-28');
+    expect(endOf('2028-01-29', month(1))).toBe('2028-02-28');
+    expect(endOf('2028-01-30', month(1))).toBe('2028-02-29');
+    expect(endOf('2026-12-31', month(1))).toBe('2027-01-30');
+    expect(endOf('2026-12-31', { kind: 'calendar', unit: 'year', count: 1 })).toBe('2027-12-30');
+    expect(endOf('2026-12-31', month(2))).toBe('2027-02-28');
+  });
+  it('a start a day later never ends a day earlier, all year', () => {
+    let prev = endOf('2027-01-01', month(1));
+    for (let d = 1; d < 365; d += 1) {
+      const start = new Date(Date.UTC(2027, 0, 1 + d, 12)).toISOString().slice(0, 10);
+      const end = endOf(start, month(1));
+      expect(end >= prev).toBe(true);
+      prev = end;
+    }
   });
 });

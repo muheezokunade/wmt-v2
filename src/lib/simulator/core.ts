@@ -91,6 +91,18 @@ export function addMonths(day: string, n: number): string {
   return toDay(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, last), 12));
 }
 
+/**
+ * GOAL-SIM (Claude 4's read, 4): the same day of the month n months on, or, when that month hasn't that day, the 1st of the
+ * month after it. A calendar period ends the day before, so 31 Jan + 1 month ends 28 Feb and 31 Mar + 1 month ends 30 Apr,
+ * and a start a day later never ends a day earlier.
+ */
+export function sameDayMonthsOn(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const first = new Date(Date.UTC(y, m - 1 + n, 1, 12));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0, 12)).getUTCDate();
+  return d <= last ? toDay(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), d, 12)) : toDay(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1, 12));
+}
+
 /** The last day a period covers, from `start`. */
 export function periodEnd(start: string, period: SimPeriod): string {
   toTime(start);
@@ -101,7 +113,7 @@ export function periodEnd(start: string, period: SimPeriod): string {
       return period.date;
     case 'calendar':
       if (period.unit === 'week') return addDays(start, 7 * period.count - 1);
-      return addDays(addMonths(start, period.unit === 'year' ? 12 * period.count : period.count), -1);
+      return addDays(sameDayMonthsOn(start, period.unit === 'year' ? 12 * period.count : period.count), -1);
     case 'quarter': {
       const [y, m] = start.split('-').map(Number) as [number, number];
       const lastMonth = Math.floor((m - 1) / 3) * 3 + 3;
