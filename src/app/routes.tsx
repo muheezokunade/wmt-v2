@@ -64,7 +64,8 @@ const pages: RouteObject[] = [
       { handle: { title: "Plan with me" }, path: '/goals/coach', lazy: () => import('../routes/goals/Coach') }, // COACH
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       // GOAL-SIM: the simulator, loaded on its own (behind VITE_GOAL_SIMULATOR; it draws nothing when off).
-      { handle: { title: "Simulate my future" }, path: '/goals/simulate', lazy: () => import('../routes/goals/Simulator') },
+      ...(import.meta.env.VITE_GOAL_SIMULATOR === 'true'
+        ? [{ handle: { title: "Simulate my future" }, path: '/goals/simulate', lazy: () => import('../routes/goals/Simulator') }] : []),
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },

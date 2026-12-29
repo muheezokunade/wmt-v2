@@ -4,7 +4,7 @@ import type { GoalDraft } from '../../lib/goals';
 import { todayFor } from '../../lib/simulator/core';
 import { projectGoal } from '../../lib/simulator/goal';
 import { editorLine } from '../../lib/simulator/words';
-import s from './Goals.module.css';
+import sim from './Simulator.module.css';
 
 /**
  * GOAL-SIM: the goal editor's one line (Reviewer #830 c790, rule 8; 01:02, point 4), under the actions so it moves no
@@ -24,7 +24,7 @@ export function SimulatorLine({ draft, timeZone }: { draft: GoalDraft; timeZone:
   const to = draft.id ? `/goals/simulate?goal=${draft.id}`
     : `/goals/simulate?amount=${first?.amount ?? 1}&unit=${encodeURIComponent(draft.target_unit)}&schedule=${first?.schedule ?? 'daily'}`;
   return (
-    <Link to={to} className={s.simLink}>
+    <Link to={to} className={sim.simLink}>
       {line} <strong>Explore</strong>
     </Link>
   );

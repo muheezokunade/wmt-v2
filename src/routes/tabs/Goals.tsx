@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { goalSimulatorEnabled } from '../../lib/simulator/flag';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { keptPlan } from '../../lib/planDraft';
@@ -316,16 +315,15 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
               <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
-          <div className={s.simLinks}>
-            <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
-              Edit goal
+          <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
+            Edit goal
+          </Link>
+          {/* GOAL-SIM: left out of the build while the switch is off, so Goals and Today don't grow. */}
+          {import.meta.env.VITE_GOAL_SIMULATOR === 'true' && goal.actions.some((a) => (a.amount ?? 0) > 0) && (
+            <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink} style={{ marginLeft: 20 }}>
+              Simulate my future
             </Link>
-            {goalSimulatorEnabled && goal.actions.some((a) => (a.amount ?? 0) > 0) && (
-              <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink}>
-                Simulate my future
-              </Link>
-            )}
-          </div>
+          )}
         </div>
       )}
     </article>

@@ -11,6 +11,7 @@ import { applyLeadsTo, savableAmount, simulable } from '../../lib/simulator/simu
 import { keepWords } from '../../lib/simulator/words';
 import { goalSimulatorEnabled } from '../../lib/simulator/flag';
 import s from './Goals.module.css';
+import sim from './Simulator.module.css';
 
 /**
  * GOAL-SIM 1a (Reviewer #830 c790, 01:02): "Simulate my future". It explores and writes nothing: "Apply to my goal" opens
@@ -62,15 +63,15 @@ export function Component() {
     <>
       <SubHeader title="Simulate my future" subline={goal ? goal.title : 'If you keep this going'} backTo={goal ? '/goals' : '/goals/new'} />
       <div className={s.body}>
-        <section className={s.simResult} aria-live="polite">
-          <p className={s.simBig}>About {shown(r.total)} {unit}</p>
-          <p className={s.simLine}>{spanWords} if you keep {keepWords(keep / 10)}.</p>
-          {keep < 10 && <p className={s.simLine}>{shown(r.totalIfAll)} if you keep every one.</p>}
-          {real && <p className={s.simNote}>That’s about {real.text}{real.assumes ? `, ${real.assumes}` : ''}.</p>}
+        <section className={sim.simResult} aria-live="polite">
+          <p className={sim.simBig}>About {shown(r.total)} {unit}</p>
+          <p className={sim.simLine}>{spanWords} if you keep {keepWords(keep / 10)}.</p>
+          {keep < 10 && <p className={sim.simLine}>{shown(r.totalIfAll)} if you keep every one.</p>}
+          {real && <p className={sim.simNote}>That’s about {real.text}{real.assumes ? `, ${real.assumes}` : ''}.</p>}
         </section>
 
         <label className={s.label} htmlFor="sim-keep">How often you keep it</label>
-        <input id="sim-keep" className={s.simSlider} type="range" min={0} max={10} step={1} value={keep}
+        <input id="sim-keep" className={sim.simSlider} type="range" min={0} max={10} step={1} value={keep}
           aria-valuetext={keepWords(keep / 10)} onChange={(e) => setKeep(Number(e.target.value))} />
         <ChipGroup label="How often you keep it, quick choices" single>
           {KEEPS.map((k) => (

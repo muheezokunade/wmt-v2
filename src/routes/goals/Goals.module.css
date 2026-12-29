@@ -705,13 +705,3 @@ textarea.input,
 .actionsCard > .requestRow:last-child { border-bottom: 0; }
 /* M-07: "Done" is narrower than its 44px target; it stays at the edge. */
 .editorFoot > .textLink:last-child { justify-content: flex-end; }
-
-/* GOAL-SIM (behind VITE_GOAL_SIMULATOR): the simulator's result and controls. */
-.simResult { padding: 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)); }
-.simBig { margin: 0; font-size: 2rem; line-height: 2.375rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
-.simLine { margin: 4px 0 0; font-size: var(--fs-body, 1rem); line-height: 1.375rem; color: var(--ink); }
-.simNote { margin: 8px 0 0; font-size: .875rem; line-height: 1.25rem; color: var(--ink-muted); }
-.simSlider { width: 100%; min-height: 44px; accent-color: var(--accent, currentColor); }
-.simLink { text-decoration: none; display: block; min-height: 44px; margin-top: 8px; padding: 10px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: .875rem; line-height: 1.25rem; text-align: left; }
-.simLink strong { text-decoration: underline; text-underline-offset: 3px; }
-.simLinks { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; }
