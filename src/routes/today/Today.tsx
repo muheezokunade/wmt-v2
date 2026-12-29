@@ -83,8 +83,8 @@ const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.Bel
 const fmt = (n: number) => n.toLocaleString('en-GB');
 /** "Tue 22 Dec": the one way Today writes a date. */
 // TODAY-BACK: the old way of writing a day ("Wednesday 13 January"; "Wed 13 January" beside the logo).
-const dayTitle = (day: string, weekday: 'long' | 'short' = 'long') =>
-  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const dayTitle = (day: string, weekday: 'long' | 'short' = 'long', month = 'long' as 'long' | 'short') =>
+  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** The time column: "5:00pm", "After Fajr", "Any time". A built-in prayer has none until prayer times are set. */
 const whenOf = (t: DayTask, prayers: PrayerHours | null) => {
   const when = taskWhen(t, prayers);
@@ -563,6 +563,10 @@ export function Component() {
   // OVERDUE-UX: the server's reading wins; only if it can't be read does Today work it out itself.
   const owed = overdue.data;
   const blocked = owed ? owed.length > 0 : Boolean(miss?.blocked) || feeOverdue;
+  // PAUSED-TODAY (Reviewer, #830 29 Dec 21:35, 2): nothing to do today but the way back, so no count of what's left. Even a day
+  // that reached 80% before the pause only counts once that is done, so the dial promises nothing either.
+  const pausedNow = blocked && !locked && !dayOff && !practiceDay && listed > 0;
+  if (pausedNow) subline = `of ${apart ? 'actions' : 'your day'} so far`;
   const owedCard = owed && owed.length ? overdueCard(owed, data.time_zone, isPaymentsConfigured) : null;
   // MISSED-DAY-PAGE: my own missed day, whole: what I left, what I did and when. Not for a buddy's note or the fee.
   const owedDay = owed?.[0] && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0].day : undefined;
@@ -819,6 +823,7 @@ export function Component() {
   const headStatus = locked && !nothingToCount ? 'Locked'
     : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
       : listed === 0 || noFirstDay ? null
+        : pausedNow ? 'Ticking is paused'
         : sc.met ? 'On track'
           // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320. "5 to go", as on every
           // other day: "5 prayers left" under the % says what they are (Reviewer, #830 29 Dec 19:42; "· 5 prayers to go"
@@ -826,9 +831,20 @@ export function Component() {
           : apart && prayersToGo > 0 && (own0.met || total === 0) ? `${prayersToGo} to go`
             : mustOnly ? 'MUST open'
               : `${sc.need + prayersLeft} to go`;
-  const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
+  const listSub = pausedNow ? `Paused${done ? ` · ${done} of ${total} done` : ''}` : `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
     : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done')
       : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}`;
+  const wayBackCard = card && urgent && (
+      <section className={s.alert} aria-label="Ticking is paused">
+        <p className={s.alertText}>{card.text}</p>
+        {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
+        {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
+        {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
+          <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" /></Suspense>
+        )}
+        {card.howto && <WatchHow id={card.howto} />}
+      </section>
+    );
   const chevron = (turned: boolean) => (
     <svg className={`${s.chev} ${turned ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
       <path d="M9 6l6 6-6 6" />
@@ -858,12 +874,13 @@ export function Component() {
         initials={initials(profile.data?.first_name ?? null)}
         subline={
           <>
-            {dayTitle(data.day, themed ? 'short' : 'long')}
-            {!data.day_off && (remember ? ' · Excused day' : isFriday(data.day) ? " · Jumu'ah" : '')}
+            {/* PAUSED-TODAY: "Tue 5 Jan", so the longest date still fits on one line at 390 with "Ticking is paused". */}
+            {pausedNow ? dayTitle(data.day, 'short', 'short') : dayTitle(data.day, themed ? 'short' : 'long')}
+            {!data.day_off && !pausedNow && (remember ? ' · Excused day' : isFriday(data.day) ? " · Jumu'ah" : '')}
             {headStatus && (
               <>
-                {' · '}
-                <span className={sc.met && !locked ? s.statusOk : s.status}>{headStatus}</span>
+                {pausedNow ? '\u00a0· ' : ' · '}
+                <span className={sc.met && !locked && !pausedNow ? s.statusOk : s.status}>{headStatus}</span>
               </>
             )}
           </>
@@ -872,6 +889,7 @@ export function Component() {
       <div className={s.body} data-tablet="" data-laptop="">
         {/* TODAY-BACK (Muheez, 24 Dec): Today as it was before #789, with everything fixed since. */}
         <section data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero} aria-label={listed === 0 ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
+          {pausedNow && wayBackCard}
           <DayArc
             startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -953,18 +971,8 @@ export function Component() {
             reads={[missItems, membershipRead]} />
         )}
 
-        {/* UI audit finding 1: the way back to ticking, as one slim alert right above the list. */}
-        {card && urgent && (
-          <section className={s.alert} aria-label="Ticking is paused">
-            <p className={s.alertText}>{card.text}</p>
-            {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
-            {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
-            {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
-              <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" /></Suspense>
-            )}
-            {card.howto && <WatchHow id={card.howto} />}
-          </section>
-        )}
+        {/* UI audit finding 1: the way back to ticking, above the list once the day has locked; before that it leads the page. */}
+        {!pausedNow && wayBackCard}
 
         {missUp && nextStep}
 
@@ -1016,6 +1024,7 @@ export function Component() {
                   tasks={prayerTasks.map((t) => ({ id: t.id, key: t.builtin as string, title: nameOf(t, remember).title, spoken: t.title, when: taskWhen(t, prayers), done: t.done }))}
                   remember={remember}
                   inactive={locked || blocked}
+                  paused={pausedNow}
                   onTick={(id, isDone) => {
                     const last = justTicked.current;
                     if (isDone && last?.id === id && Date.now() - last.at < UNTICK_PAUSE_MS) return;
@@ -1032,17 +1041,17 @@ export function Component() {
                   <span className={s.listSub}>{total > 0 ? listSub : apart && listed > 0 ? 'None of your own today' : noFirstDay ? 'From your first day' : 'None today'}</span>
                 </span>
                 {/* TH-01: the designs' progress ring, in Dawn and Dusk (the line above says the same in words). */}
-                <svg className={s.listRing} width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+                {!pausedNow && <svg className={s.listRing} width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
                   <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" className={s.listRingTrack} />
                   <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" strokeLinecap="round" className={s.listRingFill}
                     pathLength={100} strokeDasharray={`${total ? Math.round((done / total) * 100) : 0} 100`} transform="rotate(-90 20 20)" />
                   {total > 0 && done === total && <path d="M13 20.5l4.5 4.5L27 15.5" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={s.listRingFill} />}
-                </svg>
+                </svg>}
                 {chevron(open)}
               </button>
               {/* SALAH-ALERTS: the card asks the flag itself, once Today has painted. */}
               {!apart && open && salahAlerts}
-              {open && placeOpen && userId && (
+              {open && placeOpen && !pausedNow && userId && (
                 <PlaceActionsCard
                   actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}
                   onSave={savePlaces}

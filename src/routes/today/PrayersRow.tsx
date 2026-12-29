@@ -11,11 +11,13 @@ const cap = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
  * PRAYERS-APART: Today's five prayers, apart from her own actions. Each tile is a tap target of at least 44 px, read out
  * as "Asr, 4:19pm, not ticked" (on a Friday the tile says "Jumu'ah" and is read as "Jumu'ah or Dhuhr"). On excused days
  * they're "Remember Allaah", with no count. With all five ticked the group folds to one line, like the done row.
+ * PAUSED-TODAY: while ticking is paused they stay, as today's prayer times: a plain list, nothing to tick and no count.
  */
-export function PrayersRow({ tasks, remember, inactive, onTick }: {
+export function PrayersRow({ tasks, remember, inactive, paused, onTick }: {
   tasks: PrayerRowTask[];
   remember: boolean;
   inactive: boolean;
+  paused?: boolean;
   onTick: (id: string, done: boolean) => void;
 }) {
   const done = tasks.filter((t) => t.done).length;
@@ -54,6 +56,27 @@ export function PrayersRow({ tasks, remember, inactive, onTick }: {
     </div>
   );
 
+  if (paused) {
+    return (
+      <section className={`${s.group} ${s.wrap}`} aria-label={label}>
+        <div className={s.head}>
+          <span className={s.title}>
+            <span className={s.name}>{label}</span>
+            <span className={s.sub}>{tasks.some((t) => t.when !== 'Salah') ? 'Today’s times' : 'All five, every day'}</span>
+          </span>
+        </div>
+        <ul className={s.row}>
+          {tasks.map((t) => (
+            <li key={t.id} className={`${s.prayer} ${s.timeOnly}`}>
+              <span className={s.label}>{remember ? cap(t.key) : t.title}</span>
+              {t.when !== 'Salah' && <span className={s.time}>{t.when}</span>}
+              {t.done && <span className={s.wasTicked}>ticked</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
   if (folded && allDone) {
     return (
       <section className={`${s.group} ${s.foldedGroup}`} aria-label={label}>

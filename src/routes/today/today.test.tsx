@@ -358,7 +358,7 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/i1');
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
+    expect(screen.getByText('Ticking is paused', { selector: 'span' })).toBeTruthy();
     // NOTES-ON-WHATSAPP: the missed-day film shows recording in the app, so it's hidden while notes go on WhatsApp.
     expect(screen.queryByRole('button', { name: /^Watch how/ })).toBeNull();
   });
@@ -979,7 +979,7 @@ describe('A missed renewal (PAY-04)', () => {
     expect(await screen.findByText('Ticking is paused until the ₦5,000 fee is paid.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText(/paused until your membership is renewed/, { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText('Ticking is paused', { selector: 'span' })).toBeTruthy();
     // UI audit finding 5: one line above the list says why, with the way back.
     // UI audit findings 1 and 5: the way back is one alert right above the list, the only ink button.
     const alert = screen.getByRole('region', { name: 'Ticking is paused' });

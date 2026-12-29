@@ -79,7 +79,7 @@ describe('OVERDUE-UX: Today says what is overdue and where to fix it', () => {
     expect(within(alert).getByText(/^Membership fee: your grace ended on Sat 6 Mar\. .*payments aren't switched on in the app yet/)).toBeTruthy();
     expect(within(alert).queryAllByRole('link')).toEqual([]);
     expect(within(alert).queryAllByRole('button')).toEqual([]);
-    expect(screen.getByText(/paused until your membership is renewed/, { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText('Ticking is paused', { selector: 'span' })).toBeTruthy();
   });
 
   it('a refused tick: the notice names what refused it', async () => {

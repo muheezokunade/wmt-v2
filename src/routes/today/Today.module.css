@@ -149,6 +149,9 @@
   box-shadow: inset 0 0 0 1px var(--look-alert-border);
   border-radius: var(--look-card-radius);
 }
+/* PAUSED-TODAY: the way back leads the page, in the hero above the dial. */
+.hero > .alert { margin-bottom: 20px; }
+:global(html[data-look="dawn"]) .hero > .alert { background: var(--look-alert), var(--surface); }
 .arcTeal { stop-color: var(--accent); }
 .arcGold { stop-color: var(--look-gold); }
 .arcOrange { stop-color: var(--look-orange); }
