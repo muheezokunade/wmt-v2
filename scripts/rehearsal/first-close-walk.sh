@@ -24,7 +24,8 @@
 # Prints only: each job, ok or its error codes, and its slowest run; the slowest step; the nine answers. No count of
 # members, no name, no id. Everything else (the date and evening scripts' own lines, refused ticks, what's behind a "no")
 # is encrypted to the Reviewer's certificate (ops/oneoff-recipient.pem), as the private one-offs are, and printed as
-# ciphertext. Exits 1 if any answer is "no", any job failed, or a step of its own failed.
+# ciphertext. Exits 1 if any answer is "no", the made-up days didn't all reach Friday's close, any job failed, or a step of
+# its own failed.
 #
 # WALK_FROM, WALK_TO and WALK_STEP_MINUTES change the clock (first-close-walk.test.sh shortens nothing: it walks the
 # whole way, so the time it prints is the real one).
@@ -307,6 +308,8 @@ ask 7 'Thursday closed by the old rule, with the date already set; a day that ga
 ask 8 'Everyone with a December goal has one on 1 January, or planned January and chose none'
 ask 9 'The prayers'"'"' first day: the evening notice once each, one notice at most on Friday, and none to anyone paused that day'
 echo
-echo "Every kind of day reached Friday's close: $(grep '^COVER|' "$w/pub.txt" | cut -d'|' -f2 | sed 's/^no$/no, so the answers above tested less than they could/')."
+# Asked for by the Reviewer (29 Dec 22:30): a green walk that tested little would be worse than a red one.
+if [ "$(grep '^COVER|' "$w/pub.txt")" = 'COVER|yes' ]; then echo "Every kind of day reached Friday's close: yes."
+else echo "Every kind of day reached Friday's close: **no**. The answers above tested too little to rely on."; red=1; fi
 if [ "$red" = 1 ]; then echo; echo '**Red.** The failing lines are above; the ids and days behind them are in the encrypted details.'; fi
 finish

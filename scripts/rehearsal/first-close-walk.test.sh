@@ -100,7 +100,7 @@ CONNQ="${CONNQ%&}"
 
 drop_all() { for l in green $labels; do psql "${args[@]}" -Xq -d postgres -c "drop database if exists fc_walk_$l" >/dev/null 2>&1; done; }
 trap 'drop_all; rm -rf "$out"' EXIT
-labels='paused_missed names_prayer admin_sees new_rule_early no_result not_carried carried_late told_twice paused_told back_not_told'
+labels='paused_missed names_prayer admin_sees new_rule_early no_result not_carried carried_late told_twice paused_told back_not_told friday_blocked'
 drop_all
 # One made-up WMT, copied for each walk.
 psql "${args[@]}" -Xq -d postgres -c "create database fc_walk_green template $template" >/dev/null && seed "${args[@]}" -d fc_walk_green ||
@@ -143,6 +143,11 @@ break_it told_twice "
           values (new.space_id, new.user_id, new.kind, new.title, new.body, new.url, new.dedupe_key || ':again', new.urgent); return null; end \$\$;
   create trigger walk_test_break after insert on public.notifications for each row
     when (new.dedupe_key = 'prayers-apart-day:2027-01-01') execute function public.walk_test_break();"
+# Nobody can tick on Friday: every answer can still be yes, but Friday was hardly tested.
+break_it friday_blocked "
+  create function public.walk_test_break() returns trigger language plpgsql as \$\$
+    begin if new.day = '2027-01-01' then raise exception 'ticking_blocked' using errcode = 'P0001'; end if; return new; end \$\$;
+  create trigger walk_test_break before insert on public.task_days for each row execute function public.walk_test_break();"
 mkdir "$out/told" "$out/left_out"; cp "$oneoff"/prayers-apart-*.sql "$out/told"; cp "$oneoff"/prayers-apart-*.sql "$out/left_out"
 sed -i 's/^    where not t\.paused;/    where true;/' "$out/told/prayers-apart-eve.sql"
 sed -i "s/^    where not t\.paused;/    where not t.paused and right(t.user_id::text, 2) <> '41';/" "$out/left_out/prayers-apart-eve.sql"
@@ -180,6 +185,9 @@ red carried_late 8 'goals carried only on Friday afternoon'
 red told_twice 9 'the Friday notice sent twice'
 red paused_told 9 'the evening notice sent to someone paused on Friday'
 red back_not_told 9 'the evening notice missing for someone back on Friday'
+[ "$(cat "$out/friday_blocked.rc")" = 1 ]; ok $? 'nobody could tick on Friday: the walk is red'
+grep -Eq 'reached Friday.s close: \*\*no\*\*' "$out/friday_blocked.md"; ok $? 'nobody could tick on Friday: it says why'
+[ "$(grep -Ec '^\| [1-9] \| .* \| yes' "$out/friday_blocked.md")" = 9 ]; ok $? 'nobody could tick on Friday: the nine answers alone would have been yes'
 
 [ -z "${WALK_TEST_KEEP:-}" ] || cp "$out"/*.md "$out"/*.txt "$WALK_TEST_KEEP"/
 echo "$pass passed, $fail failed"

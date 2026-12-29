@@ -346,7 +346,7 @@ select 'CHECK|5|' || case when exists (select 1 from c5 where got <> want or not
 select 'CHECK|6|' || case when exists (select 1 from c6 where names_one) or exists (select 1 from c6n where names_one) then 'no'
                           when not exists (select 1 from c6 where code is null) then 'yes|none' else 'yes' end;
 -- Whether the made-up days reached Friday's close unblocked: a perfect one, a met one with one prayer left, a missed one
--- with every prayer done, and one with none. Not a "no": it says how much the answers above were tested.
+-- with every prayer done, and one with none. If not, the answers above were hardly tested, and the walk is red.
 select 'COVER|' || case when bool_or(r.status::text = 'perfect' and p.done = p.due) and bool_or(r.status::text in ('met', 'perfect', 'missed') and p.done = p.due - 1)
                           and bool_or(r.status::text = 'missed' and p.done = p.due) and bool_or(p.done = 0 and p.due > 0) then 'yes' else 'no' end
   from w_results r join private.day_prayers p on p.space_id = r.space_id and p.user_id = r.user_id and p.day = r.day where r.apart and not r.blocked;
