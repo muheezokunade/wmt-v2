@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(23);
+select plan(31);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('e0290000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
@@ -88,6 +88,52 @@ update public.subscriptions set status = 'trialing', trial_ends_at = '2027-03-14
 delete from public.notifications where user_id = pg_temp.u(8);
 select pg_temp.at('2027-03-15 09:10+00'); select private.trial_payments();
 select is(pg_temp.lagos((pg_temp.note(8)).send_after), 'Mon 15 10:10', 'a late job: told at once');
+
+-- One whole night, as the notify Worker runs it, for four people: 11 and 12 have a phone, 13 and 14 only an email.
+-- 12 and 14 pay at 2am through the app's own payment. The others never do.
+select pg_temp.at('2027-04-01 08:00+00');
+insert into auth.users (id, email) select pg_temp.u(n), 'ended-' || n || '@example.test' from generate_series(11, 14) n;
+insert into public.memberships (space_id, user_id) select 'e0290000-0000-4000-8000-0000000000a1', pg_temp.u(n) from generate_series(11, 14) n;
+update public.profiles set push_enabled = true where id in (select pg_temp.u(n) from generate_series(11, 14) n);
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+select pg_temp.u(n), 'https://push.example.test/ended-' || n, 'k', 'a' from generate_series(11, 12) n;
+delete from public.subscriptions where user_id in (select pg_temp.u(n) from generate_series(11, 14) n);
+insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at)
+select 'e0290000-0000-4000-8000-0000000000a1', pg_temp.u(n), 'e0290000-0000-4000-8000-0000000000b1', 'trialing', '2027-04-14 22:00+00' from generate_series(11, 14) n;
+create temp table sent (n int, how text, at timestamptz);
+create function pg_temp.worker() returns void language plpgsql as $$
+begin
+  insert into sent select right(c.user_id::text, 2)::int, 'push', private.rules_now() from public.claim_notification_batch(50) c where c.title like '%have ended';
+  update public.notifications set push_status = 'sent', sent_at = private.rules_now() where push_status = 'sending';
+  insert into sent select right(n.user_id::text, 2)::int, 'email', private.rules_now() from public.claim_emails(20) c join public.notifications n on n.id = c.id where c.title like '%have ended';
+  update public.notifications set email_status = 'sent' where email_status = 'queued';
+end $$;
+create function pg_temp.pay(n int) returns text language plpgsql as $$
+declare j jsonb := public.begin_membership_payment('e0290000-0000-4000-8000-0000000000a1', pg_temp.u(n), 'ended-' || n || '@example.test');
+begin
+  return public.apply_payment_success(j ->> 'reference', jsonb_build_object('status', 'success', 'amount', 500000, 'currency', 'NGN', 'channel', 'card',
+    'paid_at', private.rules_now(), 'id', 4900000000 + n, 'customer', jsonb_build_object('customer_code', 'CUS_ended' || n, 'email', 'ended-' || n || '@example.test')));
+end $$;
+create temp table paid (n int, said text);
+do $$
+declare t timestamptz := '2027-04-14 22:00+00';
+begin
+  while t <= '2027-04-15 11:00+00' loop
+    perform set_config('wmt.test_now', t::text, true);
+    if extract(minute from t) = 10 then perform private.trial_payments(); end if;
+    if t = '2027-04-15 01:00+00' then insert into paid select n, pg_temp.pay(n) from unnest(array[12, 14]) n; end if;
+    perform pg_temp.worker();
+    t := t + interval '5 minutes';
+  end loop;
+end $$;
+select results_eq('select said from paid', $$ values ('applied'), ('applied') $$, 'two pay at 2am');
+select results_eq('select how, pg_temp.lagos(at) from sent where n = 11', $$ values ('push', 'Thu 15 05:30') $$, 'unpaid, with a phone: exactly one push, at 5:30');
+select results_eq('select how, pg_temp.lagos(at) from sent where n = 13', $$ values ('email', 'Thu 15 05:30') $$, 'unpaid, with no phone: exactly one email, at 5:30');
+select is((select count(*)::int from sent where n in (12, 14)), 0, 'paid overnight: no push and no email, all night and all morning');
+select is((select count(*)::int from public.notifications where user_id = pg_temp.u(12) and dedupe_key like 'trial-ended:%'), 0, 'and nothing in the bell');
+select is((select count(*)::int from public.notifications where user_id = pg_temp.u(14) and dedupe_key like 'trial-ended:%'), 0, 'for either of them');
+select is((select count(*)::int from public.notifications where user_id in (pg_temp.u(11), pg_temp.u(13)) and dedupe_key like 'trial-ended:%'), 2, 'unpaid: one each in the bell');
+select is((select count(*)::int from sent where n in (11, 13)), 2, 'and nothing twice');
 
 select is(has_function_privilege('authenticated', 'private.first_morning_after(uuid, uuid, timestamptz)', 'execute')
        or has_function_privilege('authenticated', 'private.drop_waiting_ended_notice()', 'execute')
