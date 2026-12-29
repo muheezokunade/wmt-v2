@@ -14,7 +14,7 @@ export type SimAction = { title: string; builtin?: string | null };
  *     when something else is done ("Read 2 pages after Fajr"). "at" and "by" don't excuse a title that begins with pray.
  *   * A name straight after Al-, Surah, Surat or Suratul is the surah ("Read Surah Al-Asr"); "Salatul Asr" is the prayer.
  *   * Salah, solah, salat, salawat, namaz, "prayer" or "pray", unless a voluntary prayer is named (tahajjud, witr, duha,
- *     sunnah…) or the word only says when ("Dhikr after salah").
+ *     sunnah…) or the word only says when ("Dhikr after salah", "Read 1 page after every salah").
  * Accents and curly quotes are taken off first, as the coach does. The coach's rule is narrower on purpose, so it isn't
  * shared: a test checks that every title the coach catches is caught here too.
  */
@@ -23,7 +23,8 @@ const PRAYER_NAME = new RegExp(`\\b${NAME}\\b`, 'g');
 const PRAYER_WORD = /\b(?:salahs?|salaat|salats?|salawat|salawaat|solah|solat|swalat|sallah|salla[rh]?|namaz|namaaz|prayers?|pray(?:s|ing|ed)?|irun|kirun)\b/g;
 const VOLUNTARY = /\b(?:tahajjud|qiyam|qiyaam|qiyamul|witr|wit[ir]|duha|dhuha|sunnah|sunna|sunan|nafl|nafila|nawafil|voluntary|optional|taraweeh|tarawih|istikhara|istikhaarah|istikharah|ishraq|awwabin|rawatib|tahiyyat|janazah?|eid)\b/;
 const FARD = /\b(?:fard|fardh|obligatory|compulsory)\b/;
-const WHEN = /\b(?:after|before|following|until|till|between|near|around|from|since|close to)\s+(?:the\s+|my\s+|your\s+)?$/;
+// Reviewer 14:53: "after every salah", "before each prayer", "after every fard salah" only say when.
+const WHEN = /\b(?:after|before|following|until|till|between|near|around|from|since|close to)\s+(?:(?:every|each|all|the|my|your|any|five|5|daily|fard|fardh|obligatory)\s+)*$/;
 const AT_BY = /\b(?:at|by)\s+(?:the\s+)?$/;
 const SURAH = /(?:\bal-?\s*'?|\bsurah\s+|\bsurat\s+|\bsuratul\s+|\bsurat[- ]ul\s+)$/;
 const plainText = (title: string) => title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘`ʿʾ]/g, "'").replace(/\s+/g, ' ').trim();

@@ -41,6 +41,22 @@ describe('GOAL-SIM: the five prayers are never simulated', () => {
     expect(isPrayerTitle(title)).toBe(false);
   });
 
+  // Reviewer 14:53: reading goals tied to the prayers are what the simulator is for. After "after", "before" or "between",
+  // every, each, all, the, my, your, any, five, 5, daily, fard or obligatory may come before the prayer.
+  it.each([
+    'Read 1 page after every salah', 'Read 2 pages after each prayer', 'Read 4 pages after every fard salah',
+    '10 minutes of Qur’an before each prayer', 'Read a page after all five prayers', 'Revise after the 5 daily prayers',
+    'Dhikr after any salah', 'Read 3 pages after every Fajr', 'Read between each prayer', 'Read after my obligatory prayers',
+  ])('Reviewer 14:53: "%s" can be simulated', (title) => {
+    expect(isPrayerTitle(title)).toBe(false);
+    expect(simulable({ title })).toBe(true);
+  });
+
+  it.each(['Prayer journal', 'Pray after every meal', 'Pray before each meal', 'Salah after every adhan'])(
+    'Reviewer 14:53: "%s" stays a prayer', (title) => {
+      expect(isPrayerTitle(title)).toBe(true);
+    });
+
   // Every title the coach's own rule catches (workers/coach/src/check.ts on #1035, PRAYER, FIVE and BUILT_IN, copied
   // here as they are) is caught here too. The coach's rule is narrower on purpose, so it isn't shared.
   it('every title the coach catches is caught here', () => {
