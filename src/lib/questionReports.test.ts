@@ -50,11 +50,16 @@ describe('QUESTION-REPORT: the admin list', () => {
     expect(shown[0]!.surahName).toBe(first.name);
   });
 
-  it('the admin home: "Questions reported" when the count has it, and not before', () => {
+  it('the admin home: "Questions reported" only with Know a surah on, and when the count has it', async () => {
     const counts: AdminCounts = { reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null };
     const who = { admin: true, owner: false, moderator: false, ownerSettings: false, platform: false, shop: false, wmt: true };
-    expect(needsYou(counts, who).rows.map((r) => r.label)).not.toContain('Questions reported');
-    expect(needsYou({ ...counts, questions: 2 }, who).rows).toContainEqual({ to: '/admin/questions', label: 'Questions reported', count: 2 });
+    expect(needsYou({ ...counts, questions: 2 }, who).rows.map((r) => r.label)).not.toContain('Questions reported');
+    vi.stubEnv('VITE_KNOW_SURAH', 'true'); vi.resetModules();
+    const on = await import('./adminPages');
+    expect(on.needsYou(counts, who).rows.map((r) => r.label)).not.toContain('Questions reported');
+    expect(on.needsYou({ ...counts, questions: 2 }, who).rows).toContainEqual({ to: '/admin/questions', label: 'Questions reported', count: 2 });
+    expect(on.adminGroupsFor(who).flatMap((g) => g.pages).map((p) => p.to)).toContain('/admin/questions');
+    vi.unstubAllEnvs(); vi.resetModules();
   });
 });
 

@@ -113,8 +113,8 @@ const pages: RouteObject[] = [
           { handle: { title: "Invites · Admin" }, path: '/admin/invites', lazy: () => import('../routes/admin/Invites') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
-          // QUESTION-REPORT: reported Know a surah questions (behind Know a surah's switch).
-          { handle: { title: "Questions reported · Admin" }, path: '/admin/questions', lazy: () => import('../routes/admin/QuestionReports') },
+          // QUESTION-REPORT: reported Know a surah questions; not in the build while Know a surah is off.
+          ...(import.meta.env.VITE_KNOW_SURAH === 'true' ? [{ handle: { title: "Questions reported · Admin" }, path: '/admin/questions', lazy: () => import('../routes/admin/QuestionReports') }] : []),
           // MT-02: the owner's settings for the Space (behind the owner_settings flag).
           { handle: { title: "Group settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
           // MT-05: the platform console, for WMT's owner (behind the platform_console flag).

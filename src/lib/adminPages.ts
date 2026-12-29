@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { knowSurahEnabled } from './knowSurahSwitch';
 import { supabase } from './supabase';
 
 /**
@@ -65,8 +64,8 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     pages: [
       { to: '/admin/space', label: 'Group settings', subline: 'Its name, rules, price and invite links', show: (w) => w.ownerSettings },
       { to: '/admin/problems', label: 'Problems', subline: 'What members reported from Settings', show: admin },
-      // QUESTION-REPORT: behind Know a surah's switch.
-      { to: '/admin/questions', label: 'Questions reported', subline: 'What members said about Know a surah questions', show: (w) => w.admin && knowSurahEnabled },
+      // QUESTION-REPORT: behind Know a surah's switch (read directly, so it folds out of the build when off).
+      ...(import.meta.env.VITE_KNOW_SURAH === 'true' ? [{ to: '/admin/questions', label: 'Questions reported', subline: 'What members said about Know a surah questions', show: admin }] : []),
       { to: '/admin/platform', label: 'All groups', subline: 'Every group on WMT: prices, pausing', show: (w) => w.platform },
     ],
   },
@@ -118,7 +117,7 @@ export function useAdminCounts(spaceId: string, enabled: boolean, shopOpen: bool
           problems: n('problems'), shop: shopOpen ? n('shop') : null,
           noFamily: n('no_family'), noBuddy: n('no_buddy'), noBuddyPaused: n('no_buddy_paused') ?? 0, noBuddyAlone: n('no_buddy_alone') ?? 0,
           ...('not_set_up' in (data as object) ? { notSetUp: n('not_set_up') } : {}),
-          ...(knowSurahEnabled && 'questions' in (data as object) ? { questions: n('questions') } : {}),
+          ...(import.meta.env.VITE_KNOW_SURAH === 'true' && 'questions' in (data as object) ? { questions: n('questions') } : {}),
         };
       } catch {
         return none; // no connection: not read
@@ -175,7 +174,7 @@ export function needsYou(counts: AdminCounts | undefined, who: AdminWho, noFamil
     ...(counts.noBuddy !== undefined ? [{ to: '/admin/members?show=unpaired', label: 'Members with no buddy', count: counts.noBuddy, whole: counts.noBuddy !== null,
       subline: apart(counts.noBuddyPaused ?? 0, counts.noBuddyAlone ?? 0) }] : []),
     { to: '/admin/problems', label: 'Problems reported', count: counts.problems, whole: counts.problems !== null },
-    ...(counts.questions !== undefined ? [{ to: '/admin/questions', label: 'Questions reported', count: counts.questions, whole: counts.questions !== null }] : []),
+    ...(import.meta.env.VITE_KNOW_SURAH === 'true' && counts.questions !== undefined ? [{ to: '/admin/questions', label: 'Questions reported', count: counts.questions, whole: counts.questions !== null }] : []),
     ...(who.shop ? [{ to: '/admin/shop', label: 'Shop requests', count: counts.shop, whole: counts.shop !== null }] : []),
   ];
   return {
