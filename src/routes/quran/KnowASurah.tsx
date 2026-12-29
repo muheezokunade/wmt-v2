@@ -106,10 +106,10 @@ function Question({ entry, q, index, total, choices, answered, verses, reads, on
 }
 
 /** After the score: each question they missed, its right answer, and a tap that opens its ayah (or the introduction). */
-function Missed({ entry, verses, missed }: { entry: KnownSurah; verses: Map<number, MushafVerse>; missed: SurahQuestion[] }) {
+function Missed({ entry, verses, missed, heading = 'Look at these again' }: { entry: KnownSurah; verses: Map<number, MushafVerse>; missed: SurahQuestion[]; heading?: string }) {
   const [open, setOpen] = useState<number | null>(null);
-  return <section aria-labelledby="know-again">
-    <h3 id="know-again" className={s.heading}>Look at these again</h3>
+  return <section aria-labelledby={`know-again-${entry.surah}`}>
+    <h3 id={`know-again-${entry.surah}`} className={s.heading}>{heading}</h3>
     <ul className={s.list}>
       {missed.map((q, i) => <li key={i} className={s.again}>
         <p className={s.againQuestion}>{q.question}</p>
@@ -290,9 +290,11 @@ export function PractiseQuiz({ items, title, load = readerContent, language = 'e
         }} />}
       {done && <section className={s.done} aria-labelledby="practise-done">
         <h2 id="practise-done" className={s.questionText}>{scoreWords(right, total)}</h2>
-        {missedBySurah.map((entry) => <Missed key={entry.surah} entry={entry} verses={bySurah.get(entry.surah) ?? new Map()}
-          missed={missed.filter((it) => it.entry.surah === entry.surah).map((it) => it.q)} />)}
         {missed.length > 0 && <p className={s.intro}>The ones you missed come back tomorrow.</p>}
+        {/* Mixed surahs: each surah's missed ones under its own name. */}
+        {missedBySurah.map((entry) => <Missed key={entry.surah} entry={entry} verses={bySurah.get(entry.surah) ?? new Map()}
+          heading={missedBySurah.length > 1 || title === 'All the surahs' ? entry.name : undefined}
+          missed={missed.filter((it) => it.entry.surah === entry.surah).map((it) => it.q)} />)}
         <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={`${HOME}/practise`}>Practise again</ButtonLink>
       </section>}
     </main>
