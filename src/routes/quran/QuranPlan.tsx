@@ -287,7 +287,8 @@ function Replan({ plan, choices, spread, onSpread }: { plan: Plan; choices: Repl
         <p>{keepLine}?{after ? ` This finishes ${after === 1 ? '1 day' : `${after} days`} after Ramadan, as it's expected now.` : ''}</p>
         <div className={c.actions}>
           <button type="button" className={`${s.soft} ${p.wideSoft}`} onClick={() => setConfirming(false)}>Not now</button>
-          <button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={save.isPending} onClick={() => void keep()}>Set this day</button>
+          {/* The main button, as Open the Mushaf is: it's the one that changes something (Reviewer 06:33). */}
+          <Button className={p.wideSoft} disabled={save.isPending} onClick={() => void keep()}>Set this day</Button>
         </div>
       </div>}
       <button type="button" className={c.choice} style={{ gridTemplateColumns: '1fr' }} onClick={() => navigate('/grow/quran/plan/change')}>

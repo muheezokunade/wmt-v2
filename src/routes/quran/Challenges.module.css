@@ -81,3 +81,6 @@
 /* REPLAN: the days ahead, three choices, on the plan's day. Shades, no outlines, like the choices above. */
 .replan { display: grid; gap: 10px; }
 .replan .kicker { margin: 0; }
+/* Plain has no sky behind them: the choices take the confirm box's soft grey so they read as things to tap; the chosen
+   one keeps the green (Reviewer, #830 29 Dec 06:33). */
+:global(:root:not([data-look='dawn']):not([data-look='dusk'])) .replan .choice:not([data-chosen]) { background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
