@@ -76,3 +76,13 @@ test('SESS-01: off is off, whether Supabase says 0 or null', () => {
     assert.match(against('health', settings).stdout, /ok {3}members stay signed in/);
   }
 });
+
+test('it says which service sends the codes and whether the robot check is on, and never prints the host, user or password', () => {
+  const says = (settings) => against('check', { smtp_user: 'a-user', smtp_pass: 'a-pass', ...settings }).stdout;
+  assert.match(says({ smtp_host: 'smtp-relay.brevo.com', security_captcha_enabled: false }), /emails go through Brevo\n.*robot check on sign-in is off\n/);
+  assert.match(says({ smtp_host: 'smtp.resend.com', security_captcha_enabled: true }), /emails go through Resend\n.*robot check on sign-in is on\n/);
+  assert.match(says({}), /emails go through Supabase itself\n.*robot check on sign-in is not known\n/);
+  const other = says({ smtp_host: 'mail.elsewhere.test' });
+  assert.match(other, /emails go through another service\n/);
+  assert.doesNotMatch(other, /elsewhere|a-user|a-pass/);
+});
