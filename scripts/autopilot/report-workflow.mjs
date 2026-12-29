@@ -43,6 +43,7 @@ const owners = {
   'Account deletion': 'security', 'Auth email settings': 'security', 'File retention': 'security',
   Backups: 'jobs', 'Staging cleanup': 'jobs', 'Workers': 'jobs', 'Qur’an reader Worker': 'jobs', 'Registration Worker': 'security', 'Watchdog Worker': 'jobs',
   Uptime: 'jobs', 'Job health': 'jobs', 'Alert drill': 'jobs', 'Race tests': 'jobs',
+  'A-06 capacity': 'scale', 'Nightly checks': 'jobs', 'Dependency audit': 'security', 'Engineering readiness': 'scale', 'Secret scan': 'security',
 };
 if (!Object.hasOwn(owners, run.name)) throw new Error('AP-06 unregistered workflow');
 const jobs = await pages('/actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs', 'jobs');
@@ -60,15 +61,22 @@ if (run.conclusion === 'success' || (!hasReportedFailure && failedConclusions.ha
   });
   console.log('AP-06: workflow startup: ' + outcome);
 }
+// GitHub records a job stopped for taking too long as "cancelled", like one somebody cancelled or a newer run replaced. Only
+// its note on the job tells them apart, and only the first is a failure.
+async function tookTooLong(job) {
+  const notes = await request('/check-runs/' + job.id + '/annotations?per_page=100');
+  return notes.some(note => /exceeded the maximum execution time/i.test(note.message ?? ''));
+}
 for (const job of jobs) {
   if (!job.completed_at || !job.conclusion) continue;
   // Workers has explicitly separate payment and file/notification paths.
   const domain = run.name === 'Workers' && /paystack|payments/i.test(job.name) ? 'payments' : owners[run.name];
-  const failed = job.steps?.find(s => s.conclusion === 'failure' || s.conclusion === 'timed_out');
+  const hung = job.conclusion === 'cancelled' && await tookTooLong(job);
+  const failed = job.steps?.find(s => s.conclusion === 'failure' || s.conclusion === 'timed_out' || (hung && s.conclusion === 'cancelled'));
   const outcome = await reportCheck(api, {
     branch: run.head_branch, event: run.event, domain, workflow: run.name, job: job.name,
     runId: run.id, attempt: run.run_attempt, jobId: job.id, completedAt: job.completed_at,
-    url: job.html_url ?? run.html_url, conclusion: job.conclusion,
+    url: job.html_url ?? run.html_url, conclusion: hung ? 'timed_out' : job.conclusion,
     firstFailure: failed ? 'Step ' + failed.number + ': ' + failed.name : undefined,
   });
   console.log('AP-06: ' + job.name + ': ' + outcome);
