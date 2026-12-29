@@ -16,13 +16,15 @@
 --   20270222996000 PAUSE-FEE (#1015)            scripts/oneoff/2026-12-pause-fee-undo.sql
 --
 -- BEFORE THE FIRST LINE
---   1. The app goes back first, so nothing on a phone calls what this takes away.
+--   1. The app goes back first, so nothing on a phone calls what this takes away. scripts/undo-wednesday/app-back.sh makes
+--      that branch from main (everything or solah); scripts/undo-wednesday/app-prove.sh proves it builds, passes its tests
+--      and names only functions the database has, before this page and after it. Deploy it, then run this page.
 --      everything: the Pages site and the coach Worker go back to the deployment from before Wednesday 23:10 (main as it
 --        was then). The app then reads only what this leaves.
 --      solah: at least src/lib/history.ts and src/lib/adminMissed.ts (#987's undo names them: they call my_day_results and
---        admin_day_pcts, which go), with the rest of #992's and #998's screens; and #988's words: PRAYERS_APART_FROM in
---        src/lib/prayersApart.ts to a day far ahead (2099-01-01), or Terms, Welcome and Our rules keep saying the prayers
---        stand apart from 1 January. Welcome's "I commit" works either way (#987's undo says why).
+--        admin_day_pcts, which go), with the rest of #992's and #998's screens; and #988's words, or Terms, Welcome and Our
+--        rules keep saying the prayers stand apart from 1 January. app-back.sh takes #988 back whole (in Terms only #988's
+--        own lines: #1015's stay). Welcome's "I commit" works either way (#987's undo says why).
 --      everything, if the app isn't taken back whole: also PAUSE_FEE_RULE_FROM in src/lib/pauseRequests.ts to 2099-01-01
 --        (#1015's undo), or the pause sheets keep saying a pause doesn't move the fee.
 --   2. The prayers' date comes off with scripts/oneoff/prayers-apart-date-back.sql. This page runs it as STEP 0, but only
