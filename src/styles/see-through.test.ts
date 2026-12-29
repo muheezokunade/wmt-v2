@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // own sheet) and works out, for Dawn and for Dusk, what it is painted with: the look's own tokens, its own override rules
 // (html:is([data-look=…])), any layers under it. Something that lets the page through must be in SEE_THROUGH below, with
 // what was measured in a browser (Dusk and Dawn at 390, over a page with words behind it), or the test fails. So the next
-// sheet, bar or menu can't come in see-through without someone measuring it.
+// sheet, bar or menu can't come in see-through without someone measuring it. The table of what was measured is see-through.md.
 
 type Look = 'dawn' | 'dusk';
 const LOOKS: Look[] = ['dawn', 'dusk'];
