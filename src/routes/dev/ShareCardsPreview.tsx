@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { drawShareCard } from '../../lib/drawShareCard';
+import { familyWeekCard } from '../../lib/shareCard';
 import { EDGES, LONG_PERSON, SAMPLES, SAMPLE_PERSON, samplePhoto } from './shareCardSamples';
 import s from './ShareCards.module.css';
 
@@ -10,7 +11,11 @@ import s from './ShareCards.module.css';
  */
 type Size = 'fit' | 'actual' | 'thumb';
 type Behind = 'sky' | 'sunrise' | 'day' | 'dusk' | 'bright' | 'busy' | 'dark';
-const CARDS = [...SAMPLES, ...EDGES];
+// STORY-APART: ?family=83,75 draws the family week with that % and target, alone (the pictures for #998).
+const FAMILY = new URLSearchParams(window.location.search).get('family')?.split(',').map(Number);
+const CARDS = FAMILY ? [{ id: 'family', name: 'Family week', where: '', long: false,
+  card: familyWeekCard({ title: 'Falah family', pct: FAMILY[0]!, target: FAMILY[1]!, people: 4, names: ['Muheez', 'Aisha', 'Yusuf', 'Halimah'] }) }]
+  : [...SAMPLES, ...EDGES];
 
 export function Component() {
   const asked = new URLSearchParams(window.location.search);
