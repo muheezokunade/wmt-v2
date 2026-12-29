@@ -35,6 +35,9 @@
 --      now won't be there: tell them in the group's own words.
 --   4. Read the coach reports that are waiting (the owner's page) before this: after it the owner can't open them.
 --   5. 20270222997900 (#989), if it was ever applied, is undone first, by its own undo. This page stops if it finds it.
+--   6. 20270222997590 (ADMIN-FORM), if it is in, is undone first, by its own undo (scripts/oneoff/2027-01-admin-form-undo.sql):
+--      its two admin patches call private.compulsory_left, which 997500's undo takes away, so the Missed days list and
+--      the Undo page would fail for every admin. This page stops if it finds them. (997570 and 997580 need nothing.)
 --
 -- HOW IT RUNS
 --   Each undo is its own transaction, as its file is written: if one stops, everything before it stays undone and nothing
@@ -108,6 +111,10 @@ select (pg_get_functiondef('public.my_share_cards(uuid)'::regprocedure) like '%'
        to_regprocedure('private.same_date_period(public.subscriptions, timestamptz, integer)') is not null as in_996500,
        position(E'  if tg_op = ''INSERT'' and not (v_ending or v_away or v_moves) then return null; end if;\n'
                 in pg_get_functiondef('private.pause_moves_fee()'::regprocedure)) > 0 as in_996000,
+       position('''reason'', case when private.compulsory_left(r) then ''compulsory'''
+                in pg_get_functiondef('public.missed_days_for_admin(uuid)'::regprocedure)) > 0
+         or position('PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form'
+                in pg_get_functiondef('public.missed_day_page(uuid, date, uuid)'::regprocedure)) > 0 as in_997590,
        to_regclass('supabase_migrations.schema_migrations') is not null as has_list \gset
 \if :has_list
   select exists (select 1 from supabase_migrations.schema_migrations where version = '20270222997900') as in_997900 \gset
@@ -119,6 +126,9 @@ select 'UNDO-WEDNESDAY ' || :'way' || ' · ' || to_char(now() at time zone 'Afri
                     case when :'in_997000' then '997000' end, case when :'in_996500' then '996500' end, case when :'in_996000' then '996000' end);
 \if :in_997900
   do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997900 (#989) is applied. Undo it first, by its own undo. Nothing was changed.'; end $$;
+\endif
+\if :in_997590
+  do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997590 (ADMIN-FORM) is in. Undo it first, by its own undo (scripts/oneoff/2027-01-admin-form-undo.sql). Nothing was changed.'; end $$;
 \endif
 
 -- STEP 0: the prayers' date, while no day from it has closed in WMT.
