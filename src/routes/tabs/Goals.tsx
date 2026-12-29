@@ -167,6 +167,13 @@ function ThisMonth({
   // month have any to bring?
   const onThe1st = win.open && win.month === month;
   const nextGoals = useGoals(spaceId, userId, win.month, win.open && !onThe1st);
+  // START-DAY (Reviewer, #830 28 Dec 16:22): in the month's last 7 days, goals already saved for next month show in their own
+  // small part until it begins, so one saved for the 1st never seems lost.
+  const upcoming = nextMonthStart(today);
+  const upcomingGoals = useGoals(spaceId, userId, upcoming, left < 7);
+  const coming = left < 7 && upcomingGoals.data?.length ? upcomingGoals.data : null;
+  // With this month's goals the sentence about changing them is already said below them; with none, the part says it.
+  const comingPart = coming && <ComingMonth goals={coming} month={upcoming} today={today} withWindow={!goals?.length} />;
   const lastMonth = isoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
   const lastGoals = useGoals(spaceId, userId, lastMonth, onThe1st && !loading && !goals?.length);
   const planned = win.open && (onThe1st || keptPlan(userId, spaceId, win.month).confirmed || nextGoals.data?.some((g) => g.kept_from));
@@ -191,6 +198,7 @@ function ThisMonth({
             Add a goal
           </ButtonLink>
         </div>
+        {comingPart}
         <CoachOffer />
       </div>
     );
@@ -230,6 +238,7 @@ function ThisMonth({
             )) : undefined} />
         ))}
       </div>
+      {comingPart}
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
@@ -238,10 +247,35 @@ function ThisMonth({
       {!usual ? null : left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
       {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
       <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
-        + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
+        {/* START-DAY: in the last 7 days New goal asks which month, so the button doesn't name one. */}
+        {left >= 1 && left < 7 ? '+ Add a goal' : `+ Add a goal for ${monthName(left === 0 ? nextMonthStart(today) : month)}`}
       </Link>
       <CoachOffer />
     </>
+  );
+}
+
+/** START-DAY: next month's goals, saved already, before the month begins: what they are, and when they can change. */
+function ComingMonth({ goals, month, today, withWindow }: { goals: Goal[]; month: string; today: Date; withWindow: boolean }) {
+  const first = new Date(`${month}T12:00:00`);
+  const win = goalWindow(today);
+  return (
+    <section className={s.coming} aria-labelledby="coming-month">
+      <h2 id="coming-month" className={s.comingTitle}>{monthName(month)} · starts {shortDay(first)}</h2>
+      <ul className={s.comingList}>
+        {goals.map((g) => (
+          <li key={g.id}>
+            {/* START-DAY (Reviewer #830 28 Dec 17:09): each opens, locked until noon on the last day, then free to change. */}
+            <Link to={`/goals/${g.id}/edit?month=${month}`} className={s.comingRow}>
+              <span className={`${s.legendDot} ${s[`dot_${g.pillar}`]}`} aria-hidden="true" />
+              <span className={s.comingName}>{g.title}</span>
+              <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {withWindow && !win.open && <p className={s.windowLine}>{windowSentence(win)}</p>}
+    </section>
   );
 }
 

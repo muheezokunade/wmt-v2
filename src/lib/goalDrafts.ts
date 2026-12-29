@@ -53,6 +53,11 @@ export function keptNewGoal(key: string, month: string): GoalDraft | null {
   // OWN-IDS: for another month it's another goal, even if this one did reach us.
   return kept.month === month ? kept : { ...kept, month, new_id: undefined };
 }
+/** START-DAY: the month a kept new goal was being written for, so the page opens on that month again. */
+export function keptNewGoalMonth(key: string): string | null {
+  const kept = read()[key]?.draft;
+  return kept && typeof kept.month === 'string' ? kept.month : null;
+}
 export function keptGoalEdit(key: string, saved: Goal): GoalDraft | null {
   const kept = read()[key];
   if (!kept || !Array.isArray(kept.draft?.actions)) return null;

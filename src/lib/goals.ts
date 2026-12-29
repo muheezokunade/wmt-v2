@@ -167,6 +167,18 @@ export function newGoalMonth(timeZone: string | null | undefined): string {
   return `${tomorrow.slice(0, 7)}-01`;
 }
 
+/**
+ * START-DAY (Muheez, 28 Dec; Reviewer #830 16:22): in a month's last 7 days a new goal can start tomorrow or on the 1st of next
+ * month. The next month's first day (ISO), or null outside those days and on the month's last day, when tomorrow is the 1st
+ * anyway. By the member's own date, the same 7 days as the coach's month (coachMonth).
+ */
+export function startChoiceMonth(timeZone: string | null | undefined, now = new Date()): string | null {
+  const today = dayKey(now, timeZone ?? 'Africa/Lagos');
+  const [y = 1970, m = 1, d = 1] = today.split('-').map(Number);
+  const left = new Date(y, m, 0).getDate() - d;
+  return left >= 1 && left < 7 ? nextMonthStart(new Date(y, m - 1, d)) : null;
+}
+
 /** ADD-ACTION: the day an action added now to that month's goal would start; null when the month has no day left for it. */
 export function addStarts(now: Date, month: string): Date | null {
   const { starts } = goalChange(now, month, undefined);
