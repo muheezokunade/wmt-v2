@@ -734,8 +734,13 @@ export function Component() {
   const myMustLeft = closedAs ? (closedAs.status === 'missed' ? 1 : 0) : (mustRule.data ?? true) ? mustLeft : 0;
   const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && !(m.me && myMustLeft) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
-    times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key] })) : [];
+    times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], key: p.key })) : [];
   const arcTimes = preview ? tmrPrayers : prayers;
+  // ARC-NOW (Reviewer, #830 28 Dec 23:26 and 29 Dec 00:57): the prayer it's in lit, and the line counting down, only on
+  // this very day's real times (never stale ones, or none), on a day that's running for them: not tomorrow's preview,
+  // excused days, a full pause, before their first day, or once it's locked. In doubt, nothing.
+  const arcLive = Boolean(pt && prayerTimes.data && !prayerTimes.data.stale && prayerTimes.data.day === data.day)
+    && !preview && !locked && !excused && !practiceDay && total > 0;   // a full pause leaves no actions today
   const allPaused = data.set_aside?.every((t) => t.why === 'paused');
   const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
   // TODAY-DONE: below the done row, only what's still open, in its prayer group; a group with nothing left goes. A tap
@@ -815,6 +820,7 @@ export function Component() {
             unit={preview ? undefined : '%'}
             subline={subline}
             closes={total === 0 || practiceDay ? undefined : lockLabel}
+            now={arcLive ? { sunriseHour: pt?.sunrise ? toHours(pt.sunrise) : null } : null}
           />
           {themed && prayerNote}
           {zoneMismatch && (

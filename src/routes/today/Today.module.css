@@ -160,6 +160,14 @@
 .arcTaskOpen { fill: var(--ink); opacity: .45; }
 .arcNow { fill: var(--look-orange, var(--ink)); stroke: var(--surface); stroke-width: 2.5; }
 .arcName { fill: var(--ink); font-weight: 700; }
+/* ARC-NOW: the prayer the day is in, and the ones still ahead, while the line counts down. */
+.arcNameSoft { fill: var(--look-on-sky-muted, var(--ink-muted)); font-weight: 500; }
+.arcNameHere { fill: var(--ink); font-weight: 800; font-size: 13.5px; }
+.arcTimeHere { fill: var(--ink); font-size: 11.5px; font-weight: 600; }
+.arcHalo { fill: var(--look-orange, var(--accent)); opacity: .28; }
+.arcAhead { fill: var(--surface); stroke: var(--look-on-sky-muted, var(--ink-muted)); }
+/* Always the same height on a day with a lock, so the arc's middle and everything under it stay put with or without it. */
+.arcNext { min-height: 1.25rem; margin-top: 4px; font-size: var(--fs-meta); font-weight: 700; line-height: 1.25rem; color: var(--ink); }
 /* P-11: the small word by the orange dot. */
 .arcNowLabel { fill: var(--look-on-sky-muted, var(--ink-muted)); font-size: 10px; font-weight: 600; }
 .arcTime { fill: var(--look-on-sky-muted, var(--ink-muted)); font-size: 11px; font-weight: 400; }

@@ -8,7 +8,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
  */
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 /** `tz`: the city's own time zone (Aladhan's meta.timezone), the clock the times are on. */
-export type PrayerTimes = { day: string; stale: boolean; tz?: string } & Record<PrayerKey, string>;
+export type PrayerTimes = { day: string; stale: boolean; tz?: string; /** ARC-NOW: Fajr's time ends here. Saved days from before it have none. */ sunrise?: string } & Record<PrayerKey, string>;
 /**
  * Where the times are worked out: a city the member typed, or (SALAH-LOC) her position rounded on the phone to 2
  * decimals (about 1 km). With `lat` and `lng` the position is used and the city is ignored.
@@ -90,7 +90,7 @@ export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher:
     const t = json.data?.timings;
     if (!t?.Fajr || !t.Isha) throw new Error('no timings');
     const tz = json.data?.meta?.timezone;
-    const times = { day, fajr: hhmm(t.Fajr), dhuhr: hhmm(t.Dhuhr ?? ''), asr: hhmm(t.Asr ?? ''), maghrib: hhmm(t.Maghrib ?? ''), isha: hhmm(t.Isha), ...(tz ? { tz } : {}) };
+    const times = { day, fajr: hhmm(t.Fajr), ...(t.Sunrise ? { sunrise: hhmm(t.Sunrise) } : {}), dhuhr: hhmm(t.Dhuhr ?? ''), asr: hhmm(t.Asr ?? ''), maghrib: hhmm(t.Maghrib ?? ''), isha: hhmm(t.Isha), ...(tz ? { tz } : {}) };
     writeCache({ ...readCache(), [key]: times });
     return { ...times, stale: false };
   } catch (err) {
@@ -168,5 +168,6 @@ export function inZone(times: PrayerTimes, zone: string): PrayerTimes {
   };
   const out = { ...times, tz: zone };
   for (const p of PRAYERS) out[p.key] = shift(times[p.key]);
+  if (times.sunrise) out.sunrise = shift(times.sunrise);
   return out;
 }

@@ -8,11 +8,11 @@ const ok = (timings: Record<string, string>) =>
   vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 200, data: { timings } }), { status: 200 }));
 
 describe('prayer times (G-17)', () => {
-  it('asks Aladhan for the city, date and method, and reads the five prayers', async () => {
+  it('asks Aladhan for the city, date and method, and reads the five prayers and sunrise (ARC-NOW)', async () => {
     const fetcher = ok({ Fajr: '05:29', Sunrise: '06:43', Dhuhr: '12:36', Asr: '15:59', Maghrib: '18:29', Isha: '19:39 (WAT)' });
     const times = await fetchPrayerTimes(LAGOS, '2026-12-03', fetcher as unknown as typeof fetch);
     expect(fetcher).toHaveBeenCalledWith('https://api.aladhan.com/v1/timingsByCity/03-12-2026?city=Lagos&country=Nigeria&method=3');
-    expect(times).toEqual({ day: '2026-12-03', fajr: '05:29', dhuhr: '12:36', asr: '15:59', maghrib: '18:29', isha: '19:39', stale: false });
+    expect(times).toEqual({ day: '2026-12-03', fajr: '05:29', sunrise: '06:43', dhuhr: '12:36', asr: '15:59', maghrib: '18:29', isha: '19:39', stale: false });
   });
 
   it('falls back to the last cached times when the API is down', async () => {
@@ -27,6 +27,9 @@ describe('prayer times (G-17)', () => {
     const london = { day: '2026-12-06', stale: false, tz: 'Europe/London', fajr: '06:15', dhuhr: '11:58', asr: '13:35', maghrib: '15:53', isha: '17:40' };
     expect(inZone(london, 'Africa/Lagos')).toMatchObject({ fajr: '07:15', dhuhr: '12:58', isha: '18:40', tz: 'Africa/Lagos' });
     expect(inZone(london, 'Europe/London')).toBe(london);
+    // ARC-NOW: sunrise moves with the five, and a saved day without it stays without it.
+    expect(inZone({ ...london, sunrise: '07:58' }, 'Africa/Lagos').sunrise).toBe('08:58');
+    expect(inZone(london, 'Africa/Lagos')).not.toHaveProperty('sunrise');
     const { tz: _tz, ...noZone } = london;
     void _tz;
     expect(inZone(noZone, 'Africa/Lagos')).toEqual(noZone);
