@@ -1,4 +1,3 @@
-import { placesOn } from './memorisePlaces';
 import { useQuery } from '@tanstack/react-query';
 import { useSpace } from '../app/space';
 import { useAuth } from './auth';
@@ -84,9 +83,6 @@ export function useReadingWeek(space: string, user: string, today: string | unde
 
 export const readForm = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 
-/** MEMORISE-PLACES: the logs with where each portion is, read only while it's switched on. */
-const HIFDH_WITH_PLACES: string = 'id,day,portion,units,unit,firmness,revises,first_ayah,last_ayah';
-
 export function useQuran() {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
@@ -100,7 +96,10 @@ export function useQuran() {
       if (!settings.data.module_quran) return null;
       const [progress, logs, circles, memberships] = await Promise.all([
         db.rpc('my_quran_progress', { p_space: space }),
-        db.from('quran_hifdh_logs').select(placesOn() ? HIFDH_WITH_PLACES : 'id,day,portion,units,unit,firmness,revises')
+        db.from('quran_hifdh_logs').select(
+          // MEMORISE-PLACES: where each portion is, read only while it's switched on (folded away at build when it's off).
+          import.meta.env.VITE_MEMORISE_PLACES === 'true' ? 'id,day,portion,units,unit,firmness,revises,first_ayah,last_ayah' as string
+            : 'id,day,portion,units,unit,firmness,revises')
           .eq('space_id', space).order('day', { ascending: false }).order('created_at', { ascending: false }),
         db.from('quran_circles').select('id,name,goal').eq('space_id', space).order('name'),
         db.from('quran_circle_members').select('circle_id,status,role').eq('space_id', space).eq('user_id', user!),
