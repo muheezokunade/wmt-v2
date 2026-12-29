@@ -38,7 +38,7 @@ describe('TRIVIA-PRACTICE: sending answers', () => {
   const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
   const asr = knownSurah(103)!, other = shownSurahs().find((e) => e.surah !== 103)!;
 
-  it('one call a surah, each question once with its last answer', async () => {
+  it('one call a surah; a question answered twice in one sitting is sent once, with its FIRST answer', async () => {
     const record = vi.fn(async () => ({ allowed: 5, due: [] }));
     const answers: PractiseAnswer[] = [
       { surah: 103, question: asr.questions[0]!.question, right: false },
@@ -47,8 +47,16 @@ describe('TRIVIA-PRACTICE: sending answers', () => {
     ];
     expect(await sendAnswers('space', answers, memory(), record)).toBe(0);
     expect(record).toHaveBeenCalledTimes(2);
-    expect(record).toHaveBeenCalledWith('space', 103, [{ q: asr.questions[0], right: true }]);
+    expect(record).toHaveBeenCalledWith('space', 103, [{ q: asr.questions[0], right: false }]);
     expect(record).toHaveBeenCalledWith('space', other.surah, [{ q: other.questions[0], right: true }]);
+  });
+
+  it('one kept from an earlier sitting gives way to the newer answer', async () => {
+    const store = memory();
+    store.setItem('wmt.practise.unsent', JSON.stringify([{ surah: 103, question: asr.questions[0]!.question, right: false }]));
+    const record = vi.fn(async () => ({ allowed: 5, due: [] }));
+    expect(await sendAnswers('space', [{ surah: 103, question: asr.questions[0]!.question, right: true }], store, record)).toBe(0);
+    expect(record).toHaveBeenCalledWith('space', 103, [{ q: asr.questions[0], right: true }]);
   });
 
   it('what doesn\'t reach us is kept and sent again next time; a question the file no longer has is dropped', async () => {
@@ -88,6 +96,19 @@ describe('TRIVIA-PRACTICE: the screen', () => {
     expect(onAnswers.mock.calls[0]![0]).toEqual(items.map((it, i) => ({ surah: 103, question: it.q.question, right: i !== 0 })));
   });
 
+  it('a question can\'t be answered twice: once picked, its choices lock, and the first answer is the one counted', async () => {
+    const items = practiseItems('103');
+    const onAnswers = vi.fn();
+    const user = userEvent.setup();
+    const view = shown(<PractiseQuiz items={items} title="Al-'Asr" load={load} onAnswers={onAnswers} />);
+    await user.click(screen.getByRole('button', { name: items[0]!.q.wrong[0]! }));
+    const right = screen.getByRole('button', { name: new RegExp(`^${items[0]!.q.answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }) as HTMLButtonElement;
+    expect(right.disabled).toBe(true);
+    await user.click(right);
+    view.unmount();
+    expect(onAnswers.mock.calls[0]![0]).toEqual([{ surah: 103, question: items[0]!.q.question, right: false }]);
+  });
+
   it('leaving halfway still sends what was answered, once', async () => {
     const items = practiseItems('103');
     const onAnswers = vi.fn();
@@ -104,4 +125,40 @@ it('TRIVIA-PRACTICE: with its switch off, Know a surah shows no Practise row', a
   const { KnowASurahList } = await import('./KnowASurah');
   shown(<KnowASurahList />);
   expect(screen.queryByText('Practise')).toBeNull();
+});
+
+describe('TRIVIA-PRACTICE: Today\'s five, with the switch on', () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+  const five = async () => {
+    vi.stubEnv('VITE_KNOW_SURAH', 'true'); vi.stubEnv('VITE_QURAN_TRIVIA', 'true'); vi.resetModules();
+    const { ReturnQuiz } = await import('./KnowASurah');
+    const { knownSurah: known } = await import('../../lib/knowASurah');
+    const asr = known(103)!;
+    return { ReturnQuiz, items: [0, 2, 3].map((i) => ({ entry: asr, q: asr.questions[i]!, key: String(i).repeat(16) })) };
+  };
+
+  it('"Done for today. 2 of 3 right." when some are right', async () => {
+    const { ReturnQuiz, items } = await five();
+    const user = userEvent.setup();
+    shown(<ReturnQuiz items={items} load={load} />);
+    for (const [i, it] of items.entries()) {
+      await user.click(screen.getByRole('button', { name: i === 0 ? it.q.wrong[0]! : it.q.answer }));
+      await user.click(screen.getByRole('button', { name: i < 2 ? 'Next question' : 'See how you did' }));
+    }
+    expect(screen.getByRole('heading', { name: 'Done for today. 2 of 3 right.' })).toBeTruthy();
+    expect(screen.getByText('Questions come back after 1, 3, 7 and 30 days.')).toBeTruthy();
+  });
+
+  it('with none right, no count: "Done for today." and "These come back tomorrow."', async () => {
+    const { ReturnQuiz, items } = await five();
+    const user = userEvent.setup();
+    shown(<ReturnQuiz items={items} load={load} />);
+    for (const [i, it] of items.entries()) {
+      await user.click(screen.getByRole('button', { name: it.q.wrong[0]! }));
+      await user.click(screen.getByRole('button', { name: i < 2 ? 'Next question' : 'See how you did' }));
+    }
+    expect(screen.getByRole('heading', { name: 'Done for today.' })).toBeTruthy();
+    expect(screen.getByText('These come back tomorrow.')).toBeTruthy();
+    expect(screen.queryByText(/0 of 3/)).toBeNull();
+  });
 });

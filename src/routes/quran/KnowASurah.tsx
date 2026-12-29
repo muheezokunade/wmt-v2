@@ -181,6 +181,7 @@ export function ReturnQuiz({ items, load = readerContent, language = 'en', onFin
   const [done, setDone] = useState(false);
   const { reads, bySurah } = useAyaatOf([...new Map(items.map((it) => [it.entry.surah, it.entry])).values()], language, load);
   const total = items.length, item = items[index];
+  const right = answers.filter((a) => a?.right).length;
   return <>
     <SubHeader title="Look at these again" subline="Know a surah" backTo={HOME} />
     <main className={s.page}>
@@ -194,10 +195,11 @@ export function ReturnQuiz({ items, load = readerContent, language = 'en', onFin
         }} />}
       {(done || !item) && <section className={s.done} aria-labelledby="know-again-done">
         {/* TRIVIA-PRACTICE: finishing is trying them, whatever the score; five is the most, not a target. */}
+        {/* With none right, no count (Reviewer #830 07:47): each wrong one goes back to 1 day, so they come back tomorrow. */}
         <h2 id="know-again-done" className={s.questionText}>{triviaEnabled
-          ? (total ? `Done for today. ${scoreWords(answers.filter((a) => a?.right).length, total)}.` : 'Nothing to go over today.')
+          ? (!total ? 'Nothing to go over today.' : right ? `Done for today. ${scoreWords(right, total)}.` : 'Done for today.')
           : (total ? 'That’s all for today.' : 'Nothing to look at again today.')}</h2>
-        <p className={s.intro}>Questions come back after 1, 3, 7 and 30 days.</p>
+        <p className={s.intro}>{triviaEnabled && total > 0 && right === 0 ? 'These come back tomorrow.' : 'Questions come back after 1, 3, 7 and 30 days.'}</p>
         {triviaEnabled && <ButtonLink block className={s.button} to={`${HOME}/practise`}>Practise</ButtonLink>}
         <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
       </section>}

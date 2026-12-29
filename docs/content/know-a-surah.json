@@ -39,7 +39,7 @@
         ]
       },
       {
-        "question": "Which of these is one of them?",
+        "question": "Which of these do the people who are not in loss do?",
         "answer": "Urging one another to patience",
         "wrong": [
           "Travelling far",
@@ -59,7 +59,7 @@
         "ayah": 3
       },
       {
-        "question": "The patience here is patience with what?",
+        "question": "In ayah 3, the patience is patience with what?",
         "answer": "Harm from people, when you call them to good and warn them against evil",
         "wrong": [
           "Long journeys",
@@ -123,7 +123,7 @@
         "ayah": 1
       },
       {
-        "question": "Which two things does ayah 2 tell him to do?",
+        "question": "Which two things does ayah 2 tell the Prophet ﷺ to do?",
         "answer": "Pray and sacrifice",
         "wrong": [
           "Fast and travel",

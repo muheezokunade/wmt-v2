@@ -33,10 +33,15 @@ function readUnsent(s: Store | null): PractiseAnswer[] {
 
 /**
  * Sends answers, one call a surah, with any kept from before. What fails is kept for next time; a question answered
- * twice is sent once (its last answer). Returns how many didn't reach us.
+ * twice in one sitting is sent once (its first answer); one kept from an earlier sitting gives way to the new one.
+ * Returns how many didn't reach us.
  */
 export async function sendAnswers(space: string, answers: PractiseAnswer[], s: Store | null = store(), record = recordAnswers): Promise<number> {
-  const all = [...readUnsent(s), ...answers];
+  // In one sitting a question's FIRST answer counts, so a second try can't hide a miss (Reviewer #830 07:47); the screens
+  // lock a question once answered, so this is belt and braces. Across sittings, the newer answer counts.
+  const first = new Map<string, PractiseAnswer>();
+  for (const a of answers) if (!first.has(`${a.surah}:${a.question}`)) first.set(`${a.surah}:${a.question}`, a);
+  const all = [...readUnsent(s), ...first.values()];
   const last = new Map(all.map((a) => [`${a.surah}:${a.question}`, a]));
   const bySurah = new Map<number, PractiseAnswer[]>();
   for (const a of last.values()) bySurah.set(a.surah, [...(bySurah.get(a.surah) ?? []), a]);

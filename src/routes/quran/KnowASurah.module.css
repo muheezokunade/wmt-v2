@@ -1,5 +1,9 @@
 /* KNOW-A-SURAH: one column, like Memorise. */
 .page {
+  /* ﷺ (U+FDFA) is the one sign Manrope hasn't got: Amiri Quran, already on these pages (quranFont.css), draws it and
+     nothing else, since it has no Latin (Reviewer #830 07:47). No new font file. */
+  --font-sans: "Manrope", "Amiri", system-ui, sans-serif;
+  font-family: var(--font-sans);
   max-width: 44rem;
   margin-inline: auto;
   padding: 1rem var(--page-x) 5rem;
