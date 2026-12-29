@@ -56,14 +56,14 @@ export function QuranSimulator({ start, place: logged, pace: real }: {
       <label className={s.label} htmlFor="q-pace">Pages a day</label>
       <input id="q-pace" className={s.input} inputMode="decimal" type="number" min={0} step={0.5} value={perDay}
         onChange={(e) => setPerDay(Math.max(0, Number(e.target.value) || 0))} />
-      <p className={s.help}>{real != null ? `Your pace in the last 30 days: ${shown(real)} pages a day.` : 'From what you plan to read. Your own pace shows here after 14 days of reading.'}</p>
+      <p className={s.help} style={{ marginTop: 8 }}>{real != null ? `Your pace in the last 30 days: ${shown(real)} pages a day.` : 'From what you plan to read. Your own pace shows here after 14 days of reading.'}</p>
 
       <span className={s.label}>How much reading</span>
       <ChipGroup label="How much reading" single>
         {SPANS.map((o) => <Chip key={o.id} mode="radio" selected={span === o.id} onClick={() => setSpan(o.id)}>{o.name}</Chip>)}
       </ChipGroup>
       <section className={sim.simResult} style={{ marginTop: 12 }}>
-        <p className={sim.simLine}>{spanWords}: about {shown(r.total)} pages, {readingsWords(r.total)}.</p>
+        <p className={sim.simLine}>{spanWords}: about {shown(Math.floor(r.total))} pages, {readingsWords(r.total)}.</p>
       </section>
     </>
   );
