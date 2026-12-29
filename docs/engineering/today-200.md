@@ -42,3 +42,13 @@ Only code the first screen never draws, or code that draws only after a tap.
 
 - The per-module numbers are estimates from source maps. The file totals are exact.
 - Removing a module's code doesn't lower gzip by exactly its share. The gains above should be measured on a build before anything is promised.
+
+## What was done (29 December, on Monday 4 January's joined version)
+
+Only the imports and Community's icons. The video sheet stays in its own page's files, so nothing loads later than it did: Today already asks for "Watch how" after it has painted, and a sheet that loaded on a tap could fail to come.
+
+| CI's production build | before | after |
+|---|---:|---:|
+| Today, signed in | 211.8 KB | **209.1 KB** |
+| Sign in | 164.8 KB | **157.7 KB** |
+| Website, first visit | 59.7 KB | 59.8 KB |
