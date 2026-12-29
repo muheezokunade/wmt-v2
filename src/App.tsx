@@ -45,7 +45,7 @@ export function App() {
       <AuthProvider>
         <SkipLink />
         <RouterProvider router={router} />
-        <UpdateBar />
+        <UpdateBar subscribePath={(listener) => router.subscribe(listener)} />
       </AuthProvider>
     </QueryClientProvider>
   );

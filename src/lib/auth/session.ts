@@ -7,6 +7,7 @@ import { letSignInGo } from './fetch';
 import { endsWithTheApp, savedUserId, setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
 import { forgetMovedHere } from '../movedHere';
+import { forgetPlace } from '../prayerPlaceMemory';
 
 /**
  * Sign-in for the whole app (F-06): an 8-digit email code or Google (07 C20, DEC-06).
@@ -183,6 +184,7 @@ export async function signOut(): Promise<void> {
   }
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
+  if (leaving) forgetPlace(leaving);   // PRAYER-STILL: a shared phone never uses the last person's place
   forgetVoiceNotes();
   setStaySignedIn(true);
 }
@@ -212,6 +214,7 @@ export async function signOutEverywhere(): Promise<void> {
   }
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
+  if (leaving) forgetPlace(leaving);   // PRAYER-STILL: a shared phone never uses the last person's place
   forgetVoiceNotes();
   setStaySignedIn(true);
 }
