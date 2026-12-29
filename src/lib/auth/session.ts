@@ -115,7 +115,8 @@ const GOOGLE_STARTED = 'wmt.google-sign-in-started';
 
 /**
  * Leaves the app for Google; Google sends the member back to /auth/callback. With a Gmail address, Google opens on that
- * account, so someone with several doesn't pick another by mistake. Any other address may have no Google account: not said.
+ * account, so someone with several doesn't pick another by mistake. Any other address may have no Google account: Google
+ * shows its list instead of taking the one account the browser already has.
  */
 export async function signInWithGoogle(email?: string): Promise<void> {
   setStaySignedIn(true);
@@ -129,7 +130,7 @@ export async function signInWithGoogle(email?: string): Promise<void> {
     provider: 'google',
     options: {
       redirectTo: `${window.location.origin}/auth/callback`,
-      ...(email && /@(gmail|googlemail)\.com$/i.test(email) ? { queryParams: { login_hint: email } } : {}),
+      ...(email ? { queryParams: /@(gmail|googlemail)\.com$/i.test(email) ? { login_hint: email } : { prompt: 'select_account' } } : {}),
     },
   });
   if (error) throw toSignInError(error);

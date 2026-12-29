@@ -3,8 +3,11 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Toggle } from '../../components/ui';
 import { SignInError, sendCode, signInWithGoogle, useAuth, verifyCode } from '../../lib/auth';
 import { reportError } from '../../lib/monitoring';
-import { peekNext } from '../../app/next';
+import { nextInvite, peekNext } from '../../app/next';
 import { GoogleG } from '../../components/GoogleG';
+import { OpenOutside } from '../../components/OpenOutside';
+import { readJoinIntent } from '../../lib/joinDirect';
+import { inAppBrowser, signInAddress } from '../../lib/inAppBrowser';
 import { AuthScreen } from './AuthScreen';
 import {
   CODE_LATE,
@@ -52,6 +55,7 @@ export function Component() {
   const [google, setGoogle] = useState(() => emailResting(pending.current?.email ?? ''));
   const [resting, setResting] = useState(google);
   const [late, setLate] = useState(false);
+  const [inApp] = useState(inAppBrowser);
   const [notice, setNotice] = useState<string | null>(null);
   // The code may still be good: her line or our side failed, not the code. "Try again" sends the same one; no new email.
   const [again, setAgain] = useState(false);
@@ -242,11 +246,17 @@ export function Component() {
         {(google || late) && !busy && (
           <div className={s.instead}>
             {!error && !notice && <p className={s.insteadLead} role="status">{CODE_LATE}</p>}
-            <p className={s.insteadText}>{GOOGLE_INSTEAD}</p>
-            <button type="button" className={`${s.button} ${s.google}`} onClick={() => void withGoogle()}>
-              <GoogleG />
-              Continue with Google
-            </button>
+            {inApp ? (
+              <OpenOutside browser={inApp} address={signInAddress(nextInvite(), Boolean(readJoinIntent()))} button={s.button} plainButton={`${s.button} ${s.glassButton}`} />
+            ) : (
+              <>
+                <p className={s.insteadText}>{GOOGLE_INSTEAD}</p>
+                <button type="button" className={`${s.button} ${s.google}`} onClick={() => void withGoogle()}>
+                  <GoogleG />
+                  Continue with Google
+                </button>
+              </>
+            )}
           </div>
         )}
         {typeof navigator.clipboard?.readText === 'function' && (

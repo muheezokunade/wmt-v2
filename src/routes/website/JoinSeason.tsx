@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { setNext } from '../../app/next';
 import { GoogleG } from '../../components/GoogleG';
+import { OpenOutside } from '../../components/OpenOutside';
 import { FieldError } from '../../components/ui';
 import { signInWithGoogle } from '../../lib/auth';
+import { inAppBrowser, joinAddress, signInAddress } from '../../lib/inAppBrowser';
 import { isSignInSaved } from '../../lib/supabase';
 
 type FieldProblems = Partial<Record<'name' | 'phone' | 'email', string>>;
@@ -15,7 +17,7 @@ import {
 } from '../../lib/seasonJoin';
 import { eventWhen } from '../../lib/eventWhen';
 import { readFriendCode } from '../../lib/friendCode';
-import { clearJoinEmail, keepJoinEmail, keepJoinIntent, readJoinEmail } from '../../lib/joinDirect';
+import { clearJoinEmail, keepJoinEmail, keepJoinIntent, keepPlaceEmail, readJoinEmail } from '../../lib/joinDirect';
 import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, oldSignUpOpen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { imageSet } from './imageSet';
@@ -74,7 +76,10 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const savedEmail = details.email.trim().toLowerCase();
   function keepForTheApp() {
     keepJoinIntent(season);
-    if (savedEmail) keepJoinEmail(savedEmail);
+    if (savedEmail) {
+      keepJoinEmail(savedEmail);
+      keepPlaceEmail(savedEmail);
+    }
   }
   // GOOGLE-FIRST (Muheez, 29 Dec): straight to Google from here, without the sign-in page in between.
   async function withGoogle() {
@@ -89,6 +94,8 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
       setBusy(false);
     }
   }
+  // OPEN-OUTSIDE: said before she fills anything in, and again where Google's button would be.
+  const [inApp] = useState(inAppBrowser);
   const group = joinGroupLink(import.meta.env.VITE_WMT_2027_WHATSAPP_GROUP);
   useEffect(() => {
     document.title = 'Join WMT ' + season;
@@ -188,10 +195,14 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                   Next, sign in to start. Use the Google account for <strong className={s.savedEmail}>{savedEmail || 'the email you just gave'}</strong>, so we find your place.
                 </p>
                 {error && <p className={s.notice} role="alert">{error}</p>}
-                <button type="button" className={`${s.button} ${s.google}`} disabled={busy} onClick={() => void withGoogle()}>
-                  <GoogleG />
-                  {busy ? 'Opening Google…' : 'Continue with Google'}
-                </button>
+                {inApp ? (
+                  <OpenOutside browser={inApp} address={signInAddress(null, true)} button={s.button} plainButton={s.ghost} />
+                ) : (
+                  <button type="button" className={`${s.button} ${s.google}`} disabled={busy} onClick={() => void withGoogle()}>
+                    <GoogleG />
+                    {busy ? 'Opening Google…' : 'Continue with Google'}
+                  </button>
+                )}
                 <a className={s.ghost} href="/today" onClick={keepForTheApp}>Get a code by email</a>
               </>
             )}
@@ -216,6 +227,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           </>
         ) : (
           <>
+            {inApp && step === 1 && !isSignInSaved() && <OpenOutside browser={inApp} address={joinAddress(season)} button={s.button} plainButton={s.ghost} />}
             <p>
               WMT {season} · Step {step} of 2
             </p>

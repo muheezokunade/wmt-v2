@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { signOut, useAuth } from '../../lib/auth';
+import { signInWithGoogle, signOut, useAuth } from '../../lib/auth';
 import { nextInvite } from '../../app/next';
-import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
+import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, readPlaceEmail, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { onboardingRead } from '../../lib/onboarding';
 import { mySpacesKey } from '../../lib/spaces';
@@ -83,6 +83,23 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   const refused = Boolean(failure) && failure !== 'network' && failure !== 'unknown';
   // A refusal trying again won't change (removed, switched off, being deleted): no Join button under it (Reviewer, #830 06:12).
   const final = failure === 'removed' || failure === 'deactivated' || failure === 'deletion_requested';
+  // WRONG-EMAIL (Muheez, 29 Dec): she saved her place with one email and Google came back with another. The way in is the
+  // email that has the place, so she never starts a second one by mistake; a typo in it still has a way round.
+  const [place] = useState(readPlaceEmail);
+  const wrongEmail = placeNeeded && Boolean(email) && Boolean(place) && place !== email?.toLowerCase();
+  async function toPlace() {
+    setBusy(true);
+    try {
+      keepJoinIntent();
+      keepJoinEmail(place);
+      await signOut();
+      // Google opens on that account by itself when it's a Gmail address; any other goes to the sign-in page, filled in.
+      if (/@g(?:oogle)?mail\.com$/.test(place)) await signInWithGoogle(place);
+      else navigate('/signin', { replace: true });
+    } catch {
+      navigate('/signin', { replace: true });
+    }
+  }
   const already = 'Already a member? Sign in with the email you used before.';
   return (
     <AuthScreen
@@ -106,7 +123,21 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
             : `${already} Sign-ups for WMT 2027 open ${joinWhen()}. If you were sent an invite link, open it to join now.`}
         </p>
       ) : auth.user?.email && !placeNeeded ? <p className={s.lead}>Signed in as {auth.user.email}</p> : null}
-      {placeNeeded ? (
+      {wrongEmail ? (
+        <div role="alert">
+          <p className={s.lead}>
+            Your place is saved with
+            <br />
+            <strong className={s.address}>{place}</strong>
+          </p>
+          <p className={s.lead}>
+            You signed in with
+            <br />
+            <strong className={s.address}>{email}</strong>
+          </p>
+          <p className={s.lead}>Use the first one, so you have one account with your place in it.</p>
+        </div>
+      ) : placeNeeded ? (
         <div role="alert">
           {auth.user?.email ? (
             <p className={s.lead}>
@@ -121,7 +152,16 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
         <p className={s.lead} role="alert">{JOIN_DIRECT_WHY[failure]}</p>
       ) : null}
       <div className={s.actions}>
-        {open && failure === 'place_needed' ? (
+        {open && wrongEmail ? (
+          <>
+            <button type="button" className={s.button} disabled={busy} onClick={() => void toPlace()}>
+              {busy ? 'One moment…' : 'Sign in with the first one'}
+            </button>
+            <a className={`${s.button} ${s.glassButton}`} href="/join/2027" onClick={() => { keepJoinIntent(); if (email) keepJoinEmail(email); }}>
+              That email was a mistake
+            </a>
+          </>
+        ) : open && failure === 'place_needed' ? (
           <>
             {/* #750 review: the Join form starts with this email filled in. */}
             <a className={s.button} href="/join/2027" onClick={() => { keepJoinIntent(); if (auth.user?.email) keepJoinEmail(auth.user.email); }}>

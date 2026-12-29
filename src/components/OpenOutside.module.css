@@ -1,0 +1,5 @@
+/* OPEN-OUTSIDE: on the sign-in photo and on the dark Join page alike, so the words take the colour around them. */
+.box { display: grid; gap: 10px; }
+.box p { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; }
+.box .lead { font-size: 1.125rem; line-height: 1.5rem; font-weight: 700; }
+.address { overflow-wrap: anywhere; }

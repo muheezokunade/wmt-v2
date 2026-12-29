@@ -112,13 +112,14 @@ describe('sign-in email failures (F-06)', () => {
 });
 
 describe('GOOGLE-FIRST: which Google account opens', () => {
-  it('a Gmail address opens on that account; any other address, or none, leaves the choice to her', async () => {
+  it('a Gmail address opens on that account; any other shows the account list; none leaves it to Google', async () => {
     const asked = async (email?: string) => {
       await signInWithGoogle(email);
       return signInWithOAuth.mock.lastCall![0].options;
     };
     expect((await asked('amina@gmail.com')).queryParams).toEqual({ login_hint: 'amina@gmail.com' });
-    for (const other of ['amina@yahoo.com', 'amina@gmail.com.example.test', undefined]) expect(await asked(other)).not.toHaveProperty('queryParams');
+    for (const other of ['amina@yahoo.com', 'amina@gmail.com.example.test']) expect((await asked(other)).queryParams).toEqual({ prompt: 'select_account' });
+    expect(await asked()).not.toHaveProperty('queryParams');
     expect((await asked('amina@gmail.com')).redirectTo).toBe(`${window.location.origin}/auth/callback`);
   });
 });
