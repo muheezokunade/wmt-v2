@@ -300,8 +300,9 @@ export function PractiseQuiz({ items, title, load = readerContent, language = 'e
           window.scrollTo?.({ top: 0 });
         }} />}
       {done && <section className={s.done} aria-labelledby="practise-done">
-        <h2 id="practise-done" className={s.questionText}>{scoreWords(right, total)}</h2>
-        {missed.length > 0 && <p className={s.intro}>The ones you missed come back tomorrow.</p>}
+        {/* c840, 6: with none right, no count, as in Today's five. */}
+        <h2 id="practise-done" className={s.questionText}>{right ? scoreWords(right, total) : 'Done.'}</h2>
+        {missed.length > 0 && <p className={s.intro}>{right ? 'The ones you missed come back tomorrow.' : 'These come back tomorrow.'}</p>}
         {/* Mixed surahs: each surah's missed ones under its own name. */}
         {missedBySurah.map((entry) => <Missed key={entry.surah} entry={entry} verses={bySurah.get(entry.surah) ?? new Map()}
           heading={missedBySurah.length > 1 || title === 'All the surahs' ? entry.name : undefined}

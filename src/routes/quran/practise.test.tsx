@@ -184,3 +184,16 @@ describe('TRIVIA-PRACTICE: Today\'s five, with the switch on', () => {
     expect(screen.queryByText(/0 of 3/)).toBeNull();
   });
 });
+
+it('TRIVIA-PRACTICE (c840, 6): with none right, no count: "Done." and "These come back tomorrow."', async () => {
+  const items = practiseItems('103');
+  const user = userEvent.setup();
+  shown(<PractiseQuiz items={items} title="Al-‘Asr" load={load} />);
+  for (const [i, item] of items.entries()) {
+    await user.click(screen.getByRole('button', { name: item.q.wrong[0]! }));
+    await user.click(screen.getByRole('button', { name: i + 1 < items.length ? 'Next question' : 'See how you did' }));
+  }
+  expect(screen.getByRole('heading', { name: 'Done.' })).toBeTruthy();
+  expect(screen.getByText('These come back tomorrow.')).toBeTruthy();
+  expect(screen.queryByText(/0 of \d+ right/)).toBeNull();
+});
