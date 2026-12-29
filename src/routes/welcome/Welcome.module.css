@@ -75,7 +75,6 @@
 .shareRow { display: flex; align-items: flex-start; gap: 14px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); }
 .shareRow svg { flex: none; color: var(--look-accent-text, var(--ink)); }
 .shareRow b { font-weight: 600; color: var(--ink); }
-.ask { align-self: center; margin-top: 4px; padding: 0 12px; }
 .last { margin: 0 0 8px; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); text-align: center; }
 /* Canvas pills: grey, filled dark when chosen (onboarding steps 1 and 2) */
 .pills { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px; }

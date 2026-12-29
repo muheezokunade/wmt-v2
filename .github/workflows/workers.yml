@@ -321,6 +321,12 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           SEND: ${{ vars.NOTIFY_SEND == 'true' && 'true' || 'false' }}
+          # ONBOARDING-NOTICE (staging only): its own switch, off unless the variable says "true", and its own three secrets.
+          # Without all three the Worker uses its pretend transport and sends nothing.
+          NOTICE_SEND: ${{ vars.ONBOARDING_NOTICE_SEND == 'true' && 'true' || 'false' }}
+          NOTICE_TO: ${{ secrets.ONBOARDING_EMAIL_TO }}
+          NOTICE_FROM: ${{ secrets.ONBOARDING_EMAIL_FROM }}
+          NOTICE_KEY: ${{ secrets.ONBOARDING_EMAIL_KEY }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::The sender deploys to staging only."; exit 1; fi
           service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
@@ -335,7 +341,7 @@ jobs:
           secrets=$(mktemp)
           trap 'rm -f "$secrets"' EXIT
           chmod 600 "$secrets"
-          S="$service" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
+          S="$service" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const e=process.env, o={SUPABASE_SERVICE_KEY:e.S}; if(e.VP&&e.VK){o.VAPID_PUBLIC_KEY=e.VP;o.VAPID_PRIVATE_KEY=e.VK} if(e.NOTICE_TO&&e.NOTICE_FROM&&e.NOTICE_KEY){o.ONBOARDING_EMAIL_TO=e.NOTICE_TO;o.ONBOARDING_EMAIL_FROM=e.NOTICE_FROM;o.ONBOARDING_EMAIL_KEY=e.NOTICE_KEY} process.stdout.write(JSON.stringify(o))' > "$secrets"
           # Resolve the fake receiver from this staging account only. No address in source or production.
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -er '.result.subdomain')
@@ -343,8 +349,8 @@ jobs:
           echo "::add-mask::$sub"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
             --var "DRILL_SINK_ORIGIN:https://wmt-push-sink-staging.${sub}.workers.dev" \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
-          echo "::notice::Notification sender deployed to staging; sending: ${SEND}"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --var "ONBOARDING_NOTICE_SEND:${NOTICE_SEND}" --secrets-file "$secrets"
+          echo "::notice::Notification sender deployed to staging; sending: ${SEND}; onboarding notices: ${NOTICE_SEND}"
 
   push-sink:
     # F-02 step 2 drill (#478): a fake push service on staging, so the drill's 1,000 synthetic reminders

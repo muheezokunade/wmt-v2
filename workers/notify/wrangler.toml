@@ -2,6 +2,9 @@
 # SUPABASE_URL and SEND_ENABLED are passed with --var at deploy time; SUPABASE_SERVICE_KEY,
 # VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are Worker secrets. Sending stays off until the
 # repository variable NOTIFY_SEND is "true".
+# ONBOARDING-NOTICE (staging only so far): ONBOARDING_NOTICE_SEND is passed with --var from the repository variable of the
+# same name (off unless "true"); ONBOARDING_EMAIL_TO, ONBOARDING_EMAIL_FROM and ONBOARDING_EMAIL_KEY are Worker secrets.
+# Without all three it uses a pretend transport and sends nothing. It never reads EMAIL_SEND.
 name = "wmt-notify"
 main = "src/entry.ts"   # F-08: index.ts wrapped with Sentry (src/entry.ts)
 compatibility_date = "2026-11-01"

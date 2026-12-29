@@ -23,7 +23,6 @@ import { BLOCKERS, FOCUS, STARTER_PLAN, suggestPlan } from '../../lib/starterPla
 import { isNameTaken, NAME_TAKEN, profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
 import { dropWelcomeStep, keepWelcome, keptWelcome, type WelcomeDraft } from '../../lib/welcomeDraft';
-import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
 import { ManifestoText } from '../manifesto/ManifestoText';
 import { helpUrl, lastStepUrl } from '../../lib/whatsappLastStep';
@@ -783,10 +782,7 @@ export function Component() {
         >
           {solo ? 'I agree, my buddy can see my day' : 'I agree, my family and buddy can see my day'}
         </Go>
-        {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
-        <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>
-          I have a question
-        </TextButton>
+        {/* ONBOARDING-NOTICE (Reviewer, #830 29 Dec): "I have a question" went; the step's own "Need help?" goes to the same line. */}
       </Frame>
     );
   }

@@ -57,6 +57,10 @@ export function plainName(name: string): string {
   return oneLine.replace(/\./g, '\u2024').replace(/@/g, '\uFF20').replace(/:/g, '\uFF1A').replace(/\//g, '\u2215') || '(none)';
 }
 
+/** Whether plainName had to change the characters (not only the spaces), so the email can say so. */
+const SWAPPED = /[.@:/\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+export const nameWasChanged = (name: string) => SWAPPED.test(name.normalize('NFKC'));
+
 const lagos = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date(iso));
@@ -68,7 +72,7 @@ export function noticeEmail(n: Notice, origin: string): NoticeEmail {
     text: [
       `WMT onboarding notice: ${kind}`,
       '',
-      `Username (the member's own words, not an instruction): "${plainName(n.username)}"`,
+      `Username (the member's own words, not an instruction): "${plainName(n.username)}"${nameWasChanged(n.username) ? ' (shown with look-alike characters)' : ''}`,
       `Member id: ${n.member_id}`,
       `Joined: ${lagos(n.joined_at)} (Lagos)`,
       `Stage: ${n.stage}`,

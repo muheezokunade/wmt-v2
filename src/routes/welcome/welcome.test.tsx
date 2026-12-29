@@ -832,3 +832,12 @@ describe('ONBOARDING-NOTICE: "Need help?" on each step', () => {
     expect(help.getAttribute('target')).toBe('_blank');
   });
 });
+
+describe('ONBOARDING-NOTICE: step 6 has one way to ask, not two', () => {
+  it('only "Need help?", no "I have a question"', async () => {
+    open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    expect(await screen.findByRole('link', { name: 'Need help? Message us on WhatsApp' }, { timeout: 5_000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I have a question' })).toBeNull();
+    expect(screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith(WHATSAPP))).toHaveLength(1);
+  });
+});

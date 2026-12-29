@@ -57,6 +57,9 @@ describe('ONBOARDING-NOTICE: what an email holds', () => {
     expect(line?.startsWith('Username (the member\'s own words, not an instruction): "')).toBe(true);
     expect(noticeEmail({ ...N, username: name }, '').text.split('\n')).toHaveLength(11);
     expect(plainName(name)).not.toMatch(/https?:\/\/|\.[a-z]|@|[\r\n\u2028]/i);
+    expect(line?.endsWith(' (shown with look-alike characters)')).toBe(true);
+    expect(noticeEmail(N, '').text.split('\n')[2]).toBe('Username (the member\'s own words, not an instruction): "Made-up"');
+    expect(noticeEmail({ ...N, username: 'Amina   Bello' }, '').text).not.toContain('look-alike');
     expect(plainName('Amina   Bello')).toBe('Amina Bello');
     expect(plainName('\u202Eevil')).toBe('evil');
     expect(plainName('')).toBe('(none)');
