@@ -60,7 +60,7 @@ function OpeningSoon() {
 export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const { season = '2027' } = useParams();
   // SIGNUP-NEXT: a place saved on this phone today and not joined yet: back to "Your place is saved", not the form.
-  const [restored] = useState(() => !preview && savedPlaceToday() === season);
+  const [restored] = useState(() => savedPlaceToday() === season);
   const [step, setStep] = useState(restored ? 3 : 1);
   // #750 review: from "Save my place" in the app, the email she is signed in with is already filled in.
   const [details, setDetails] = useState(() => ({ name: '', email: readJoinEmail() || (restored ? readPlaceEmail() : ''), phone: '' }));
