@@ -293,6 +293,17 @@ describe('ADMIN-WORDS: all five prayers, none of her three actions', () => {
     expect(screen.queryByText(/Nothing was ticked/)).toBeNull();
   });
 
+  it('her prayers are in the day’s order, Fajr to Isha, the ones left first', async () => {
+    const shuffled = (own: boolean): MissedDayPage => ({ ...fivePrayersNoActions(own), tasks: [
+      task('Asr', 'done', { builtin: 'asr' }), task('Fajr', 'done', { builtin: 'fajr' }), task('Isha', 'left', { builtin: 'isha' }),
+      task('Dhuhr', 'done', { builtin: 'dhuhr' }), task('Maghrib', 'left', { builtin: 'maghrib' }), task('Dhikr', 'left'),
+    ], prayers: { due: 5, done: 3, left: ['maghrib', 'isha'], compulsory: true } });
+    openMine(shuffled(true));
+    expect(await screen.findByText(/^Prayers ·/)).toBeTruthy();
+    const list = screen.getByText(/^Prayers ·/).closest('section')!.querySelectorAll('li');
+    expect([...list].map((li) => /Fajr|Dhuhr|Asr|Maghrib|Isha/.exec(li.textContent ?? '')?.[0])).toEqual(['Maghrib', 'Isha', 'Fajr', 'Dhuhr', 'Asr']);
+  });
+
   it('an admin’s page says the same, and shows no prayer', async () => {
     const theirs = renderApp('/admin/missed-days/day', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     theirs.queryClient.setQueryData(missedDayKey(TEST_SPACE.id, DAY, 'm1'), fivePrayersNoActions(false));
