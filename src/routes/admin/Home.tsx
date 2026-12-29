@@ -3,7 +3,7 @@ import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { useSpace } from '../../app/space';
 import { CODES_WARN, DAILY_EMAILS, adminGroupsFor, needsYou, useAdminCounts, useSignInCodes } from '../../lib/adminPages';
-import { noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
+import { blockedCount, noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Home.module.css';
 
 /**
@@ -19,7 +19,8 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
   // MY-BUDDY: how many members have no buddy, beside the page that lists them.
   const members = useAdminMembers(space.id, who.admin);
   const unpaired = members.data ? unpairedCount(members.data) : 0;
-  const { rows, complete } = needsYou(counts.data, who, members.data ? noFamilyCount(members.data, who.wmt) : members.isError ? null : 0);
+  const { rows, complete } = needsYou(counts.data, who, members.data ? noFamilyCount(members.data, who.wmt) : members.isError ? null : 0,
+    members.data ? blockedCount(members.data) : members.isError ? null : 0);
   const waiting = rows.reduce((n, r) => n + r.count, 0);
   return (
     <>

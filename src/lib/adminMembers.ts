@@ -102,6 +102,9 @@ export const whatsappLink = (phone: string) => `https://wa.me/${phone.replace(/\
 
 /** Dec-57: an active member in a family with no buddy yet (the Members screen's "No buddy" chip). */
 export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_id'>) => m.status !== 'inactive' && m.family_id !== null && m.buddy_id === null;
+/** ADMIN-WORDS (Reviewer, #830 29 Dec 17:52): how many members can't tick now, exactly the Members screen's "Blocked" (something
+ *  overdue, or a fee blocked). Missed days and Admin home show this same number. */
+export const blockedCount = (members: AdminMember[]) => members.filter((m) => m.status === 'blocked').length;
 /** MY-BUDDY: how many members are waiting for a buddy, for the Members row on You. */
 export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpaired).length;
 
