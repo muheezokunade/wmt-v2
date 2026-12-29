@@ -344,7 +344,7 @@ export function Component() {
   );
 
   // Moved from the old app: no focus, blockers or starter plan (their goals came with them).
-  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message us on WhatsApp to be added to the
+  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message WMT on WhatsApp to be added to the
   // community, as the old app's last step did. It never locks anyone out: "Later" and "I've done this" both go on into the app,
   // and the page opens the same after a reload. Someone who came from the old app, or hasn't finished, never sees it.
   if (params.step === 'whatsapp') {
@@ -356,7 +356,7 @@ export function Component() {
     return (
       <Frame step={STEPS} finished>
         <h1 className={s.title}>One last thing.</h1>
-        <p className={s.lead}>Message us on WhatsApp so you can be added to the WMT community, where reminders and news go out.</p>
+        <p className={s.lead}>Message us on WhatsApp so you can be added to the WMT community, where reminders and news go out. Moon, our AI assistant, answers first.</p>
         <div className={s.spacer} />
         <div className={s.lastStep}>
           <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>
