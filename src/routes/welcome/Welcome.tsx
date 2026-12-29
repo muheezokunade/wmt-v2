@@ -1,3 +1,4 @@
+import { dayKey } from '../../lib/dayKey';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { laterFirstDay, practiseLine } from '../../lib/firstDay';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
@@ -9,6 +10,7 @@ import { Button, LoadError, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../lib/families';
+import { useMyBuddy } from '../../lib/myBuddy';
 import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import {
@@ -158,6 +160,9 @@ export function Component() {
   const profile = useProfile(userId);
   const onboarding = useOnboarding(space.id, userId);
   const family = useMyFamily(space.id, userId);
+  // SOLO: "my buddy" from the one source, and whether she's solo (a buddy, no family): the words below are true for her.
+  const mine = useMyBuddy(space.id, userId);
+  const solo = Boolean(mine.data?.solo);
   const consent = useFamilyConsent(space.id, userId);
   const rules = useSpaceRules(space.id);
   // RULES-FIRST: Day 1 is the day after they accept the rules. Someone who finishes the welcome later has already started.
@@ -263,7 +268,7 @@ export function Component() {
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
-  const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
+  const dayIn = (at: Date) => dayKey(at, profile.data?.time_zone ?? 'Africa/Lagos');
   const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
   // NEWCOMERS: a first counted day more than a day away (the season's first day): they practise until then.
   const firstCounted = useFirstCountedDay(space.id, userId);
@@ -334,7 +339,7 @@ export function Component() {
   );
 
   // Moved from the old app: no focus, blockers or starter plan (their goals came with them).
-  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message Muheez on WhatsApp to be added to the
+  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message WMT on WhatsApp to be added to the
   // community, as the old app's last step did. It never locks anyone out: "Later" and "I've done this" both go on into the app,
   // and the page opens the same after a reload. Someone who came from the old app, or hasn't finished, never sees it.
   if (params.step === 'whatsapp') {
@@ -346,10 +351,10 @@ export function Component() {
     return (
       <Frame step={STEPS} finished>
         <h1 className={s.title}>One last thing.</h1>
-        <p className={s.lead}>Message Muheez on WhatsApp so you can be added to the WMT community, where reminders and news go out.</p>
+        <p className={s.lead}>Message us on WhatsApp so you can be added to the WMT community, where reminders and news go out. Moon, our AI assistant, answers first.</p>
         <div className={s.spacer} />
         <div className={s.lastStep}>
-          <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message Muheez on WhatsApp</a>
+          <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>
           <p className={s.lastStepNote}>The message is written for you. Just press send.</p>
           <div className={s.lastStepLater}>
             <TextButton onClick={() => navigate(into, { replace: true })}>I&apos;ve done this</TextButton>
@@ -628,16 +633,17 @@ export function Component() {
     if (!r) return <Frame step={5} onBack={back}>{null}</Frame>;
     const lock = clockLabel(r.lockTime);
     const owed = [
-      r.reflectionMinutes > 0 && <><b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
-      r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
+      // FEE-WORDS (Reviewer, 25 Dec 12:42): what they do, not what they owe, and where the money goes.
+      r.reflectionMinutes > 0 && <>record <b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
+      r.pledgeKobo > 0 && <>give <b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
     const list: Array<[string, ReactNode]> = [
       [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
       [`Under ${r.standard}%? That’s a missed day.`,
         owed.length
-          ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
+          ? <>You {owed[0]}{owed[1] && <>, and {owed[1]}</>}.{r.pledgeKobo > 0 && ' It goes to the charity, not to WMT.'} If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
-      ['Your family sees your day.',
+      [solo ? 'Your buddy sees your day.' : 'Your family and your buddy see your day.',
         <>They see your daily %, never your goals or actions. You and your buddy check on each other every day.{r.buddyMinutes > 0 && ` When one of you misses a day, the other sends them a ${r.buddyMinutes}-minute voice note.`}</>],
       ['Life happens.',
         <>{r.leave > 0 && `You get ${r.leave === 1 ? 'one leave day' : `${r.leave} leave days`} a month, booked ahead. `}{r.pardon && 'If you miss a day for a good reason, your buddy can ask for it to be forgiven. '}For a hard stretch, ask an admin for a pause.</>],
@@ -716,7 +722,7 @@ export function Component() {
                   for (const queryKey of [['my-day'], ['my-tomorrow'], ['tomorrow-actions'], ['goals']]) {
                     void queryClient.invalidateQueries({ queryKey });
                   }
-                  // WHATSAPP-LAST-STEP: newcomers have one more page, Message Muheez on WhatsApp. Moved members don't.
+                  // WHATSAPP-LAST-STEP: newcomers have one more page, Message us on WhatsApp. Moved members don't.
                   navigate(fromOldApp ? (family.data ? '/community/family' : '/today') : '/welcome/whatsapp', { replace: true });
                 })
               }
@@ -750,9 +756,9 @@ export function Component() {
   if (!consented) {
     return (
       <Frame step={6} onBack={back}>
-        <h1 className={s.title}>Your family will see your day.</h1>
+        <h1 className={s.title}>{solo ? 'Your buddy will see your day.' : 'Your family and your buddy will see your day.'}</h1>
         <ul className={s.share}>
-          <ShareRow icon="sees" title="Your family sees:">your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
+          <ShareRow icon="sees" title={solo ? 'Your buddy sees:' : 'Your family and buddy see:'}>your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
           <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
           <ShareRow icon="nobody" title="They don’t see:">your goals or actions. The owner and admins see your days, and your actions on a day you missed.</ShareRow>
         </ul>
@@ -769,7 +775,7 @@ export function Component() {
             })
           }
         >
-          I agree, my family can see my day
+          {solo ? 'I agree, my buddy can see my day' : 'I agree, my family and buddy can see my day'}
         </Go>
         {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
         <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>
@@ -779,12 +785,14 @@ export function Component() {
     );
   }
 
-  const buddy = family.data && userId ? buddyOf(family.data, userId) : undefined;
+  // Until my_buddy answers (or on a database before it), the family's own pair, as before.
+  const buddy = mine.data ? mine.data.buddy ?? undefined : family.data && userId ? buddyOf(family.data, userId) ?? undefined : undefined;
   return (
     <Frame step={6} onBack={back}>
       <h1 className={s.title}>One final connection.</h1>
       {/* Nobody to meet yet: "What happens next" says when. */}
-      <p className={s.lead}>{family.data ? 'Meet the people who’ll notice when you go quiet.' : 'Soon you’ll meet the people who’ll notice when you go quiet.'}</p>
+      <p className={s.lead}>{solo ? (buddy ? 'Meet your buddy: the one who’ll notice when you go quiet.' : 'Soon you’ll meet your buddy: the one who’ll notice when you go quiet.')
+        : family.data ? 'Meet the people who’ll notice when you go quiet.' : 'Soon you’ll meet the people who’ll notice when you go quiet.'}</p>
       {familyCard}
       {buddy && (
         <p className={s.lead} style={{ color: 'var(--ink)' }}>

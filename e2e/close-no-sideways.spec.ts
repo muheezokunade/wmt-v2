@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // Live bug (6 Dec, Muheez's iPhone): Close your day scrolled sideways with a voice-note entry.
 // Long real-world content (a pasted link, a long action, a long name), in both modes and after closing.
@@ -13,6 +13,8 @@ test('Close your day never scrolls sideways, with a voice-note entry and long co
       ? route.fulfill({ status: 200, contentType: 'application/json', body: '4' })
       : route.abort(),
   );
+  // Past entries are this month's: on the 1st the sample ones, from the days before, belong to last month.
+  await page.clock.setSystemTime(new Date('2027-01-14T10:00:00Z'));
   await page.goto('/dev/today/close?long');
   await page.getByText('Past entries', { exact: true }).click(); // finding 30: behind a row
   await expect(page.getByRole('heading', { name: 'Your past entries' })).toBeVisible();

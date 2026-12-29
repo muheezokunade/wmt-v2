@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 const legacyLinks = ['/signup', '/login', '/forgot-password'];

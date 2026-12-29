@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // SECOND-TAP: a second tap within 0.4 s and 24 px is ignored when a different button is now under the finger

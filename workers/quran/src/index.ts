@@ -309,7 +309,10 @@ export async function handle(request: Request, env: Env, context: Context, cache
     warmToken(env, context);
     // Only public display fields enter the cache. Member tokens and CORS headers stay out of it.
     const query = isReciters || ayahMatch ? '' : '?lang=' + language + (reciter ? '&reciter=' + reciter : '');
-    const key = new Request(url.origin + '/cache/v1' + url.pathname + query);
+    // QURAN-105: tafsir has its own version, so a passage kept before a fix isn't served for the rest of its day. The rest
+    // keep theirs. Going back to the version before this one goes back to /cache/v1 too.
+    const kept = ayahMatch?.[4] ? '/cache/v2' : '/cache/v1';
+    const key = new Request(url.origin + kept + url.pathname + query);
     const cacheStarted = Date.now();
     const cached = await cache.match(key);
     mark('cache', cacheStarted, cached ? 'hit' : 'miss');

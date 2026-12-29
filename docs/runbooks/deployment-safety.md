@@ -44,6 +44,17 @@ The smoke is read-only: the app shell at `/` and `/today`, plus its JavaScript. 
 
 **Drill:** `.github/workflows/f13-rollback-drill.yml` runs all of this, including a timed rollback, on the throwaway Pages project `wmt-rollback-drill`, never `wmt-v2`. It runs only on a push to the `f-13-rollback-drill` branch.
 
+### Undoing a release by hand (`undo-release.yml`)
+
+For a release that passed its smoke but turns out wrong for people. It puts the earlier app back without a build. **The app only:** the database and the Workers stay as they are.
+
+1. **Before the release:** run "Undo a release (production)" from main with `look`, and keep the live deployment's id.
+2. **To undo:** run it with `undo` and that id. It refuses a preview, an unfinished or newer deployment, and the live one. Then it checks production.
+3. **Straight after:** revert the change on main, before 23:10 Lagos. Otherwise the nightly release puts it live again.
+4. **If the release changed the database or a Worker,** check first that the earlier app works with them, or use that release's own undo page.
+
+People with the app open keep the version they have until they close it and open it again.
+
 ## Pausing a capability without a deploy (F-13 feature flags)
 
 `LIVE_WORKERS` decides which production Workers a build talks to, and it changes only with a new production build. To stop a risky capability at once, use the database switches instead. The database enforces them, so no app build or Worker can go round them.
@@ -61,7 +72,7 @@ The smoke is read-only: the app shell at `/` and `/today`, plus its JavaScript. 
 
 After four daytime merges broke open sessions on 21 Dec, production releases follow three rules (deploy.yml, migrations.yml):
 
-1. **Nightly release.** A merge to main between 06:00 and 22:59 Lagos is built but held. The 23:10 Lagos schedule (just after the 11pm lock) releases main; because GitHub can drop a scheduled run (it dropped 21 Dec's), it tries again at 23:40 and 00:10, and a later try that finds production already serving main's commit releases nothing. If none of the three ran, start *Deploy to Cloudflare Pages* by hand. Put **URGENT** in the PR title to release at once. A manual run of *Deploy to Cloudflare Pages* also releases at once.
+1. **Nightly release.** A merge to main between 06:00 and 22:59 Lagos is built but held. The 23:10 Lagos schedule (just after the 11pm lock) releases main; because GitHub can drop a scheduled run (it dropped 21 Dec's), it tries again at 23:40 and 00:10, and a later try that finds production already serving main's commit releases nothing. If none of the three ran, start *Deploy to Cloudflare Pages* by hand. If Cloudflare doesn't give the Workers' address after five tries, the release stops and what's live stays live: a build without it has no payments, Qur'an reader or uploads. Put **URGENT** in the PR title to release at once. A manual run of *Deploy to Cloudflare Pages* also releases at once.
 2. **Database first.** Before releasing, the deploy compares production's migrations with the commit (`supabase db push --dry-run`). If production lacks any, the run fails (AP-06 reports it) and nothing is released. Apply them with *Database migrations*, target production (Muheez's yes). That run then starts the app release itself.
 3. **Old files kept.** `scripts/build/carry-assets.mjs` copies the live version's `/assets` files into each production deploy, and keeps carried files for 7 days, so a member with an older version open can still open every screen. `/asset-manifest.json` records what each deploy carried.
 

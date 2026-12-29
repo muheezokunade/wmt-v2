@@ -1,3 +1,4 @@
+import { dayKey } from '../../lib/dayKey';
 import { notLoaded } from '../../lib/loaded';
 import { LoadError, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
@@ -5,10 +6,7 @@ import { sleptOffDayName, sleptOffOutcome, useSleptOffUses, type SleptOffUse } f
 import { formatDateTimeIn, formatTimeIn } from '../../lib/time';
 import s from './Admin.module.css';
 
-const sameDay = (a: string, b: string, timeZone: string) => {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone });
-  return day.format(new Date(a)) === day.format(new Date(b));
-};
+const sameDay = (a: string, b: string, timeZone: string) => dayKey(new Date(a), timeZone) === dayKey(new Date(b), timeZone);
 const OUTCOME = {
   on_track: { text: 'Now on track', tone: s.chipGood },
   open: { text: 'Still open', tone: s.chipWarn },

@@ -84,11 +84,11 @@ if [ -n "${ARCHIVE_TARGET:-}" ]; then
 fi
 
 # The pg_cron jobs (older backups have none).
-if [ "${FULL_DRILL:-}" = 1 ]; then
-  # Keep the restored schedules intact but prevent a scheduled write during comparison.
-  if [ "$(psql "$DB_URL" -XAtc "select current_setting('cron.launch_active_jobs',true)")" = on ]; then
-    psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -c 'alter system set cron.launch_active_jobs = off' -c 'select pg_reload_conf()' >/dev/null
-  fi
+# Keep the restored schedules intact but prevent a scheduled write, during the drill's comparison and during the tests. A job that
+# starts in the same second as a test holds its turn, and the test then counts nothing (28 Dec: #977's dry run failed
+# d20_request_follows_item at 10:05:00, when wmt-queue-notifications was due).
+if [ "$(psql "$DB_URL" -XAtc "select current_setting('cron.launch_active_jobs',true)")" = on ]; then
+  psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -c 'alter system set cron.launch_active_jobs = off' -c 'select pg_reload_conf()' >/dev/null
 fi
 if [ -s "$dump/cron-jobs.sql" ]; then
   CRON_DB_URL="$DB_URL"

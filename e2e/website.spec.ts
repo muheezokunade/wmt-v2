@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('public website pages and season sign-up fit without console errors', async ({
   page,
@@ -64,10 +64,10 @@ test('a first-time visitor starts the offline cache when leaving the homepage', 
   await expect(page.getByRole('heading', { name: 'WMT 2027', exact: true })).toBeVisible();
   const registered = () => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration('/')));
   expect(await registered()).toBe(false);
-  const secondScene = page.getByRole('region', { name: 'Every day counts' });
-  await expect(secondScene.locator('img')).toHaveCount(0);
-  await secondScene.scrollIntoViewIfNeeded();
-  await expect.poll(() => secondScene.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  const nextPhoto = page.getByRole('region', { name: 'Nine people in your corner' });
+  await expect(nextPhoto.locator('img')).toHaveCount(0);
+  await nextPhoto.scrollIntoViewIfNeeded();
+  await expect.poll(() => nextPhoto.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await page.evaluate(() => window.scrollTo(0, 0));
 
   await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
@@ -80,11 +80,16 @@ test('homepage does not request offscreen scene images before scrolling', async 
   page.on('request', request => requested.push(request.url()));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'WMT 2027', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Every day counts' }).locator('img')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Nine people in your corner' }).locator('img')).toHaveCount(0);
   expect(requested.filter(url => /\/img\/website\/(day|family|belt)-[12]x\.webp/.test(url))).toEqual([]);
-  const second = page.getByRole('region', { name: 'Every day counts' });
-  await second.scrollIntoViewIfNeeded();
-  await expect.poll(() => second.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  // HOME-DAY: the sample day is drawn, so it never waits for a photo.
+  const day = page.getByRole('region', { name: 'Every day counts' });
+  await day.scrollIntoViewIfNeeded();
+  await expect(day.getByRole('img', { name: /4 of 5 tasks ticked, 80%/ })).toBeVisible();
+  await expect(day.locator('img')).toHaveCount(0);
+  const family = page.getByRole('region', { name: 'Nine people in your corner' });
+  await family.scrollIntoViewIfNeeded();
+  await expect.poll(() => family.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });
 
 test('first visit uses the light landing entry and can navigate to the member app', async ({ page }) => {

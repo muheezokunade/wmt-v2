@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('an earned Green belt is shown on Today without reloading', async ({ page }) => {
   const user = { id: 'a4000000-0000-4000-8000-0000000000e1', email: 'g04-browser@example.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };

@@ -37,6 +37,7 @@ import { addDays } from '../../lib/excused';
  * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
+ * FEE-DEADLINE: ?feedue is the fee due 2 days ago, unpaid, with its deadline (11pm Lagos) 3 days from now.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
  * GOAL-REF: with ?moved, three of them show a daily target.
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
@@ -46,6 +47,8 @@ import { addDays } from '../../lib/excused';
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
+/** PRAYER-STILL: a made-up saved location near Lagos, for ?located. */
+const DEV_LOCATION = { lat: 6.45, lng: 3.39, label: 'Near you', tz: 'Africa/Lagos' };
 const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
 
 /** MISS-REASON: ?locked=must, =overdue or =under is a day of ten actions that closed as missed, and why. */
@@ -105,12 +108,17 @@ function sample(): MyDay {
     yesterday: { status: 'met', pct: 88 },
     stats: { coins: 46, xp: 2860, streak: 12, best_streak: 20 },
     week: { on_track: 4, closed: 4 },
-    family: {
+    // SOLO: ?solo, a solo member (no family) with a buddy (&nobuddy: none yet); ?buddyout, a member of Ihsan whose buddy is solo.
+    ...(params.has('solo') || params.has('buddyout') ? {
+      solo: params.has('solo'),
+      buddy: params.has('nobuddy') ? null : { user_id: 's1', first_name: 'Sulaiman', family_name: null, same_family: false, pct: 80, must_left: null },
+    } : {}),
+    family: params.has('solo') ? null : {
       id: 'f1',
       name: 'Ihsan',
       members: [
         { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
-        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy'), pct: 90,
+        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy') && !params.has('buddyout'), pct: 90,
           must_left: params.has('familymust') ? 1 : null }, // FAMILY-MUST: ?familymust
         { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
         { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },
@@ -205,15 +213,32 @@ export function TodayPreview() {
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
       new URLSearchParams(window.location.search).has('moved')
         ? new Map([['m1', '100 times'], ['m5', '10 pages'], ['m6', '2 litres']]) : new Map<string, string>());
-    // SALAH-LOC: the sample member has no saved location (no request is made for it).
-    qc.setQueryData(prayerLocationKey(USER.id), null);
+    // SALAH-LOC: the sample member has no saved location (no request is made for it). PRAYER-STILL: ?located gives them one
+    // (made up, near Lagos), and ?located=late brings it 1.5 seconds after the page opens, as when Today is opened from
+    // another page first.
+    const located = new URLSearchParams(window.location.search).get('located');
+    if (located === 'late') {
+      void qc.fetchQuery({ queryKey: prayerLocationKey(USER.id), queryFn: () => new Promise((done) => { window.setTimeout(() => done(DEV_LOCATION), 1500); }) });
+    } else qc.setQueryData(prayerLocationKey(USER.id), located === null ? null : DEV_LOCATION);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
     // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
     // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
-    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), (new URLSearchParams(window.location.search).has('trialend') ? {
+      // FEE-WORDS: ?trialend is the last days of the 10; ?trialended is the 10 days over, unpaid.
+      subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: `${new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z`, current_period_end: null, next_charge_at: null },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('trialended') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: new Date(Date.now() - 86_400_000).toISOString(), current_period_end: null, next_charge_at: null,
+                      grace_ends_at: `${new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('feedue') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+                      next_charge_at: null, grace_ends_at: `${new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : { subscription: null, plan: null, card: null, payments: [] }) as Membership);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
@@ -221,8 +246,9 @@ export function TodayPreview() {
     // (open ?date= in its last 3 days or the first 3 of the next).
     const firstDay = new URLSearchParams(window.location.search).get('first');
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], firstDay);
-    const reviewing = firstDay ? reviewMonthFor(day.day) : null;
-    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
+    // Without it there's no recap: from a month's last three days the page would ask the real server for one.
+    const reviewing = reviewMonthFor(day.day);
+    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), !firstDay ? null : { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.

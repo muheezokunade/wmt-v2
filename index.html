@@ -51,8 +51,10 @@
         const KEY = 'wmt.reloadedForNewVersion', EVERY = 120000;
         const FILES = 'script[type="module"][src], link[rel="stylesheet"]';
         let up = false, failed = '', said = false, answer = '', again, page, unstyled = 0, broken = false;
+        // Ours: Cloudflare adds its own counting script to the page on wemovetomorrow.com, and our policy refuses it. That isn't WMT missing a file.
+        const ours = (file) => new URL(file.src || file.href, location.href).origin === location.origin;
         // One of the files the page itself names, not one the app asked for later.
-        const first = (target) => target instanceof Element && target.matches(FILES) && (!page || page.includes(target));
+        const first = (target) => target instanceof Element && target.matches(FILES) && ours(target) && (!page || page.includes(target));
         // The app's "Skip to content" link comes before any page and isn't one.
         const began = () => Boolean(document.querySelector('#root > :not(a[href="#root"])'));
         const clearSplash = () => {
@@ -97,7 +99,7 @@
         };
         // 'none': no answer. 'same': the version she has. 'new': another one. Past the browser's cache and the offline copy.
         const ask = () => {
-          const mine = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+          const mine = [...document.querySelectorAll('script[type="module"][src]')].find(ours)?.getAttribute('src');
           return Promise.race([
             navigator.onLine === false ? 'none' : fetch(`/?asked=${Date.now()}`, { cache: 'no-store' })
               .then((r) => (r.ok ? r.text() : null)).then((text) => (text === null ? 'none' : !mine || text.includes(mine) ? 'same' : 'new')).catch(() => 'none'),
@@ -204,8 +206,9 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="We Move Tomorrow" />
     <meta property="og:title" content="We Move Tomorrow" />
-    <meta property="og:description" content="One day. One goal. One another." />
-    <meta property="og:image" content="https://wemovetomorrow.com/og-image.png" />
+    <meta property="og:description" content="Small tasks around your five prayers, and people who’ll check on you." />
+    <meta property="og:image" content="https://wemovetomorrow.com/img/website/wmt-link.jpg" />
+    <meta property="og:image:alt" content="We Move Tomorrow. One day. One goal. One another." />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />

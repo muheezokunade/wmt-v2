@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
@@ -14,7 +14,7 @@ import { missCard, useMyMissItems, RECORD_MISS_NOTES } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { lateFirstMonth, tooFewDays, monthLabel, reviewMonthFor, useMonthRecap, useMyFirstDay } from '../../lib/monthReview';
-import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
+import { deadlineWords, isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
@@ -23,8 +23,9 @@ import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTi
 import { holdUpdates } from '../../app/appUpdate';
 import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
-import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
-import { usePrayerPlace } from '../../lib/prayerLocation';
+import { hasCoords, inZone, isFriday, lastKnownTimes, lastKnownTimesFor, prayerPlaceKey, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { usePrayerLocation, usePrayerPlace } from '../../lib/prayerLocation';
+import { rememberPlace, rememberedPlace } from '../../lib/prayerPlaceMemory';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
@@ -171,7 +172,7 @@ export function Component() {
   const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
-  const buddy = myBuddy(query.data?.family);
+  const buddy = myBuddy(query.data);
   const noteForMe = useBuddyNoteForMe(space.id, userId, later ? (buddy?.userId ?? null) : null, query.data?.day);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
@@ -224,8 +225,34 @@ export function Component() {
   // "Uncheck this task?": it's a thumb tapping the same spot for the next one, not someone who wants it undone.
   const justTicked = useRef<{ id: string; at: number } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
-  const [, setPlaceVersion] = useState(0);
+  const [placeVersion, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  // PRAYER-STILL (Reviewer, #830 27 Dec): the prayer hours that put the list in order are chosen once, when it first shows:
+  // today's times if this phone has them, otherwise the last ones it had for this same place (a minute or two out). When
+  // today's arrive later, only the words change; the rows don't move under a finger. A new order comes the next time
+  // Today opens, when the day changes, or when the member sets an action's time here (placeVersion).
+  // While a member's saved location is still loading (Today opened from another page first), the place they last used on
+  // this phone stands in for it (Reviewer, 15:21): the same place, as nearly always, and nothing moves when it loads.
+  const location = usePrayerLocation(userId);
+  const locating = location.data === undefined && location.fetchStatus !== 'idle';
+  const placeSettled = profile.data !== undefined && !locating;
+  const placeId = prayerPlaceKey(place);
+  const keptPlace = useMemo(() => (profile.data !== undefined && locating ? rememberedPlace(userId) : null), [userId, profile.data, locating]);
+  useEffect(() => {
+    if (userId && placeSettled) rememberPlace(userId, place && hasCoords(place) ? placeId : null);
+  }, [userId, placeSettled, placeId, place]);
+  const orderPlace = placeSettled ? placeId : keptPlace;
+  const inZoneHours = (t: PrayerTimes | null) => (t && data ? hoursOf(inZone(t, data.time_zone)) : null);
+  const orderSeed = (): PrayerHours | null =>
+    placeSettled ? (pt ? hoursOf(pt) : inZoneHours(lastKnownTimes(place))) : inZoneHours(lastKnownTimesFor(keptPlace));
+  const [order, setOrder] = useState<{ day: string; place: string | null; version: number; hours: PrayerHours | null } | null>(null);
+  const seed = orderSeed();
+  const sameRun = Boolean(order && data && order.day === data.day && order.version === placeVersion);
+  const orderNow = sameRun && order!.place === orderPlace;
+  // The location turned out to be another place than last time: its order comes once its times are known, in one change.
+  const waitForPlace = sameRun && !orderNow && seed === null;
+  if (data && (placeSettled || keptPlace) && !orderNow && !waitForPlace) setOrder({ day: data.day, place: orderPlace, version: placeVersion, hours: seed });
+  const orderHours = orderNow || waitForPlace ? order!.hours : seed;
 
   /** The unsent ticks on the screen now: action, and the day it's for. */
   const shownPending = useRef(new Map<string, string>());
@@ -381,7 +408,7 @@ export function Component() {
       // Comeback mode's focus actions first (D-06), then by time (prayer times when set, G-17).
       const fa = data?.focus?.includes(a.id) ? 0 : 1;
       const fb = data?.focus?.includes(b.id) ? 0 : 1;
-      return fa - fb || taskHour(a, prayers) - taskHour(b, prayers) || a.title.localeCompare(b.title);
+      return fa - fb || taskHour(a, orderHours) - taskHour(b, orderHours) || a.title.localeCompare(b.title);
     });
   // PLACE-ACTIONS: moved members' actions all came across as "Any time"; 3 or more get the one-time card.
   const anyTime = tasks.filter((t) => t.anchor === 'any_time' && !t.builtin);
@@ -502,7 +529,8 @@ export function Component() {
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
-  const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
+  // FEE-DEADLINE: overdue after the deadline (the close of its day), not at it.
+  const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) < now)));
   // OVERDUE-UX: the server's reading wins; only if it can't be read does Today work it out itself.
   const owed = overdue.data;
   const blocked = owed ? owed.length > 0 : Boolean(miss?.blocked) || feeOverdue;
@@ -522,24 +550,28 @@ export function Component() {
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
+  // FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number.
+  const tenDays = membership?.plan?.trial_days ? `${membership.plan.trial_days} days` : 'free days';
   if (sub && feeDue) {
     const graceOver = feeOverdue;
-    const by = sub.grace_ends_at ? shortDate(sub.grace_ends_at) : null;
+    const by = sub.grace_ends_at ? deadlineWords(sub.grace_ends_at, data.time_zone) : null;
     // PAY-07: a trial that ended unpaid has never had a paid month.
     const afterTrial = !sub.current_period_end;
     cards.push({
       id: 'fee',
       text: graceOver
         ? afterTrial
-          ? 'Ticking is paused until your membership is paid.'
-          : 'Ticking is paused until your membership is renewed.'
+          ? `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
+          : `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
         : afterTrial
-          ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          ? sub.under_notice ? `${space.name} isn’t free any more. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+            : `Your ${tenDays} have ended. To stay with us, pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} and keep ticking.`
           : sub.refunded_kobo
             ? `Your ${naira(sub.refunded_kobo)} was refunded. To keep ticking, pay${by ? ` by ${by}` : ' now'}.`
           : membership?.card
-            ? `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
+            ? `This month’s${fee ? ` ${fee}` : ' fee'} didn’t go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
+              // FEE-WORDS (Reviewer, 12:42): a month due keeps its plain words.
               `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
       action: { label: afterTrial || sub.refunded_kobo ? 'Pay' : 'Renew', to: '/you/membership' },
     });
@@ -552,7 +584,7 @@ export function Component() {
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
       text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
-        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going. You keep your free days: your paid month starts when they end.`,
+        : `Your ${tenDays} end ${shortDate(sub.trial_ends_at)}. If WMT is working for you, stay with us:${fee ? ` ${fee} a month` : ' the fee'} keeps the platform and community running. Pay now, and your month starts when your ${tenDays} end.`,
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
@@ -744,7 +776,7 @@ export function Component() {
   // TICK-STILL: of those, how many are still on their way to the server (about 5 seconds and more).
   const sendingDone = finished.filter((t) => waiting.has(t.id)).length;
   const openBonus = bonus.filter(isOpen);
-  const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
+  const groups = groupTasks(tasks.filter(isOpen), { prayers: orderHours, shown: prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
   // Prayers are named first, as on the live page.
   const doneNames = [...finished.filter((t) => t.builtin), ...finished.filter((t) => !t.builtin)].map((t) => nameOf(t, remember).title);
   const doneLine = doneNames.length > 3 ? `${doneNames.slice(0, 2).join(', ')} and ${doneNames.length - 2} more`
@@ -858,7 +890,8 @@ export function Component() {
         </section>
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
-        {!family && (tmr?.first_day || practise) ? (
+        {/* SOLO: a solo member isn't waiting for a family: only the buddy card. NEWCOMERS: or while they practise. */}
+        {!family && !data.solo && (tmr?.first_day || practise) ? (
           <section className={s.familySoon} aria-label="Your buddy and family">
             <h2 className={s.familySoonTitle}>Your buddy and family</h2>
             <p className={s.familySoonText}>You&apos;ll be placed {practise ? 'before your first day' : 'within 24 hours'}. We&apos;ll tell you when they&apos;re ready.</p>
@@ -985,8 +1018,11 @@ export function Component() {
                 </div>
               )}
               {open && groups.map((g) => (
-                <section key={g.key} aria-label={g.label}>
-                  <h3 className={s.groupHead}>{g.label}</h3>
+                <section key={g.key} aria-label={g.time ? `${g.label} · ${g.time}` : g.label}>
+                  <h3 className={s.groupHead}>
+                    {g.label}
+                    {g.room && <span className={g.time ? undefined : s.roomForTime} aria-hidden={g.time ? undefined : true}>{` · ${g.time ?? g.room}`}</span>}
+                  </h3>
                   {g.tasks.map((t) => row(t))}
                 </section>
               ))}
@@ -1105,7 +1141,7 @@ export function Component() {
         </div>
 
         {/* 07 C1 / D-15: your week, the four round buttons and the install card, after the first screen. */}
-        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} voiceTo={voiceTo} closed={Boolean(closedToday.data)} /></Suspense>}
+        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} voiceTo={voiceTo} closed={Boolean(closedToday.data)} solo={data.solo} /></Suspense>}
 
         {confirm &&
           (() => {
@@ -1125,7 +1161,7 @@ export function Component() {
                   // TODAY-DONE: the keyboard goes to the next open action (or the done row), and a screen reader hears
                   // "Asr done, 5 left". Unticked, it goes to the action where it now is.
                   const order = groups.flatMap((g) => g.tasks).concat(openBonus).filter((x) => x.id !== t.id && !x.done);
-                  const after = order.find((x) => taskHour(x, prayers) >= taskHour(t, prayers)) ?? order[0];
+                  const after = order.find((x) => taskHour(x, orderHours) >= taskHour(t, orderHours)) ?? order[0];
                   const leftNow = tasks.filter((x) => !x.done && x.id !== t.id).length + (confirm.done && !t.bonus ? 1 : 0);
                   setSaid(`${nameOf(t, remember).title} ${confirm.done ? 'not done' : 'done'}, ${leftNow} left`);
                   // DONE-CLOSES (Muheez, #830 27 Dec): a ticked action is hidden at once, so ticking closes the done group
@@ -1283,7 +1319,8 @@ function NotSaved({ title, onRetry }: { title: string; onRetry: () => Promise<vo
   );
 }
 
-type Grouped = { key: string; label: string; hour: number; tasks: DayTask[] };
+/** `time` is the prayer's time today once it's known ("5:41AM"); `room` keeps its width from the start (PRAYER-STILL). */
+type Grouped = { key: string; label: string; time?: string; room?: string; hour: number; tasks: DayTask[] };
 
 /**
  * UI audit finding 21: the list grouped under small headers ("FAJR · 5:30AM", "DURING THE DAY",
@@ -1292,12 +1329,19 @@ type Grouped = { key: string; label: string; hour: number; tasks: DayTask[] };
  */
 function groupTasks(
   tasks: DayTask[],
-  { prayers, labels, focus }: { prayers: PrayerHours | null; labels: Array<{ key: PrayerKey; label: string }>; focus: string[] },
+  { prayers, shown, labels, focus }: {
+    /** The hours that order and group the list (PRAYER-STILL: chosen once). */
+    prayers: PrayerHours | null;
+    /** Today's own times, for the headings only, when they've arrived. */
+    shown?: PrayerHours | null;
+    labels: Array<{ key: PrayerKey; label: string }>;
+    focus: string[];
+  },
 ): Grouped[] {
   const hours = prayers ?? ROUGH_PRAYER_HOURS;
   const groups = new Map<string, Grouped>();
-  const add = (key: string, label: string, hour: number, task: DayTask) => {
-    const g = groups.get(key) ?? { key, label, hour, tasks: [] };
+  const add = (key: string, label: string, hour: number, task: DayTask, time?: { time?: string; room?: string }) => {
+    const g = groups.get(key) ?? { key, label, hour, tasks: [], ...time };
     g.hour = Math.min(g.hour, hour);
     g.tasks.push(task);
     groups.set(key, g);
@@ -1313,8 +1357,10 @@ function groupTasks(
         ?? (labels[0] && hours[labels[0].key] - hour <= 1 ? labels[0] : undefined);
       if (!slot) add('early', 'BEFORE FAJR', hour, task);
       else {
-        const at = prayers ? ` · ${formatHours(prayers[slot.key]).toUpperCase()}` : '';
-        add(slot.key, `${slot.label.toUpperCase()}${at}`, hours[slot.key], task);
+        // The heading's time fills in when today's arrive, in room kept for it, so the heading's height never changes.
+        const time = shown ? formatHours(shown[slot.key]).toUpperCase() : undefined;
+        const room = formatHours((prayers ?? ROUGH_PRAYER_HOURS)[slot.key]).toUpperCase();
+        add(slot.key, slot.label.toUpperCase(), hours[slot.key], task, { time, room });
       }
     }
   }

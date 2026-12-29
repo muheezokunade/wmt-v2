@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { coachMonth, dayPart, dayWhen, daysOf, inDayOrder, planDraft, planNotes, recounted, targetOf, type CoachPlan } from './coachPlan';
 import { AREAS } from './coachShape';
@@ -26,11 +26,14 @@ describe('COACH: the plan reads down the day', () => {
 });
 
 describe('COACH: the app counts, not the model', () => {
+  afterEach(() => { vi.useRealTimers(); });
   it('plans the next month when fewer than seven days are left, by the member’s own clock', () => {
-    expect(coachMonth('Africa/Lagos', new Date('2026-12-26T12:00:00Z'))).toBe('2027-01-01');
-    expect(coachMonth('Africa/Lagos', new Date('2026-12-24T12:00:00Z'))).toBe('2026-12-01');
-    expect(coachMonth('Africa/Lagos', new Date('2026-12-24T23:30:00Z'))).toBe('2027-01-01');   // already the 25th in Lagos
-    expect(coachMonth('America/Toronto', new Date('2026-12-24T23:30:00Z'))).toBe('2026-12-01');
+    // The whole clock is set, as in the app: a new goal's month is read from the real time.
+    const on = (zone: string, at: string) => { vi.useFakeTimers({ now: new Date(at) }); return coachMonth(zone); };
+    expect(on('Africa/Lagos', '2026-12-26T12:00:00Z')).toBe('2027-01-01');
+    expect(on('Africa/Lagos', '2026-12-24T12:00:00Z')).toBe('2026-12-01');
+    expect(on('Africa/Lagos', '2026-12-24T23:30:00Z')).toBe('2027-01-01');   // already the 25th in Lagos
+    expect(on('America/Toronto', '2026-12-24T23:30:00Z')).toBe('2026-12-01');
   });
   it('counts every tick the actions can earn', () => {
     expect(daysOf({ schedule: 'daily', days: null }, '2027-01-01', dec)).toBe(31);

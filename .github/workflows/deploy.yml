@@ -232,8 +232,16 @@ jobs:
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
           STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
-          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+          sub=""
+          for try in 1 2 3 4 5; do
+            sub=$(curl -sS --max-time 20 -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+            if [ -n "$sub" ] || [ "$try" = 5 ]; then break; fi
+            echo "Cloudflare didn't give the workers.dev subdomain (try ${try} of 5); waiting 10s."; sleep 10
+          done
+          # RELEASE-ADDRESSES: without it a build has no payments, reader, coach, reminders or uploads, and the smoke can't tell.
+          # Production stops here instead: what's live stays live, and the next try is the 23:40 or 00:10 one.
+          if [ -z "$sub" ] && [ "$TARGET" = "production" ]; then echo "::error::Could not read the workers.dev subdomain, so this build would have no payments, Qur'an reader or uploads. Nothing was released."; exit 1; fi
           if [ -z "$sub" ]; then echo "::warning::Could not read the workers.dev subdomain, so uploads are off in this build"; exit 0; fi
           echo "VITE_FILES_URL=https://wmt-files-${TARGET}.${sub}.workers.dev" >> "$GITHUB_ENV"
           # PAY-02: the payments Worker runs on staging only until go-live (B-15), so only builds that

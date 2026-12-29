@@ -8,6 +8,7 @@
 export function laterFirstDay(firstDay: string | null | undefined, today: string): string | null {
   if (!firstDay || !today) return null;
   const tomorrow = new Date(`${today}T12:00:00Z`);
+  if (Number.isNaN(tomorrow.getTime())) return null; // DAY-KEY: a line of words never stops the page
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   if (firstDay <= tomorrow.toISOString().slice(0, 10)) return null;
   return new Date(`${firstDay}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });

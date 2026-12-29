@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from './helpers/test';
 
 /** The staging test member's session, written by e2e/setup-member.mjs (never committed). */
 export const SESSION_FILE = 'e2e/.auth/session.json';

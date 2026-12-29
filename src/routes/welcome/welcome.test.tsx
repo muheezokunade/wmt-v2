@@ -10,7 +10,7 @@ import * as you from '../../lib/you';
 import { mySpacesKey } from '../../lib/spaces';
 import { keepWelcome, keptWelcome } from '../../lib/welcomeDraft';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
-import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
+import { MUHEEZ_PHONE } from '../../lib/coachWords';
 import { WHATSAPP } from '../../lib/support';
 
 vi.mock('../../lib/onboarding', async (importOriginal) => {
@@ -256,13 +256,13 @@ describe('First 10 days (D-11)', () => {
   it('step 5 shows the rules this group has now, not fixed words (M-24)', async () => {
     const view = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
     expect(await screen.findByText('80% by 11pm? You’re good.')).toBeTruthy();
-    expect(screen.getByText(/You owe/).textContent).toBe(
-      'You owe a 5-minute voice note by 9am the next morning, and ₦5,000 to a charity you choose, with proof within 72 hours. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.',
+    expect(screen.getByText(/You record/).textContent).toBe(
+      'You record a 5-minute voice note by 9am the next morning, and give ₦5,000 to a charity you choose, with proof within 72 hours. It goes to the charity, not to WMT. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.',
     );
     expect(screen.getByText(/When one of you misses a day, the other sends them a 2-minute voice note\./)).toBeTruthy();
     act(() => view.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), { ...RULES, standard: 70, lockTime: '22:30:00', reflectionMinutes: 0, buddyMinutes: 0, leave: 2 }));
     expect(await screen.findByText('70% by 10:30pm? You’re good.')).toBeTruthy();
-    expect(screen.getByText(/You owe/).textContent).toMatch(/^You owe ₦5,000 to a charity you choose/);
+    expect(screen.getByText(/You give/).textContent).toMatch(/^You give ₦5,000 to a charity you choose, with proof within 72 hours\. It goes to the charity, not to WMT\./);
     expect(screen.queryByText(/2-minute/)).toBeNull();
     expect(screen.getByText(/2 leave days a month/)).toBeTruthy();
   });
@@ -637,10 +637,10 @@ describe('First 10 days (D-11)', () => {
     const user = userEvent.setup();
     open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null },
       { ...PROFILE, first_name: 'Amina', gender: 'sister', family_visibility_at: '2027-01-02T09:00:00Z' });
-    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Your family and your buddy will see your day.' })).toBeTruthy();
     // What they agree to is what the family's screens show.
     expect(document.body.textContent).toMatch(/They don’t see: your goals or actions\./);
-    await user.click(screen.getByRole('button', { name: 'I agree, my family can see my day' }));
+    await user.click(screen.getByRole('button', { name: 'I agree, my family and buddy can see my day' }));
     await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
   });
 
@@ -652,7 +652,7 @@ describe('First 10 days (D-11)', () => {
 
   it("doesn't tell a member moved from the old app that her first day is tomorrow: her days already count", async () => {
     open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null, from_old_app: true }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'I agree, my family can see my day' }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'I agree, my family and buddy can see my day' }));
     const next = await screen.findByRole('region', { name: 'WHAT HAPPENS NEXT' });
     expect(next.textContent).not.toContain('first day');
     expect(next.textContent).not.toContain('Nothing is counted');
@@ -669,8 +669,8 @@ describe('First 10 days (D-11)', () => {
   it('step 6: a separate consent first, then the family, then the manifesto, then done (MAN-01)', async () => {
     const user = userEvent.setup();
     const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
-    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'I agree, my family can see my day' }));
+    expect(await screen.findByRole('heading', { name: 'Your family and your buddy will see your day.' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'I agree, my family and buddy can see my day' }));
     await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
     expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
     // QA-1f: what happens next, and the short video on Today.
@@ -690,7 +690,7 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(onb.completeOnboarding).toHaveBeenCalledWith(TEST_SPACE.id));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/whatsapp'));
     // WHATSAPP-LAST-STEP: one more page for a newcomer, and Later goes on into the app.
-    expect(await screen.findByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Message us on WhatsApp' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
@@ -755,7 +755,7 @@ describe('First 10 days (D-11)', () => {
     early.unmount();
     const noConsent = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     await waitFor(() => expect(noConsent.router.state.location.pathname).toBe('/welcome/6'));
-    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Your family and your buddy will see your day.' })).toBeTruthy();
   });
 
   it('suggests 3 to 5 starter actions; salah is built in, so not among them (D-14)', () => {
@@ -765,20 +765,21 @@ describe('First 10 days (D-11)', () => {
   });
 });
 
-describe('WHATSAPP-LAST-STEP: Message Muheez on WhatsApp, after the manifesto', () => {
+describe('WHATSAPP-LAST-STEP: Message us on WhatsApp, after the manifesto', () => {
   const done = { step: 6, focus: [], blockers: [], completed_at: '2027-03-10T10:00:00Z' };
-  const words = (name: string) => `Assalamu alaykum Muheez, My username is ${name}, I have completed my WMT onboarding. Please add me to the community.`;
-  const link = async () => (await screen.findByRole('link', { name: 'Message Muheez on WhatsApp' }, { timeout: 5_000 })).getAttribute('href')!;
+  const words = (name: string) => `Assalamu alaykum, my WMT username is ${name}. I’ve finished my onboarding. Please add me to the community.`;
+  const link = async () => (await screen.findByRole('link', { name: 'Message us on WhatsApp' }, { timeout: 5_000 })).getAttribute('href')!;
 
-  it('opens WhatsApp to Muheez’s own line with his words exactly, and the name they chose', async () => {
+  it('opens WhatsApp to WMT’s line with the words written, the name they chose and nothing else about them', async () => {
     open('/welcome/whatsapp', done, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     const href = await link();
-    expect(href).toBe(`https://wa.me/${LAST_STEP_WHATSAPP}?text=${encodeURIComponent(words('Amina'))}`);
-    expect(LAST_STEP_WHATSAPP).toMatch(/^\d{11,15}$/);
+    expect(href).toBe(`https://wa.me/2348060811164?text=${encodeURIComponent(words('Amina'))}`);
     expect(new URL(href).searchParams.get('text')).toBe(words('Amina'));
-    // Its own number, not the WMT line on support.ts.
-    expect(href).not.toContain(WHATSAPP.replace(/^https:\/\/wa\.me\//, '').replace(/\?.*$/, '') || 'no number');
-    expect(screen.getByRole('link', { name: 'Message Muheez on WhatsApp' }).getAttribute('target')).toBe('_blank');
+    // WMT-LINE: the line on Contact, and never Muheez's own phone.
+    expect(href.startsWith(`${WHATSAPP}?`)).toBe(true);
+    expect(href).not.toContain(MUHEEZ_PHONE);
+    expect([...new URL(href).searchParams.keys()]).toEqual(['text']);
+    expect(screen.getByRole('link', { name: 'Message us on WhatsApp' }).getAttribute('target')).toBe('_blank');
   });
 
   it.each(['Nur Al-Huda', 'Zoë', 'Ni’mah', "Ni'mah", 'Abdur Rahman 2'])('writes the name %s as it is', async (name) => {
@@ -799,7 +800,7 @@ describe('WHATSAPP-LAST-STEP: Message Muheez on WhatsApp, after the manifesto', 
   it('someone who came from the old app never sees it', async () => {
     const view = open('/welcome/whatsapp', { ...done, from_old_app: true }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
-    expect(screen.queryByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Message us on WhatsApp' })).toBeNull();
   });
 
   it('a moved member finishing the manifesto goes straight on, with no WhatsApp page', async () => {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // D-17 (Dec-39): ticking asks first, in a bottom sheet (sample data, no sign-in).

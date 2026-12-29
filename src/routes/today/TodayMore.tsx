@@ -8,7 +8,8 @@ import s from './Today.module.css';
  * loads after Today has painted (Today's size, #27, 23 Dec). The week is asked for only then, as before (TODAY-FAST).
  * TODAY-BACK (Muheez, 24 Dec): the four round buttons are back, as before #789.
  */
-export function TodayMore({ spaceId, userId, voiceTo, closed }: { spaceId: string; userId: string | undefined; voiceTo: string; closed: boolean }) {
+export function TodayMore({ spaceId, userId, voiceTo, closed, solo = false }: { spaceId: string; userId: string | undefined; voiceTo: string; closed: boolean;
+  /** SOLO: the shortcut opens their buddy's page, so it says Buddy. */ solo?: boolean }) {
   const week = useWeeklyStory(spaceId, userId, true);
   const firstDay = useMyFirstDay(spaceId, userId, Boolean(week.data));
   return (
@@ -52,7 +53,7 @@ export function TodayMore({ spaceId, userId, voiceTo, closed }: { spaceId: strin
               <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11.5a2.5 2.5 0 1 0 0-5M16 14.6c2.8-.3 5 1.3 5.5 4.4" />
             </svg>
           </span>
-          Family
+          {solo ? 'Buddy' : 'Family'}
         </Link>
         <Link to="/grow/quran/read?from=today" className={s.quickItem}>
           <span className={s.quickIcon}>

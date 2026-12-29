@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // BOOT-RECOVERY (#27, 22 Dec): when the app can't open, the member sees why and has a way out, and it never reloads in a loop.
 // /signin needs no sign-in. The service worker is refused, so every file really comes from here.
@@ -127,6 +127,31 @@ test('NO-SELF-RELOAD: the line drops with a page up: the next page says so and s
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /contact|talk|touch/i })).toBeVisible();
   expect(opened()).toBe(2);
+});
+
+// OWN-FILES (29 Dec): Cloudflare adds its own script to every page on wemovetomorrow.com, and our policy refuses it. The page took
+// that for a missing file of its own: it opened twice and showed "WMT couldn't open" on the way, on every visit.
+test("OWN-FILES: another company's script that can't load is not a missing file: one opening, and never the recovery screen", async ({ page }) => {
+  const opened = await ready(page);
+  let refused = 0;
+  await page.route('https://static.example.test/**', (route) => { refused += 1; return route.abort(); });
+  await page.route((url) => url.pathname === '/signin', async (route) => {
+    const answer = await route.fetch();
+    const html = (await answer.text()).replace('</body>', '<script type="module" src="https://static.example.test/beacon.js"></script></body>');
+    const headers = answer.headers();
+    delete headers['content-security-policy']; // So the script is asked for, and refused, here.
+    await route.fulfill({ status: answer.status(), headers, body: html });
+  });
+  await page.addInitScript(() => {
+    new MutationObserver(() => { if (document.getElementById('wmt-boot')) sessionStorage.setItem('seen-recovery', '1'); })
+      .observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/signin', { waitUntil: 'commit' });
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  await page.waitForTimeout(3_000);
+  expect(refused).toBe(1);
+  expect(opened()).toBe(1);
+  expect(await page.evaluate(() => sessionStorage.getItem('seen-recovery'))).toBeNull();
 });
 
 test('BOOT-RECOVERY: nothing extra shows when the app opens as it should', async ({ page }) => {

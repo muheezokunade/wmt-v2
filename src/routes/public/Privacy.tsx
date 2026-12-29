@@ -16,7 +16,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta={`Last updated ${COACH ? 26 : 25} December 2026.`}
+      meta="Last updated 29 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -66,6 +66,11 @@ export function Component() {
           the next day.
         </p>
         <p>
+          <strong>Your buddy sees the same, wherever they are.</strong> Your buddy may be in your family, in another family, or
+          solo (a member an admin has set to have a buddy and no family). A solo member&apos;s day is seen by their buddy only, and
+          a family never sees a solo member, not even their name. An admin can keep a pair when one of you changes family.
+        </p>
+        <p>
           Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
           or pause, and your actions on a day you missed. No other member can.
         </p>
@@ -75,7 +80,7 @@ export function Component() {
         </p>
       </div>
       <ul>
-        <li>Your buddy checks on you daily and sees what your family sees.</li>
+        <li>Your buddy checks on you daily and sees what your family sees, even if you&apos;re in different families or solo.</li>
         <li>
           Voice notes for a missed day (your reflection, or a buddy note you record for your buddy) can be played by every member
           of your group on Community › Voice notes, with your name, the date and, for a buddy note, whose day it was for. So other
@@ -151,6 +156,10 @@ export function Component() {
         <li>Paystack: membership payments.</li>
         <li>Google: sign-in, only if you choose Continue with Google.</li>
         <li>Sentry: error reports, so we can fix problems.</li>
+        <li>
+          OpenAI: its ChatGPT runs Moon, the AI assistant that answers WMT&apos;s WhatsApp line. If you message that line, it gets what
+          you write there and the name and number WhatsApp shows with it. It&apos;s outside Nigeria. (Added 29 December 2026.)
+        </li>
         {COACH && <li>Anthropic: the coach&apos;s replies, only if you agree to use it (outside Nigeria).</li>}
         <li>
           Aladhan: prayer times. We send the city you type and your calculation method or, if you tap Use my location, your

@@ -8,7 +8,7 @@
 //                                        client ID or secret (only yes/no is printed, never a value)
 //
 // Needs SUPABASE_ACCESS_TOKEN and PROJECT_REF. Only the keys in auth.json are read or written;
-// SMTP host, user and password stay in the dashboard and are never printed.
+// SMTP host, user and password stay in the dashboard. Of those, only which known service sends the emails is printed.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,6 +39,14 @@ export function desiredSettings() {
       throw new Error('STAGING_EMAILS_PER_HOUR must be a positive whole number');
     }
     raw.rate_limit_email_sent = Number(hourly);
+  }
+  // ONE-NIGHT (Muheez, 29 Dec): for a big evening, more people may share one internet address. Only by hand, only this
+  // number, and only these two limits; the next ordinary run puts back the repo's 30.
+  const perAddress = process.env.CODES_PER_ADDRESS;
+  if (perAddress && perAddress !== '30') {
+    if (perAddress !== '150') throw new Error('CODES_PER_ADDRESS must be 30 or 150');
+    raw.rate_limit_otp = 150;
+    raw.rate_limit_verify = 150;
   }
   for (const [key, value] of Object.entries(raw)) {
     if (typeof value === 'string' && value.startsWith('@')) {
@@ -81,6 +89,12 @@ for (const key of Object.keys(want)) {
   const same = !changed.includes(key);
   console.log(`  ${same ? 'same   ' : 'differs'} ${key}${same ? '' : `: ${short(before[key])} -> ${short(want[key])}`}`);
 }
+
+// Kept in the dashboard, so only reported: which service sends the codes, and whether Auth asks for a robot check.
+const host = String(before.smtp_host ?? '').toLowerCase();
+const sender = !host ? 'Supabase itself' : /(^|\.)(brevo|sendinblue)\.com$/.test(host) ? 'Brevo' : /(^|\.)resend\.com$/.test(host) ? 'Resend' : 'another service';
+console.log(`  now     the sign-in emails go through ${sender}`);
+console.log(`  now     the robot check on sign-in is ${before.security_captcha_enabled === true ? 'on' : before.security_captcha_enabled === false ? 'off' : 'not known'}`);
 
 if (mode === 'health') {
   // #27 item 6/7 (6 Dec): sign-in broke without any repo change. Say so loudly instead of waiting

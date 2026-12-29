@@ -30,7 +30,7 @@ code or password into chat, an issue, a commit or a log.
 | Card renewals or retries charging wrongly | Also stop the payments Worker's schedule: Cloudflare dashboard, Workers, `wmt-payments` (production), Settings, Triggers, delete the cron | The next deploy of `workers.yml` puts the cron back |
 | Reminders sending wrongly | Cloudflare dashboard, Workers, `wmt-notify` (production), Settings, Triggers, delete the cron. Nothing more is sent | The next deploy puts it back |
 | Uploads abused | Pause `file_uploads` the same way as checkouts | Same |
-| Bad deploy | The production gate in `deploy.yml` rolls back by itself when its smoke check fails. By hand: Cloudflare dashboard, Pages, `wmt-v2`, Deployments, the last good one, Rollback. The database stays as it is; fix forward. Rehearsed by [f13-rollback-drill.yml](../../.github/workflows/f13-rollback-drill.yml) on `wmt-rollback-drill` | Deploy again from main |
+| Bad deploy | The production gate in `deploy.yml` rolls back by itself when its smoke check fails. By hand: run `undo-release.yml` from main (docs/runbooks/deployment-safety.md), or Cloudflare dashboard, Pages, `wmt-v2`, Deployments, the last good one, Rollback. The database stays as it is; fix forward. Rehearsed by [f13-rollback-drill.yml](../../.github/workflows/f13-rollback-drill.yml) on `wmt-rollback-drill` | Deploy again from main |
 | A leaked key | Rotate it: [credential-rotation.md](../runbooks/credential-rotation.md) has where each key lives, who reads it and how to swap it. Leaked means rotate now, even if unsure | None needed |
 
 ## A hijacked account (member or admin)

@@ -71,7 +71,7 @@ select pg_temp.settle((select reference from r6));
 select pg_temp.at('2027-03-20 09:00+00');
 select public.apply_payment_reversal((select reference from r6), 'refund', 500000, 92);
 select results_eq($$ select status::text, grace_ends_at, trial_ends_at from pg_temp.sub(6) $$,
-  $$ values ('past_due', '2027-03-25 09:00+00'::timestamptz, null::timestamptz) $$, 'refunded after the free days: past due, with the usual 5 days');
+  $$ values ('past_due', '2027-03-25 22:00+00'::timestamptz, null::timestamptz) $$, 'refunded after the free days: past due, until 11pm on the 5th day (FEE-DEADLINE)');
 
 select pg_temp.at('2027-03-05 09:00+00');
 create temp table r7 as select pg_temp.checkout(7) as reference;
@@ -117,7 +117,7 @@ insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends
 select pg_temp.sp(), pg_temp.u(0), '0fd00000-0000-4000-8000-0000000000b1', 'trialing', '2027-03-07 22:00+00';  -- 11pm in Lagos, day 10; it's day 8
 select private.trial_payments();
 select is((select body from public.notifications where user_id = pg_temp.u(0) and dedupe_key like 'trial-pay:%'),
-  'Pay ₦5,000 from Membership to keep going. You keep your free days: your paid month starts when they end.', 'the reminder says the free days are kept');
+  'If WMT is working for you, stay with us: ₦5,000 a month keeps the platform and community running. Pay now, and your month starts when your 10 days end.', 'the reminder says the free days are kept');
 
 select pg_temp.at('2027-03-11 09:00+00');
 create temp table slow as select pg_temp.checkout(13) as reference;
