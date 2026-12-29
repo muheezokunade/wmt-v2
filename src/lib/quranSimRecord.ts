@@ -27,7 +27,8 @@ export async function readingRecord(space: string, user: string): Promise<Readin
   const progress = await db.rpc('my_quran_progress', { p_space: space });
   if (progress.error) throw progress.error;
   const p = progress.data as QuranProgress;
-  const from = addDays(p.today, -29);
+  // Today and the 30 days before it: the window ends yesterday unless today has a record (paceFrom).
+  const from = addDays(p.today, -30);
   const [recent, first] = await Promise.all([
     db.from('quran_reading_days').select('day,pages').eq('space_id', space).eq('user_id', user).gte('day', from).lte('day', p.today),
     db.from('quran_reading_days').select('day').eq('space_id', space).eq('user_id', user).order('day', { ascending: true }).limit(1),

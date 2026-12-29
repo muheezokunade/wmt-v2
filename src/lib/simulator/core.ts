@@ -258,12 +258,14 @@ export function paceFrom(
   today: string,
   { window = 30, minDays = 14 }: { window?: number; minDays?: number } = {},
 ): { perDay: number; days: number } | null {
-  const past = records.filter((r) => r.day <= today);
+  // Claude 4's read, 5: the window ends yesterday unless today already has a record, so a morning's 0 isn't counted.
+  const end = records.some((r) => r.day === today) ? today : addDays(today, -1);
+  const past = records.filter((r) => r.day <= end);
   if (!past.length) return null;
   const first = past.reduce((a, r) => (r.day < a ? r.day : a), past[0]!.day);
-  const days = Math.min(window, daysBetween(first, today));
+  const days = Math.min(window, daysBetween(first, end));
   if (days < minDays) return null;
-  const from = addDays(today, -(days - 1));
+  const from = addDays(end, -(days - 1));
   const sum = past.reduce((n, r) => (r.day >= from ? n + Math.max(0, r.amount) : n), 0);
   return { perDay: sum / days, days };
 }

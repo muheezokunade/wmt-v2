@@ -189,3 +189,14 @@ describe('GOAL-SIM (Claude 4\'s read, 4): calendar months at a month\'s end', ()
     }
   });
 });
+
+import { paceFrom as pace } from './core';
+describe('GOAL-SIM (Claude 4\'s read, 5): their pace leaves out a today not yet read', () => {
+  const every = (from: string, n: number, amount: number) => Array.from({ length: n }, (_, i) => ({ day: new Date(Date.parse(`${from}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10), amount }));
+  it('4 pages every day, 1 to 30 January, opened on the 31st before reading: 4 a day, not 3.87', () => {
+    expect(pace(every('2027-01-01', 30, 4), '2027-01-31')).toEqual({ perDay: 4, days: 30 });
+  });
+  it('once today has a record, today counts', () => {
+    expect(pace([...every('2027-01-01', 30, 4), { day: '2027-01-31', amount: 8 }], '2027-01-31')).toEqual({ perDay: (29 * 4 + 8) / 30, days: 30 });
+  });
+});
