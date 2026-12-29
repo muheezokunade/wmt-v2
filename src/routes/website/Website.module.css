@@ -192,8 +192,9 @@
   background: var(--pub-second);
   color: white;
 }
-/* Over a photo the soft shade is darker, so the words stay clear on any part of the picture. */
-.art ~ .actions .ghost { background: var(--pub-second-over-art); }
+/* On the home page's bright photos the soft shade is darker, so the words stay clear (Reviewer, #830 29 Dec 14:53: only
+   there; the event page's photos are dark, so its second buttons keep the soft shade, as Contact's). */
+.home .art ~ .actions .ghost { background: var(--pub-second-over-art); }
 /* GOOGLE-FIRST: the first and biggest button once a place is saved. */
 .google { gap: 0.75rem; min-height: 64px; font-size: 1.0625rem; cursor: pointer; }
 .google:disabled { opacity: 0.6; cursor: progress; }
@@ -392,7 +393,7 @@
 }
 .menuRows { display: flex; flex-direction: column; margin-top: 8px; }
 .menuSheet .menuRows a {
-  display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; min-height: 56px;
   color: var(--ink); text-decoration: none; font-size: 1.25rem; font-weight: 700;
 }
 .menuSheet .menuJoin {
@@ -408,6 +409,7 @@
 .join { --danger-on-dark: #ffb4a8; }
 .join [aria-invalid='true'] { border-color: var(--danger-on-dark); }
 .join [aria-invalid='true']:focus { border-color: var(--danger-on-dark); }
+.form input:not([type='checkbox'])[aria-invalid='true'] { border-color: var(--danger-on-dark, #ffb4a8); }
 .join p[id$='-error'] { color: var(--danger-on-dark); }
 
 /* Finding 44: How it works, one section per idea with its photo; the Join button as on home. */

@@ -363,6 +363,8 @@
 /* The official on-light logo (dark wordmark) on the morning sky; the file is the brand's own. */
 :global(html[data-look="dawn"]) .header img { content: url('../../assets/brand/wmt-coloured-on-light.svg'); }
 
+/* PUBLIC-SHADES (Reviewer 14:53): at Dusk the glass field almost matched the sky; a lighter fill shows where to type. */
+:global(html[data-look="dusk"]) :is(.input, .codeInput) { background: rgba(255,255,255,.11); }
 /* Over Dusk's bright horizon (a laptop puts it behind this button) the clear button needs the glass fill. */
 :global(html[data-look="dusk"]) .glassButton { background: var(--look-glass); }
 
