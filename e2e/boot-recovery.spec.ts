@@ -138,7 +138,8 @@ test("OWN-FILES: another company's script that can't load is not a missing file:
   await page.route((url) => url.pathname === '/signin', async (route) => {
     const answer = await route.fetch();
     const html = (await answer.text()).replace('</body>', '<script type="module" src="https://static.example.test/beacon.js"></script></body>');
-    const { 'content-security-policy': _policy, ...headers } = answer.headers();
+    const headers = answer.headers();
+    delete headers['content-security-policy']; // So the script is asked for, and refused, here.
     await route.fulfill({ status: answer.status(), headers, body: html });
   });
   await page.addInitScript(() => {
