@@ -17,10 +17,10 @@ describe('GOAL-SIM general: units', () => {
 });
 
 describe('GOAL-SIM general: what a total comes to', () => {
-  it('1,095 pages is 4 books and 95 pages, and says it assumes 250 a book; the member can change that', () => {
-    expect(outcome(1095, 'pages')).toEqual({ text: '4 books and 95 pages', assumes: 'at 250 pages a book' });
-    expect(outcome(1095, 'pages', { bookPages: 300 })).toEqual({ text: '3 books and 195 pages', assumes: 'at 300 pages a book' });
-    expect(outcome(250, 'pages')).toEqual({ text: '1 book', assumes: 'at 250 pages a book' });
+  it('1,095 pages is 4 books of 250 pages, in plain words; the member can change the length', () => {
+    expect(outcome(1095, 'pages')).toEqual({ text: '4 books of 250 pages', assumes: null });
+    expect(outcome(1095, 'pages', { bookPages: 300 })).toEqual({ text: '3 books of 300 pages', assumes: null });
+    expect(outcome(250, 'pages')).toEqual({ text: '1 book of 250 pages', assumes: null });
     expect(outcome(120, 'pages')).toBeNull();
   });
 

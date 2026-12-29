@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Chip, ChipGroup, SegmentedControl, SubHeader, ButtonLink } from '../../components/ui';
+import { Button, Chip, ChipGroup, SubHeader, ButtonLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useProfile } from '../../lib/you';
@@ -8,7 +8,7 @@ import { goalWindow, monthStart, useGoals, WEEKDAYS } from '../../lib/goals';
 import { project, todayFor, type SimPeriod, type SimSchedule } from '../../lib/simulator/core';
 import { outcome, shown, BOOK_PAGES } from '../../lib/simulator/general';
 import { applyLeadsTo, savableAmount, simulable } from '../../lib/simulator/simulable';
-import { keepWords } from '../../lib/simulator/words';
+import { everyWords, keepWords } from '../../lib/simulator/words';
 import { goalSimulatorEnabled } from '../../lib/simulator/flag';
 import s from './Goals.module.css';
 import sim from './Simulator.module.css';
@@ -66,21 +66,19 @@ export function Component() {
         <section className={sim.simResult} aria-live="polite">
           <p className={sim.simBig}>About {shown(r.total)} {unit}</p>
           <p className={sim.simLine}>{spanWords} if you keep {keepWords(keep / 10)}.</p>
-          {keep < 10 && <p className={sim.simLine}>{shown(r.totalIfAll)} if you keep every one.</p>}
-          {real && <p className={sim.simNote}>That’s about {real.text}{real.assumes ? `, ${real.assumes}` : ''}.</p>}
+          {keep < 10 && <p className={sim.simLine}>{shown(r.totalIfAll)} if you keep {everyWords(how === 'daily')}.</p>}
+          {real && <p className={sim.simNote}>That’s about {real.text}.</p>}
         </section>
 
         <label className={s.label} htmlFor="sim-keep">How often you keep it</label>
         <input id="sim-keep" className={sim.simSlider} type="range" min={0} max={10} step={1} value={keep}
           aria-valuetext={keepWords(keep / 10)} onChange={(e) => setKeep(Number(e.target.value))} />
-        <ChipGroup label="How often you keep it, quick choices" single>
+        <div className={sim.simKeeps} role="radiogroup" aria-label="How often you keep it, quick choices">
           {KEEPS.map((k) => (
-            <Chip key={k} mode="radio" selected={keep === k} onClick={() => setKeep(k)}>
-              {k === 8 ? '80% · WMT’s mark' : `${k * 10}%`}
-            </Chip>
+            <Chip key={k} mode="radio" selected={keep === k} className={sim.simKeep} onClick={() => setKeep(k)}>{k * 10}%</Chip>
           ))}
-        </ChipGroup>
-        <p className={s.help}>Moving this changes nothing in your goals.</p>
+        </div>
+        <p className={`${s.help} ${sim.simAfter}`}>80% is WMT’s mark. Moving this changes nothing in your goals.</p>
 
         <label className={s.label} htmlFor="sim-amount">Each time</label>
         <div className={s.amount}>
@@ -109,7 +107,9 @@ export function Component() {
         )}
 
         <span className={s.label}>How far ahead</span>
-        <SegmentedControl label="How far ahead" options={SPANS} value={span} onChange={setSpan} />
+        <ChipGroup label="How far ahead" single>
+          {SPANS.map((o) => <Chip key={o.id} mode="radio" selected={span === o.id} onClick={() => setSpan(o.id)}>{o.name}</Chip>)}
+        </ChipGroup>
         {span === 'custom' && (
           <input aria-label="Days ahead" className={s.input} type="number" min={1} max={36_525} value={custom} onChange={(e) => setCustom(Math.max(1, Number(e.target.value) || 1))} />
         )}

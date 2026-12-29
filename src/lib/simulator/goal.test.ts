@@ -31,7 +31,12 @@ describe('GOAL-SIM: a goal with several actions', () => {
 describe('GOAL-SIM: the goal editor\'s line', () => {
   it('the realistic number first, then every one', () => {
     const p = projectGoal({ target_unit: 'pages', actions: [act('Read 3 pages', { amount: 3 })] }, 0.8, year);
-    expect(editorLine(p)).toBe('About 876 pages in a year if you keep 8 days in 10. 1,095 if you keep every one.');
+    expect(editorLine(p)).toBe('About 876 pages in a year if you keep 8 days in 10. 1,095 if you keep every day.');
+  });
+
+  it('"every time" for an action that isn\'t daily', () => {
+    const p = projectGoal({ target_unit: 'lessons', actions: [act('One lesson', { schedule: 'days', days: [1, 3, 5], amount: 1 })] }, 0.8, year);
+    expect(editorLine(p, 0.8, false)).toMatch(/if you keep every time\.$/);
   });
 
   it('goes away when there is nothing true to say: no amount, no days, only prayers', () => {

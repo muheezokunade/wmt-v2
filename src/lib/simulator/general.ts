@@ -47,11 +47,8 @@ export function outcome(total: number, unit: string, opts: { bookPages?: number 
       const size = Math.max(1, Math.round(opts.bookPages ?? BOOK_PAGES));
       const books = whole(total / size);
       if (books < 1) return null;
-      const rest = whole(total - books * size);
-      return {
-        text: `${commas(books)} ${books === 1 ? 'book' : 'books'}${rest ? ` and ${commas(rest)} ${rest === 1 ? 'page' : 'pages'}` : ''}`,
-        assumes: `at ${commas(size)} pages a book`,
-      };
+      // In plain words (Reviewer #830 06:10): "3 books of 250 pages", without the pages left over.
+      return { text: `${commas(books)} ${books === 1 ? 'book' : 'books'} of ${commas(size)} pages`, assumes: null };
     }
     case 'minutes': {
       const hours = whole(total / 60);

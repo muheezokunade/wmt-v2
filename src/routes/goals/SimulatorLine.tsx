@@ -15,7 +15,8 @@ export function SimulatorLine({ draft, timeZone }: { draft: GoalDraft; timeZone:
   const key = JSON.stringify([draft.target_unit, draft.actions.map((a) => [a.amount ?? null, a.schedule, a.days])]);
   const line = useMemo(() => {
     const goal = { target_unit: draft.target_unit, actions: draft.actions.map((a) => ({ title: a.title, schedule: a.schedule, days: a.days, amount: a.amount ?? null })) };
-    return editorLine(projectGoal(goal, 0.8, { start: todayFor(Date.now(), timeZone), period: { kind: 'calendar', unit: 'year', count: 1 } }));
+    const daily = draft.actions.filter((a) => (a.amount ?? 0) > 0).every((a) => a.schedule === 'daily');
+    return editorLine(projectGoal(goal, 0.8, { start: todayFor(Date.now(), timeZone), period: { kind: 'calendar', unit: 'year', count: 1 } }), 0.8, daily);
     // Only the amounts, days and unit change it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, timeZone]);
