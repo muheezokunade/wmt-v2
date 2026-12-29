@@ -61,6 +61,7 @@ function MenuSheet({ member, join }: { member: boolean; join: boolean }) {
             {nav.map(([label, to]) => (
               <Link key={label} to={to}>{label}</Link>
             ))}
+            <Link to="/manifesto">Our manifesto</Link>
             {!member && <Link to="/signin">Sign in</Link>}
           </nav>
           {member
