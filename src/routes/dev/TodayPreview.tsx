@@ -269,8 +269,9 @@ export function TodayPreview() {
     // (open ?date= in its last 3 days or the first 3 of the next).
     const firstDay = new URLSearchParams(window.location.search).get('first');
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], firstDay);
-    const reviewing = firstDay ? reviewMonthFor(day.day) : null;
-    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
+    // Without it there's no recap: from a month's last three days the page would ask the real server for one.
+    const reviewing = reviewMonthFor(day.day);
+    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), !firstDay ? null : { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
