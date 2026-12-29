@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { Logo } from '../components/Logo';
-import { BottomNav, ButtonLink } from '../components/ui';
+import { BottomNav } from '../components/ui/BottomNav';
+import { ButtonLink } from '../components/ui/Button';
 import { OfflineBar } from './OfflineBar';
 import { quietLazy } from './quietLazy';
 import { useSpace } from './space';
