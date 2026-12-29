@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
@@ -11,6 +11,7 @@ import { myReturns, recordAnswers, surahReturnsKey, todaysReturns, type ReturnIt
 import { practiseItems, scoreWords, sendAnswers, type PractiseAnswer, type PractiseItem } from '../../lib/practise';
 import { triviaEnabled } from '../../lib/triviaSwitch';
 import { useWithdrawnQuestions } from '../../lib/questionReports';
+import { familyGameEnabled } from '../../lib/familyGame';
 import { useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import { mushafNumber } from '../../lib/surahNames';
@@ -23,8 +24,8 @@ import s from './KnowASurah.module.css';
 const HOME = '/grow/quran/know';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const Tick = () => <svg className={s.sign} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-const Cross = () => <svg className={s.sign} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>;
+export const Tick = () => <svg className={s.sign} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+export const Cross = () => <svg className={s.sign} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>;
 
 /** A translation as plain words: the Worker's text can carry footnote marks and entities. */
 function plainText(html: string) {
@@ -34,7 +35,7 @@ function plainText(html: string) {
 }
 
 /** The surah's ayaat from the Worker (the reader's own pages, so they're shared with it and kept offline the same way). */
-function useAyaatOf(entries: KnownSurah[], language: QuranLanguage, load: typeof readerContent) {
+export function useAyaatOf(entries: KnownSurah[], language: QuranLanguage, load: typeof readerContent) {
   const source = load === readerContent ? 'member' : 'preview';
   const pages = [...new Set(entries.flatMap(surahPages))];
   const reads = useQueries({ queries: pages.map((page) => mushafPageQuery(load, source, page, language)) });
@@ -53,7 +54,7 @@ function useSurahAyaat(entry: KnownSurah, language: QuranLanguage, load: typeof 
 }
 type SurahReads = ReturnType<typeof useSurahAyaat>['reads'];
 
-function Ayah({ number, verse, explanation }: { number: number; verse?: MushafVerse; explanation: string }) {
+export function Ayah({ number, verse, explanation }: { number: number; verse?: MushafVerse; explanation: string }) {
   return <li className={s.ayah}>
     <div className={s.ayahHead}>
       <span className={s.marker} aria-hidden="true">{mushafNumber(String(number))}</span>
@@ -65,7 +66,7 @@ function Ayah({ number, verse, explanation }: { number: number; verse?: MushafVe
   </li>;
 }
 
-function About({ entry }: { entry: KnownSurah }) {
+export function About({ entry }: { entry: KnownSurah }) {
   return <section className={s.about} aria-labelledby="know-about">
     <h2 id="know-about" className={s.heading}>About this surah</h2>
     <p>{entry.about}</p>
@@ -225,6 +226,10 @@ export function KnowASurahList({ again = 0 }: { again?: number }) {
       {triviaEnabled && <Link className={`${s.cardRow} ${s.againRow}`} to={`${HOME}/practise`}>
         <span><span className={s.cardTitle}>Practise</span><span className={s.cardSub}>The questions on their own, any time</span></span><ChevronIcon />
       </Link>}
+      {/* FAMILY-GAME: one phone, read out loud. */}
+      {import.meta.env.VITE_FAMILY_GAME === 'true' && familyGameEnabled && <Link className={`${s.cardRow} ${s.againRow}`} to={`${HOME}/family`}>
+        <span><span className={s.cardTitle}>Family Qur&apos;an night</span><span className={s.cardSub}>Learn a surah together, then play. One phone</span></span><ChevronIcon />
+      </Link>}
       {/* Shades, not lines, in the Qur'an pages: one soft card a surah. */}
       <ul className={s.cards}>
         {list.map((entry) => <li key={entry.surah}><Link className={s.cardRow} to={`${HOME}/${entry.surah}`}>
@@ -314,6 +319,10 @@ function useTodaysReturns(space: string, user?: string) {
   });
 }
 
+// FAMILY-GAME: its own chunk, folded out unless both switches are on.
+const familyOn = import.meta.env.VITE_FAMILY_GAME === 'true' && familyGameEnabled;
+const FamilyGame = familyOn ? lazy(() => import('./FamilyGame').then((m) => ({ default: m.FamilyGamePage }))) : null;
+
 export function Component() {
   const { surah } = useParams();
   const { id: space } = useSpace();
@@ -336,6 +345,7 @@ export function Component() {
     return <PractiseQuiz key={surah} items={items} title={which === 'all' ? 'All the surahs' : items[0]!.entry.name} language={language.data ?? 'en'}
       onAnswers={(list) => { if (user) void sendAnswers(space, list).then(refresh, () => undefined); }} />;
   }
+  if (FamilyGame && surah === 'family') return <Suspense fallback={<p role="status" className={s.intro}>Getting the game…</p>}><FamilyGame language={language.data ?? 'en'} /></Suspense>;
   if (surah === 'again') {
     if (!returns.data) return <><SubHeader title="Look at these again" backTo={HOME} /><main className={s.page}>
       {notLoaded(returns) ? <LoadError what="your questions" reads={[returns]} /> : <p role="status">Getting your questions…</p>}</main></>;

@@ -4,6 +4,7 @@ import type { readerContent } from '../../lib/quranReader';
 import { KnowASurah, KnowASurahList, PractiseList, PractiseQuiz, ReturnQuiz } from '../quran/KnowASurah';
 import { practiseItems } from '../../lib/practise';
 import { ReportSendContext } from '../quran/ReportQuestion';
+import { FamilyGamePage } from '../quran/FamilyGame';
 
 // KNOW-A-SURAH's preview, whatever the switch: the approved words, and clearly marked stand-ins where the Worker's
 // ayaat and translations go (no Qur'an text in the repo).
@@ -28,6 +29,8 @@ function Page() {
   const [q] = useSearchParams();
   // KNOW-AGAIN: /dev/know?again shows the list's line; /dev/know/again, three made-up questions coming back.
   // TRIVIA-PRACTICE: /dev/know/practise, the choice; /dev/know/practise-all or practise-103, the questions (seeded order).
+  // FAMILY-GAME: /dev/know/family, the night from set-up to the end (seeded order).
+  if (surah === 'family') { let seed = 11; return <FamilyGamePage load={load} random={() => ((seed = (seed * 9301 + 49297) % 233280) / 233280)} />; }
   if (surah === 'practise') return <PractiseList />;
   if (surah?.startsWith('practise-')) {
     let seed = 7;
