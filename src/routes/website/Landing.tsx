@@ -139,7 +139,7 @@ export function Landing() {
     document.title = 'We Move Tomorrow · WMT 2027';
   }, []);
   return (
-    <div className={`${s.site} ${s.home}`}>
+    <div className={s.site}>
       <main id="main">
         {scenes.map((scene, i) => {
           const Heading = i === 0 ? 'h1' : 'h2';

@@ -4,6 +4,13 @@
  * Recorded in the WMT Design System (D-10) as "to add to tokens.css or replace".
  */
 :root {
+  /* PUBLIC-SHADES (Reviewer, #830 29 Dec 14:02): the public pages' shape, the home page's look, in one place. The website,
+     Join, the event pages, Sign in and the "Open in Chrome or Safari" card read these; each page keeps its own colours. */
+  --pub-radius: 18px;        /* buttons and cards */
+  --pub-button-h: 52px;      /* at least this high */
+  --pub-nav-radius: 14px;    /* the header's Join button */
+  --pub-field-radius: 14px;  /* filled fields */
+  --pub-field-line: 2px;     /* a field's line, shown only on an error */
   /* N-06: normal spacing for the big numbers (the design package has -0.04em, made for fixed-width digits). */
   --ls-hero: 0;
   --quiet: #8d8f93;                        /* quiet story ring, toggle off track (DEC-28: 3.2:1 on white) */
