@@ -25,6 +25,7 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
    - DB: a pgTAP file in `supabase/tests/database/` proving the task's **Done when**; RLS for every new table; `01_space_isolation` covers new tables.
    - App: unit tests (Vitest) for logic and screens; a `/dev/...` preview with sample data for any new screen.
    - Screens must work at **390, 820 and 1440 px** with no sideways scroll and no console errors (e2e checks these).
+   - Types: **`npx tsc -b`** (as `npm run typecheck` and the build do). Never `tsc -p .`: the root `tsconfig.json` only holds references, so it checks nothing and passes.
 4. **Open the PR** with: what's in it, the Done when and how it's proven, anything for Muheez, and the merge order. Then add the label **`ready-for-review`** and post one line on #830.
 5. **Review:** the reviewer comments; `changes-requested` means fix it, then relabel `ready-for-review`. **Never merge your own PR.**
 
