@@ -234,3 +234,24 @@ export function requiredFor(
 export function todayFor(now: Date | number, timeZone: string | null | undefined): string {
   return dayKey(now, timeZone ?? 'Africa/Lagos');
 }
+
+/**
+ * A pace from what's been logged by day (1b: pages read), as of `today`: the last `window` days' total divided by the
+ * window, or by the days since the first record when that's fewer. A day with nothing logged counts as nothing, so the
+ * pace never needs to know why a day was empty (Reviewer #830 01:02, point 2). Null until there are `minDays` days since
+ * the first record: a few good days aren't a pace.
+ */
+export function paceFrom(
+  records: ReadonlyArray<{ day: string; amount: number }>,
+  today: string,
+  { window = 30, minDays = 14 }: { window?: number; minDays?: number } = {},
+): { perDay: number; days: number } | null {
+  const past = records.filter((r) => r.day <= today);
+  if (!past.length) return null;
+  const first = past.reduce((a, r) => (r.day < a ? r.day : a), past[0]!.day);
+  const days = Math.min(window, daysBetween(first, today));
+  if (days < minDays) return null;
+  const from = addDays(today, -(days - 1));
+  const sum = past.reduce((n, r) => (r.day >= from ? n + Math.max(0, r.amount) : n), 0);
+  return { perDay: sum / days, days };
+}

@@ -23,3 +23,12 @@ export function savableAmount(amount: number): { amount: number; exact: boolean 
   const near = Math.min(AMOUNT_MAX, Math.max(AMOUNT_MIN, Math.round(Number.isFinite(amount) ? amount : AMOUNT_MIN)));
   return { amount: near, exact: near === amount };
 }
+
+/**
+ * What "Apply to my goal" leads to (Reviewer #830 01:02, point 1). A new goal or a new action saves as it does now.
+ * Changing an action that's already running is a save only while the goal can be changed (the month-end window);
+ * otherwise it's a request to an admin, and the simulator says so before they tap. The simulator itself writes nothing.
+ */
+export function applyLeadsTo(change: { existingAction: boolean; canChangeGoal: boolean }): 'save' | 'request' {
+  return change.existingAction && !change.canChangeGoal ? 'request' : 'save';
+}

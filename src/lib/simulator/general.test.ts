@@ -67,3 +67,12 @@ describe('GOAL-SIM: one engine, the core knowing no subject', () => {
     }
   });
 });
+
+describe('GOAL-SIM: "Apply to my goal"', () => {
+  it('a new action saves; changing a running one mid-month is a request to an admin', async () => {
+    const { applyLeadsTo } = await import('./simulable');
+    expect(applyLeadsTo({ existingAction: false, canChangeGoal: false })).toBe('save');
+    expect(applyLeadsTo({ existingAction: true, canChangeGoal: true })).toBe('save');
+    expect(applyLeadsTo({ existingAction: true, canChangeGoal: false })).toBe('request');
+  });
+});
