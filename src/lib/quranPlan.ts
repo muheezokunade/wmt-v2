@@ -97,3 +97,37 @@ export const aDay = (left: number, days: number) => `${pageCount(pagesADay(left,
 
 /** The part to read next: the first not fully read. */
 export const nextPart = (parts: PlanPart[]) => parts.find((p) => p.read < p.pages) ?? null;
+
+/**
+ * REPLAN (Reviewer, #830 29 Dec 00:12 and 02:55): after missed days, when the days left take more pages than the plan's
+ * own, the choices with what each leads to, shown before anything is applied. The plan's pages only: no "behind", no red.
+ *   spread: the pages a day it takes now, still by the same finish day (changes nothing);
+ *   keep:   their own pages a day, and the finish day that gives (set only once they confirm, with change_quran_plan_finish);
+ *           for a Ramadan plan that lands after Ramadan, how many days after (Ramadan's dates are expected ones).
+ * Null when there's nothing to choose: no plan, an excused day, a finish day passed, or the pages a day haven't grown.
+ */
+export type ReplanChoices = {
+  spread: { pages: number; by: string };
+  keep: { pages: number; by: string; afterRamadan: number };
+};
+export function replanChoices(data: QuranPlanState): ReplanChoices | null {
+  const plan = data.plan;
+  if (!plan || plan.over || plan.excused || plan.waiting || plan.finished || data.left <= 0) return null;
+  const share = plan.share ?? 0;
+  if (!(share > plan.planned) || plan.planned <= 0) return null;
+  const days = Math.ceil(data.left / plan.planned);
+  const by = addDays(data.day, days - 1);
+  const pages = pagesADay(data.left, daysBetween(data.day, by));
+  if (by <= plan.last_day) return null; // their own pages already fit the finish day: nothing to change
+  const ramadanEnd = plan.finish === 'ramadan' ? data.ramadan?.ends_on ?? plan.last_day : null;
+  return {
+    spread: { pages: share, by: plan.last_day },
+    keep: { pages, by, afterRamadan: ramadanEnd && by > ramadanEnd ? daysBetween(ramadanEnd, by) - 1 : 0 },
+  };
+}
+
+const REPLAN_SEEN = 'wmt.replanSpread';
+/** "Spread the pages" closes the card until the pages a day change again. On this device only; nothing is stored elsewhere. */
+export const replanSpreadKey = (planId: string, pages: number) => `${planId}:${pages}`;
+export function replanSpread(): string | null { try { return localStorage.getItem(REPLAN_SEEN); } catch { return null; } }
+export function setReplanSpread(key: string) { try { localStorage.setItem(REPLAN_SEEN, key); } catch { /* storage blocked: the card shows again */ } }

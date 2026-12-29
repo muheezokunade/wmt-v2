@@ -78,3 +78,6 @@
    white (measured on the lightest pixel under each line; Reviewer, 18:42). It fades out only above the words. */
 .photoChoice[data-photo] .photoChoiceWords { padding-top: 30px; background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.74) 72%, rgba(0,0,0,0) 100%); }
 .confirmButton { min-height: 48px; border-radius: 18px; }
+/* REPLAN: the days ahead, three choices, on the plan's day. Shades, no outlines, like the choices above. */
+.replan { display: grid; gap: 10px; }
+.replan .kicker { margin: 0; }

@@ -7,6 +7,7 @@ import { notLoaded } from '../../lib/loaded';
 import {
   aDay, addDays, longDay, nextPart, pageCount, pageRange, prayerOf, quranPlanEnabled, shortDay, surahOfPage, useChangePlanFinish, useQuranPlan,
   useStartPlan, useStartPlanToday, useStopPlan, type PlanFinish, type QuranPlan as Plan, type QuranPlanState,
+  replanChoices, replanSpread, replanSpreadKey, setReplanSpread, type ReplanChoices,
 } from '../../lib/quranPlan';
 import { Photo, Tick } from './FocusNight';
 import q from './Quran.module.css';
@@ -151,6 +152,7 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
   const read = plan.read ?? 0;
   const from = plan.from ?? data.page;
   const part = plan.parts && plan.parts.length ? nextPart(plan.parts) : null;
+  const choices = replanChoices(data);
   return <>
     <SubHeader title="Finish the Qur'an" subline={subline(plan.finish)} backTo="/grow/quran" />
     <main className={s.page}>
@@ -202,7 +204,10 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
           : <p className={c.finished}><Tick size={14} /> Today&apos;s pages are read</p>}
       </>}
 
-      {!plan.over && !plan.excused && share > plan.planned && (
+      {/* REPLAN (Reviewer, #830 29 Dec 02:55): when the days left take more pages, three choices with where each leads,
+          before anything is applied. Only they see it. Without a choice to make, the line that was here stays. */}
+      {choices ? <Replan plan={plan} choices={choices} />
+        : !plan.over && !plan.excused && share > plan.planned && (
         <section className={c.private} aria-label="Only you see this">
           <span className={c.icon} aria-hidden="true">i</span>
           <p className={s.meta} style={{ margin: 0 }}>
@@ -237,6 +242,57 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
         )}
     </main>
   </>;
+}
+
+/**
+ * REPLAN: Spread the pages (changes nothing), Keep my pages (sets that finish day once they confirm), or Choose another
+ * day (the change screen). "Spread" closes the card on this device until the pages a day change again.
+ */
+function Replan({ plan, choices }: { plan: Plan; choices: ReplanChoices }) {
+  const { id: space } = useSpace();
+  const user = useAuth().user?.id;
+  const navigate = useNavigate();
+  const save = useChangePlanFinish(space, user);
+  const key = replanSpreadKey(plan.id, choices.spread.pages);
+  const [spread, setSpread] = useState(() => replanSpread() === key);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState('');
+  if (spread) return <section className={c.private} aria-label="Only you see this">
+    <span className={c.icon} aria-hidden="true">i</span>
+    <p className={s.meta} style={{ margin: 0 }}>{capitalFirst(pageCount(choices.spread.pages))} a day, still by {longDay(choices.spread.by)}. Only you see this.</p>
+  </section>;
+  const keepLine = `${capitalFirst(pageCount(choices.keep.pages))} a day, finished by ${longDay(choices.keep.by)}`;
+  const after = choices.keep.afterRamadan;
+  async function keep() {
+    setError('');
+    try { await save.mutateAsync({ date: choices.keep.by }); setConfirming(false); }
+    catch (e) { setError(sayError(e)); }
+  }
+  return <section className={c.replan} aria-labelledby="replan-h" data-replan="">
+    <p className={c.kicker} id="replan-h">The days ahead · only you see this</p>
+    <div className={c.list}>
+      <button type="button" className={c.choice} style={{ gridTemplateColumns: '1fr' }} onClick={() => { setReplanSpread(key); setSpread(true); }}>
+        <span className={c.choiceWords}><span className={c.choiceName}>Spread the pages</span>
+          <span className={s.meta}>{capitalFirst(pageCount(choices.spread.pages))} a day, still by {longDay(choices.spread.by)}</span></span>
+      </button>
+      <button type="button" className={c.choice} style={{ gridTemplateColumns: '1fr' }} data-chosen={confirming ? '' : undefined} aria-expanded={confirming} onClick={() => setConfirming(true)}>
+        <span className={c.choiceWords}><span className={c.choiceName}>Keep my pages</span>
+          <span className={s.meta}>{keepLine}</span></span>
+      </button>
+      <button type="button" className={c.choice} style={{ gridTemplateColumns: '1fr' }} onClick={() => navigate('/grow/quran/plan/change')}>
+        <span className={c.choiceWords}><span className={c.choiceName}>Choose another day</span>
+          <span className={s.meta}>You choose the finish day</span></span>
+      </button>
+    </div>
+    {confirming && <div className={c.confirm}>
+      <p>{keepLine}?{after ? ` This finishes ${after === 1 ? '1 day' : `${after} days`} after Ramadan, as it's expected now.` : ''}</p>
+      <div className={c.actions}>
+        <button type="button" className={`${s.soft} ${p.wideSoft}`} onClick={() => setConfirming(false)}>Not now</button>
+        <button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={save.isPending} onClick={() => void keep()}>Set {longDay(choices.keep.by)}</button>
+      </div>
+    </div>}
+    {error && <p className={s.error} role="alert">{error}</p>}
+  </section>;
 }
 
 export function Change({ data, plan }: { data: QuranPlanState; plan: Plan }) {

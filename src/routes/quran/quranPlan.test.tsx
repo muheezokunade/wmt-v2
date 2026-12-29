@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../../test/renderApp';
-import { pagesADay, surahOfPage, type QuranPlan, type QuranPlanState } from '../../lib/quranPlan';
+import { pagesADay, replanChoices, surahOfPage, type QuranPlan, type QuranPlanState } from '../../lib/quranPlan';
 
 const server = vi.hoisted(() => ({ calls: [] as Array<{ name: string; args: Record<string, unknown> }>, data: null as unknown, fail: '' }));
 vi.mock('../../lib/quranPlan', async (original) => ({ ...(await original<object>()), quranPlanEnabled: true }));
@@ -175,5 +175,57 @@ describe('QURAN-PLAN: the Reviewer\'s points (27 Dec 00:42)', () => {
     await user.selectOptions(choice, 's1');
     await user.click(screen.getByRole('button', { name: 'Start on 1 Ramadan' }));
     await waitFor(() => expect(server.calls.find((c) => c.name === 'start_quran_plan')?.args).toMatchObject({ p_action: 's1' }));
+  });
+});
+
+describe('REPLAN: after missed days, the choices and where each leads, before anything is applied', () => {
+  const behind = (over: Partial<QuranPlan> = {}, day = '2027-02-11'): QuranPlanState => ({ ...state(plan({ page: 151, left: 454, day_no: 4, from: 151, share: 18, read: 0, ...over })), day, left: over.left ?? 454 });
+  beforeEach(() => { localStorage.clear(); });
+
+  it('works out both: 18 a day still by 8 March, or their own 17 and finished on 9 March, a day after Ramadan', () => {
+    expect(replanChoices(behind())).toEqual({ spread: { pages: 18, by: '2027-03-08' }, keep: { pages: 17, by: '2027-03-09', afterRamadan: 1 } });
+  });
+  it('a plan by a date has no Ramadan to land after', () => {
+    const date = behind({ finish: 'date', last_day: '2027-03-26', left: 305, page: 300, share: 20, planned: 18 }, '2027-03-11');
+    expect(replanChoices(date)).toEqual({ spread: { pages: 20, by: '2027-03-26' }, keep: { pages: 18, by: '2027-03-27', afterRamadan: 0 } });
+  });
+  it('nothing to choose: pages a day not grown, an excused day, a finish day passed, finished, or their pages already fit', () => {
+    expect(replanChoices(behind({ share: 17 }))).toBeNull();
+    expect(replanChoices(behind({ excused: true }))).toBeNull();
+    expect(replanChoices(behind({ over: true }))).toBeNull();
+    expect(replanChoices(behind({ finished: true }))).toBeNull();
+    expect(replanChoices(behind({}, '2027-01-07'))).toBeNull();
+    expect(replanChoices({ ...behind(), plan: null })).toBeNull();
+  });
+  it('a little left that their own pages finish in time is no choice at all', () => {
+    expect(replanChoices(behind({ left: 1, share: 2, planned: 1 }))).toBeNull();
+    expect(replanChoices(behind({ left: 40, share: 19, planned: 17 }))).toBeNull();
+  });
+
+  it('shows the three choices; Spread changes nothing and closes the card', async () => {
+    const user = userEvent.setup();
+    server.data = behind();
+    const { unmount } = renderApp('/grow/quran/plan');
+    expect(await screen.findByRole('button', { name: /Spread the pages.*18 pages a day, still by Monday 8 March/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Keep my pages.*17 pages a day, finished by Tuesday 9 March/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Choose another day/ })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/behind|late|missed/i);
+    await user.click(screen.getByRole('button', { name: /Spread the pages/ }));
+    expect(server.calls.filter((c) => c.name !== 'my_quran_plan')).toEqual([]);
+    expect(screen.getByRole('region', { name: 'Only you see this' }).textContent).toBe('i18 pages a day, still by Monday 8 March. Only you see this.');
+    unmount();
+    renderApp('/grow/quran/plan');
+    expect(await screen.findByRole('region', { name: 'Only you see this' })).toBeTruthy(); // stays closed on this device
+  });
+
+  it('Keep my pages says it lands after Ramadan, and sets that day only once they confirm', async () => {
+    const user = userEvent.setup();
+    server.data = behind();
+    renderApp('/grow/quran/plan');
+    await user.click(await screen.findByRole('button', { name: /Keep my pages/ }));
+    expect(server.calls.filter((c) => c.name === 'change_quran_plan_finish')).toEqual([]);
+    expect(screen.getByText(/This finishes 1 day after Ramadan, as it's expected now\./)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Set Tuesday 9 March' }));
+    await waitFor(() => expect(server.calls.find((c) => c.name === 'change_quran_plan_finish')?.args).toMatchObject({ p_date: '2027-03-09' }));
   });
 });
