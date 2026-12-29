@@ -34,6 +34,11 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      codes_per_address:
+        description: "Code requests and code checks from one internet address in 5 minutes. 150 is for one evening: run again with 30 the next morning"
+        type: choice
+        options: ["30", "150"]
+        default: "30"
 
 permissions:
   contents: read
@@ -91,6 +96,7 @@ jobs:
           node-version-file: .nvmrc
       - run: node scripts/auth-config.mjs apply
         env:
+          CODES_PER_ADDRESS: ${{ inputs.codes_per_address }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           STAGING_EMAILS_PER_HOUR: ${{ (github.event_name == 'push' || inputs.target == 'staging') && vars.STAGING_EMAILS_PER_HOUR || '' }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}

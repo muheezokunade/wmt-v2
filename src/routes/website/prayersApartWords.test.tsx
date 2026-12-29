@@ -58,7 +58,7 @@ describe('PRAYERS-APART: Terms', () => {
   it('as before until 1 January; from then, the prayers and own tasks, and the date it was updated', () => {
     at('2026-12-31T12:00:00Z');
     const before = render(<MemoryRouter><Terms /></MemoryRouter>);
-    expect(screen.getByText('Last updated 30 December 2026.')).toBeTruthy();
+    expect(screen.getByText('Last updated 31 December 2026.')).toBeTruthy();
     expect(document.body.textContent).toMatch(/complete your group's daily standard \(80% for WMT\) of that day's tasks/);
     before.unmount();
     vi.useRealTimers();

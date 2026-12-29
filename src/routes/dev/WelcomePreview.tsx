@@ -10,7 +10,7 @@ import { profileKey, type Profile } from '../../lib/you';
 
 /**
  * MAN-01: /dev/welcome/6 (the family) and /dev/welcome/manifesto (the last step of joining) with sample data;
- * WHATSAPP-LAST-STEP: /dev/welcome/whatsapp, Message Muheez on WhatsApp
+ * WHATSAPP-LAST-STEP: /dev/welcome/whatsapp, Message us on WhatsApp
  * and no sign-in, for the screens in Plain, Dawn and Dusk. Nothing talks to Supabase.
  * QA-1f: /dev/welcome/6?none, no family yet (what happens next starts with "Within 24 hours").
  */

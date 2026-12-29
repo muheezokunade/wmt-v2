@@ -145,6 +145,17 @@ status=0
 psql "$APP_URL" -X -q -A -t -f "$work/driver.sql" >"$work/psql.log" 2>&1 || status=$?
 total=$(( $(date +%s) - total_start ))
 
+# Production's log is public. How many people have a fee due, a payment or a plan says what the group takes in, so those
+# numbers are printed as "some": every number in a payment job's row, and a payment table's in any row. Staging prints them.
+money_hidden() {
+  if [ "${REHEARSAL_TARGET:-}" != production ]; then cat; return; fi
+  sed -E \
+    -e 's/((public|private)[.][a-z_]*(subscription|payment|receipt|refund|renewal|charge|invoice|card)[a-z_]*) [+][0-9]+ ~[0-9]+ -[0-9]+/\1 some/g' \
+    -e 's/^([|] (public|private)[.][a-z_]*(subscription|payment|receipt|refund|renewal|charge|invoice|card)[a-z_]*) [|] [0-9-]+ [|] [0-9-]+ [|]$/\1 | some | changed |/' \
+    -e 's#([a-z0-9_-]+/[a-z0-9_-]*(renewal|payment|trial|membership|fee|refund|card)[a-z0-9_-]*) [0-9]+#\1 some#g' \
+    -e '/^[|] [a-z0-9-]*(renewal|payment|trial|membership|fee|refund)[a-z0-9-]* [|]/{s/ [+][0-9]+ ~[0-9]+ -[0-9]+/ some/g;s#([a-z0-9_-]+/[a-z0-9_-]+) [0-9]+#\1 some#g;}'
+}
+
 # 5. The report: only the markers, a failure's place and code, and the counts.
 echo
 echo '| Migration | Seconds | Rows changed (table +inserted ~updated -deleted) | Exclusive locks |'
@@ -160,7 +171,7 @@ awk '
       l = locked[m]; if (l != "" && s != "failed" && s + 0 > 2) l = "**over 2 s:** " l
       printf "| %s | %s | %s | %s |\n", m, s, (changed[m] ? changed[m] : "none"), (l ? l : "none")
     }
-  }' "$work/marks.txt"
+  }' "$work/marks.txt" | money_hidden
 echo
 if [ "$status" -ne 0 ]; then
   # Only the file, its line and the SQLSTATE: never the message, which can hold a value.
@@ -180,7 +191,7 @@ join -a1 -a2 -e '-' -o '0,1.2,2.2' <(sort "$work/before.txt") <(sort "$work/afte
   awk -v only_changed="$([ "${REHEARSAL_TARGET:-}" = production ] && echo 1)" '
     only_changed && $2 == $3 { same++; next }
     { printf "| %s | %s | %s |\n", $1, $2, $3 }
-    END { if (only_changed) printf "\n%d other tables unchanged.\n", same }'
+    END { if (only_changed) printf "\n%d other tables unchanged.\n", same }' | money_hidden
 [ "$status" -eq 0 ] || exit "$status"
 
 # 6. The first night on the copy (#815 review, change 3): each scheduled job's command once, by hand, in the order the
@@ -268,5 +279,5 @@ awk '
       t = (j in secs) ? secs[j] : "stopped"; if (j in failed) t = t " (**its own error: " failed[j] "**)"
       printf "| %s | %s | %s | %s |\n", j, t, (changed[j] ? changed[j] : "none"), (notes[j] ? notes[j] : "none")
     }
-  }' "$work/jobmarks.txt"
+  }' "$work/jobmarks.txt" | money_hidden
 exit 0

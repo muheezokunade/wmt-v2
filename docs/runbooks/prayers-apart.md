@@ -4,8 +4,8 @@ The update is `supabase/migrations/20270222997500_prayers_apart.sql`, and the pl
 From a start date, the five prayers are compulsory and are no longer part of the 80%.
 
 ## The plan for the week (Reviewer, #830 27 Dec 18:19)
-- **Wednesday 30 December, 23:10:** the update goes live asleep, with branch 2's app and #988, and no date set. Every close and every screen stays as before, and phones pick up the new app.
-- **Wednesday 30 December, about 23:45, once the release is checked:** the Reviewer runs `scripts/oneoff/prayers-apart-date.sql` (Reviewer, c707: Welcome shows the new words from 00:00 on the 31st, and the rules version records them only once the date is set).
+- **Thursday 31 December, about 00:30** (moved from Wednesday 23:10 by the freeze; the Reviewer confirms the time on #830): the update goes live asleep, with branch 2's app and #988, and no date set. Every close and every screen stays as before, and phones pick up the new app.
+- **Thursday 31 December, about 01:05, once the release is checked:** the Reviewer runs `scripts/oneoff/prayers-apart-date.sql` (Reviewer, c707: Welcome shows the new words from 00:00 on the 31st, and the rules version records them only once the date is set). Anyone who agrees between midnight and then sees the old words and is recorded under '2026-12', which is right.
   - Every day before 1 January still goes by the old rule. CHANGEOVER runs this way (`CHANGEOVER_DATE_30=1`): the 30th's closes after it, and the 31st's, come out exactly as with no date.
   - It sets WMT's date to 2027-01-01, and only that date, and prints before and after.
   - It refuses if the update isn't there, if a date is already set, or if any day from 1 January has closed.
@@ -17,7 +17,7 @@ From a start date, the five prayers are compulsory and are no longer part of the
 
 ## Turning it on
 - **Who sets it:** the Reviewer, with Muheez's yes. Members and owners can't set it from the app.
-- **The setting:** `space_settings.prayers_apart_from`, one per Space. For WMT it is `2027-01-01`, set on Wednesday 30 December at about 23:45, after the release:
+- **The setting:** `space_settings.prayers_apart_from`, one per Space. For WMT it is `2027-01-01`, set on Thursday 31 December at about 01:05, after the release:
   ```sql
   update public.space_settings set prayers_apart_from = date '2027-01-01' where space_id = '<WMT space id>';
   ```

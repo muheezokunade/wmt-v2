@@ -28,8 +28,8 @@ const local = ref === 'local' && base.hostname === '127.0.0.1';
 if (!local && (base.protocol !== 'https:' || !/^[a-z0-9-]+\.wmt-v2\.pages\.dev$/.test(base.hostname) || ['main', 'release-candidate', 'www'].includes(base.hostname.split('.')[0]))) {
   throw new Error('BASE_URL must be a pull request preview, https://<branch>.wmt-v2.pages.dev (never production)');
 }
-const CONTACT = /LAST_STEP_WHATSAPP = '(\d{11,15})'/.exec(readFileSync('src/lib/whatsappLastStep.ts', 'utf8'))?.[1];
-if (!CONTACT) throw new Error('No number in src/lib/whatsappLastStep.ts');
+const CONTACT = /MUHEEZ_PHONE = '(\d{11,15})'/.exec(readFileSync('src/lib/coachWords.ts', 'utf8'))?.[1];
+if (!CONTACT) throw new Error('No number in src/lib/coachWords.ts');
 const out = 'test-results/coach-walk';
 mkdirSync(out, { recursive: true });
 

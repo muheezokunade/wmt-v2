@@ -3,7 +3,7 @@
 Everything is off by default. Four things must be in place before anyone sees it: the Worker's address in the build, the flag, the switch for calls, and the person on the list. Muheez says when. How it works: `docs/engineering/coach-plan.md`.
 
 ## Before it can open in production
-1. The person to contact in distress is right: `DISTRESS_CONTACT` in `src/lib/coachWords.ts` (Muheez, on the number in `whatsappLastStep.ts`).
+1. The person to contact in distress is right: `DISTRESS_CONTACT` in `src/lib/coachWords.ts` (Muheez, on `MUHEEZ_PHONE`, his own phone).
 2. `ANTHROPIC_API_KEY` is saved in the GitHub environment `production`. It has its own monthly limit at Anthropic too.
 3. The database update is live.
 4. Run **Workers**, target `production`, only `coach`. It ends with the Worker's address and a health check: `service_key`, `model` and `version` are all true.
@@ -44,7 +44,8 @@ The owner reads them in Admin → Problems, under "Coach answers". Admins don't 
 **When more than a few people have the coach:** take "Only a few people have the coach for now…" off the sheet (`src/routes/goals/CoachReport.tsx`).
 
 ## Stop it
-- **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
+- **Emergency stop, production:** **Go live** → `oneoff` → `coach-close.sql`. It does both of the lines below at once and writes it down in the audit log. Use this, not the lines by hand.
+- **Only the calls:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
 
 ## Try the made-up conversations
