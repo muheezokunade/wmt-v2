@@ -1,9 +1,11 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle, modelFor, type Env } from './index';
 import { MOST_OUTPUT, PRICES, pretendModel, realModel, type Chat, type Model, type Outcome } from './model';
 import { messagesFor, mostFor, SYSTEM } from './prompt';
 
+const TAKES = new RegExp(/result ~ '([^']+)'/.exec(readFileSync('supabase/migrations/20270222893000_coach.sql', 'utf8'))![1]!);
 const id = (n: number) => `c0ac0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const env: Env = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_KEY: 'service', ALLOWED_ORIGINS: 'https://app.test', COACH_MODEL: 'pretend', SENTRY_ENVIRONMENT: 'staging' };
 const asked = { space: id(1), session: null as string | null, turn: id(2), month: '2027-01-01', areas: ['study'], goals: [], text: 'I want to read more' };
@@ -169,7 +171,11 @@ describe('COACH: the call to the model', () => {
       if (typeof next === 'number') return new Response(JSON.stringify({ type: 'error', error: { type: 'x', message: 'x' } }), { status: next, headers: { 'Content-Type': 'application/json' } });
       return new Response(JSON.stringify(next), { headers: { 'Content-Type': 'application/json' } });
     }) as unknown as typeof fetch;
-    return realModel(name, 'key', { fetch: fake }).answer(chat, Date.now() + ms).then((out) => ({ out, sent }));
+    return realModel(name, 'key', { fetch: fake }).answer(chat, Date.now() + ms).then((out) => {
+      // The database's own rule for a result. One it refuses leaves the call unsettled, with the most it could cost counted.
+      expect(out.result).toMatch(TAKES);
+      return { out, sent };
+    });
   };
 
   it('sends the rules, the shape and the chat, and what it costs is counted', async () => {
@@ -212,7 +218,7 @@ describe('COACH: the call to the model', () => {
     expect(note([asked, { ...asked, reply: plan }])).not.toContain('asked enough');
   });
 
-  it.each([[429, 'busy', 0], [529, 'busy', 0], [401, 'http_401', 0], [500, 'http_500', null]])('an error %s: “%s”, cost %s, and no second go', async (status, result, cost) => {
+  it.each([[429, 'busy', 0], [529, 'busy', 0], [401, 'http_key', 0], [403, 'http_key', 0], [400, 'http_refused', 0], [402, 'http_refused', 0], [500, 'http_server', null]])('an error %s: “%s”, cost %s, and no second go', async (status, result, cost) => {
     const { out, sent } = await run([status]);
     expect([out.reply, out.result, out.cost, sent.length]).toEqual([null, result, cost, 1]);
   });

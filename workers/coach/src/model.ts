@@ -52,6 +52,10 @@ function withNote(messages: Message[], note: string): Message[] {
   return last.role === 'system' ? [...messages.slice(0, -1), { role: 'system', content: `${last.content}\n${note}` }] : [...messages, { role: 'system', content: note }];
 }
 
+/** Why a call failed, in letters only: the database takes no digits here, and a result it refuses leaves the call unsettled. */
+const wentWrong = (status?: number) => (status === undefined ? 'timeout' : status === 429 || status === 529 ? 'busy'
+  : status === 401 || status === 403 ? 'http_key' : status >= 400 && status < 500 ? 'http_refused' : 'http_server');
+
 export function realModel(name: string, apiKey: string, options: { fetch?: typeof fetch; now?: () => number; effort?: 'low' | 'medium' | 'high'; keepRefused?: boolean } = {}): Model {
   const price = PRICES[name];
   if (!price) throw new Error('unknown_model');
@@ -84,7 +88,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
           // Refused before it ran: nothing was charged. Anything else (cut off, timed out, a broken answer) we can't tell.
           const status = error instanceof Anthropic.APIError ? error.status : undefined;
           const free = status !== undefined && ((status >= 400 && status < 500) || status === 529);
-          return { reply: null, result: status === 429 || status === 529 ? 'busy' : status ? `http_${status}` : 'timeout', cost: free ? cost : null, usage };
+          return { reply: null, result: wentWrong(status), cost: free ? cost : null, usage };
         }
         const u = response.usage;
         const written = u.cache_creation_input_tokens ?? 0;

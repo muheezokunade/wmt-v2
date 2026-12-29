@@ -120,7 +120,7 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     render(<MemoryRouter><JoinLink /></MemoryRouter>);
     expect((await screen.findByRole('link', { name: 'Opens 26 December' })).getAttribute('href')).toBe('/join/2027');
   });
-  it('#750 UX pass: "Open the app" carries the email she just saved her place with to the sign-in screen, in this tab only', async () => {
+  it('#750 UX pass: "Get a code by email" carries the email she just saved her place with to the sign-in screen, in this tab only', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-30T20:00:00Z'));
     vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
     vi.stubGlobal('fetch', async (url: string) => (String(url).endsWith('/rpc/season_open') ? Response.json(true) : Response.json({ ok: true })));
@@ -134,7 +134,7 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' Example@Example.test ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
-    const open = screen.getByRole('link', { name: 'Open the app' });
+    const open = screen.getByRole('link', { name: 'Get a code by email' });
     open.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(open);
     expect(window.sessionStorage.getItem('wmt.join-email')).toBe('example@example.test');

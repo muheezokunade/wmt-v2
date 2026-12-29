@@ -1,4 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
+import { answerPrayerTimes } from './prayerTimes';
+
+// The app's service worker would fetch the prayer times itself, past the test's answer (page.route doesn't see its
+// requests): WebKit showed the real times now and then. These tests answer them, so it's kept out.
+test.use({ serviceWorkers: 'block' });
 
 /**
  * TICK-STILL (Reviewer, #830 27 Dec 11:13 and 12:30): a tick that hasn't reached the server by about 5 seconds used to come
@@ -22,6 +27,7 @@ const tickAndWait = async (page: Page) => {
 };
 
 test('a tick still waiting after 5 seconds moves no action on Today', async ({ page }) => {
+  await answerPrayerTimes(page, 0);   // PRAYER-STILL: not from an outside service
   await page.goto('/dev/today?moved&at=12:00');
   const { before, after, doneRow } = await tickAndWait(page);
   expect(Math.abs(after.next - before.next), 'the next action stayed where it was').toBeLessThan(1);
@@ -33,6 +39,7 @@ test('a tick still waiting after 5 seconds moves no action on Today', async ({ p
 
 test('at 360 px with text at 200%, the done row keeps its height too', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
+  await answerPrayerTimes(page, 0);
   await page.goto('/dev/today?moved&at=12:00');
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   const { before, after } = await tickAndWait(page);
