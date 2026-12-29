@@ -98,8 +98,11 @@ describe('FAMILY-GAME: the climb', () => {
 
   it('all seven right reaches the top', () => {
     expect(answerStep(climbTo(6), true).climbState.reached).toBe(7);
-    expect(endWords(7)).toBe('The top! Maa shaa Allaah');
-    expect(endWords(5)).toBe('Your family reached step 5 of 7');
+    expect(endWords(7, 'Al-‘Asr')).toBe('The top! Maa shaa Allaah');
+    expect(endWords(5, 'Al-‘Asr')).toBe('Your family reached step 5 of 7');
+    // c840, 5: never "step 0".
+    expect(endWords(0, 'Al-‘Asr')).toBe('You learned Al-‘Asr together');
+    expect(endWords(null, 'Al-‘Asr')).toBe('You learned Al-‘Asr together');
   });
 
   it('nothing counts until "That\'s our final answer", and the answer can\'t change after', () => {

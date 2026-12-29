@@ -86,7 +86,7 @@ describe('FAMILY-GAME: the night', () => {
     expect(screen.getByText(`The answer is ${q.answer}.`)).toBeTruthy();
     expect(screen.getByText('The climb ends here.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'See how far you climbed' }));
-    expect(screen.getByRole('heading', { name: 'Your family reached step 0 of 7' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: `You learned ${surah.name} together` })).toBeTruthy();
     const rows = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(rows.slice(-3)).toEqual(['Yusuf10', 'Yusuf0', 'Aisha0']);
     expect(document.body.textContent).not.toMatch(/winner|loser|coins|belt/i);
@@ -147,7 +147,7 @@ describe('FAMILY-GAME: the night', () => {
     expect(screen.getByRole('heading', { name: 'Player 1, read this one aloud' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'End game' }));
     await user.click(screen.getByRole('button', { name: 'End the game' }));
-    expect(screen.getByRole('heading', { name: 'Your family reached step 0 of 7' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: `You learned ${surah.name} together` })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Play again' }));
     expect(screen.getByRole('heading', { name: "Who's playing?" })).toBeTruthy();
   });

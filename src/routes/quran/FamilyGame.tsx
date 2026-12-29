@@ -176,9 +176,8 @@ function Climb({ game, verses, act }: { game: Game; verses: Map<number, MushafVe
 }
 
 function End({ game, onAgain }: { game: Game; onAgain: () => void }) {
-  const reached = game.climbState.reached ?? 0;
   return <section className={s.round} aria-labelledby="fg-end">
-    <h2 id="fg-end" className={s.big}>{endWords(reached)}</h2>
+    <h2 id="fg-end" className={s.big}>{endWords(game.climbState.reached, knownSurah(game.surah)?.name ?? '')}</h2>
     <section aria-labelledby="fg-points">
       <h3 id="fg-points" className={s.label}>Tonight&apos;s points</h3>
       <ol className={s.board}>

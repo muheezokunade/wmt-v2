@@ -206,6 +206,9 @@ export const pointsBoard = (game: Pick<Game, 'players' | 'points'>) =>
   game.players.map((p, i) => ({ player: p, points: game.points[p.id] ?? 0, i }))
     .sort((a, b) => b.points - a.points || a.i - b.i).map(({ player, points }) => ({ ...player, points }));
 
-/** "Your family reached step 5 of 7", or the top. */
-export const endWords = (reached: number, steps = CLIMB_STEPS) =>
-  reached >= steps ? 'The top! Maa shaa Allaah' : `Your family reached step ${reached} of ${steps}`;
+/**
+ * "Your family reached step 5 of 7", or the top. A family that slipped before step 3, or ended early, isn't told "step 0":
+ * "You learned Al-‘Asr together" (Reviewer c840, 5).
+ */
+export const endWords = (reached: number | null, surahName: string, steps = CLIMB_STEPS) =>
+  !reached ? `You learned ${surahName} together` : reached >= steps ? 'The top! Maa shaa Allaah' : `Your family reached step ${reached} of ${steps}`;
