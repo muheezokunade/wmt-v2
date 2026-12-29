@@ -1,3 +1,4 @@
+import { dayKey } from '../../lib/dayKey';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { laterFirstDay } from '../../lib/firstDay';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
@@ -11,6 +12,8 @@ import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useSpaceRules } from '../../lib/onboarding';
+import { apartOn, reachedWord, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { isoDate } from '../../lib/goals';
 import { useAuth } from '../../lib/auth';
 import { buddyAction, owedNote, type Buddy } from '../../lib/buddy';
 import { useMyBuddy } from '../../lib/myBuddy';
@@ -55,7 +58,7 @@ const wordFor = (status: StoryStatus) => STORY_WORD[status][0]!.toUpperCase() + 
 const missedDay = (day: string, zone?: string) => dayIn(new Date(`${day}T12:00:00Z`), zone).replace('Yesterday', 'yesterday');
 /** "Today", "Yesterday" or "Mon 14 Dec", on the member's own clock. */
 function dayIn(at: Date, timeZone?: string) {
-  const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const key = (d: Date) => dayKey(d, timeZone);
   const ago = Math.round((Date.parse(key(new Date())) - Date.parse(key(at))) / 86_400_000);
   if (ago === 0) return 'Today';
   if (ago === 1) return 'Yesterday';
@@ -69,6 +72,7 @@ function dayIn(at: Date, timeZone?: string) {
 export function FamilyPanel() {
   const space = useSpace();
   const standard = useSpaceRules(space.id).data?.standard;
+  const apart = apartOn(usePrayersApartFrom(space.id).data, isoDate(new Date()));   // SAYS-OTHERWISE 8
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
@@ -77,7 +81,7 @@ export function FamilyPanel() {
   const owed = useMyMissItems(space.id, auth.user?.id ?? null, Boolean(family.data || mine.data?.buddy));
   // NEWCOMERS: "before your first day" while it's more than a day away.
   const firstCounted = useFirstCountedDay(space.id, family.data === null ? auth.user?.id : null);
-  const practise = laterFirstDay(firstCounted.data, new Intl.DateTimeFormat('en-CA').format(new Date()));
+  const practise = laterFirstDay(firstCounted.data, dayKey(new Date()));
   const thread = useFamilyThread(family.data?.id ?? null);
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
@@ -207,7 +211,9 @@ export function FamilyPanel() {
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
-        {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
+        {live.data ? <p className={s.hero}>{apart
+          ? <><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> <span className={s.nowrap}>{onTrackCount(family.data, live.data, me, standard) === 1 ? 'has' : 'have'} {reachedWord(standard)}</span></>
+          : <><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> on track</>}</p> : <LoadError what="your family" reads={[live]} />}
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
         {buddy && live.data && notLoaded(owed) && <LoadError what="your buddy's missed days" reads={[owed]} />}
         <ul className={s.people} aria-label="Family members">
@@ -229,7 +235,7 @@ export function FamilyPanel() {
                   </span>
                   {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
                     : mustLeft ? <span className={`${s.status} ${s.bad}`}>{st?.pct}% · {mustLeft}</span>
-                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : wordFor(status)}</span>}
+                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : status === 'onTrack' && apart ? `Reached ${standard ?? 80}%` : wordFor(status)}</span>}
                 </div>
                 {missed ? (
                   <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>

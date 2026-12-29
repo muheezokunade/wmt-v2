@@ -1,3 +1,4 @@
+import { prayersApartKey } from '../../lib/prayersApartDay';
 import { seedMissedDay } from './missedDaySample';
 import { useState } from 'react';
 import { AppShell } from '../../app/AppShell';
@@ -51,6 +52,8 @@ import { addDays } from '../../lib/excused';
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
+/** PRAYER-STILL: a made-up saved location near Lagos, for ?located. */
+const DEV_LOCATION = { lat: 6.45, lng: 3.39, label: 'Near you', tz: 'Africa/Lagos' };
 const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
 
 /** MISS-REASON: ?locked=must, =overdue or =under is a day of ten actions that closed as missed, and why. */
@@ -58,6 +61,8 @@ const MISSED: Record<string, { undone: string[]; pct: number }> = {
   must: { undone: ['t4', 't5'], pct: 80 },
   overdue: { undone: [], pct: 100 },
   under: { undone: ['salah-asr', 'salah-isha', 't3', 't5'], pct: 60 },
+  // PRAYERS-APART: ?apart&locked=prayer, every own action done and Isha left.
+  prayer: { undone: ['salah-isha'], pct: 100 },
 };
 function closedAsMissed(data: MyDay): MyDay {
   const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
@@ -91,7 +96,7 @@ function sample(): MyDay {
       ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k, i) => ({
         id: `salah-${k}`,
         title: k === 'dhuhr' && (params.has('friday') || isFriday(day)) ? "Jumu'ah or Dhuhr" : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
-        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: !params.has('nonedone') && (i < 2 || params.has('alldone')), builtin: k,
+        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: !params.has('nonedone') && (i < Number(params.get('prayers') ?? 2) || params.has('alldone')), builtin: k, // ?prayers=N: the first N ticked
       })),
       // PLACE-ACTIONS: ?moved is a member moved from the old app: eight actions, all "Any time".
       ...(params.has('moved') ? MOVED_ACTIONS.map((title, i) => task(`m${i + 1}`, title, 'any_time', null, false)) : []),
@@ -187,10 +192,30 @@ function missItems(): MissItem[] {
   ];
 }
 
+/**
+ * PRAYERS-APART: ?apart is a day from the start date: the server's prayers block, worked out from the sample as my_day
+ * does (prayers apart, her own actions in the %). With ?apart&locked=prayer the day closed missed with the prayers left.
+ */
+function withPrayersApart(d: MyDay): MyDay {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('apart')) return d;
+  const prayers = d.tasks.filter((t) => t.builtin && t.builtin !== 'taraweeh');
+  const own = d.tasks.filter((t) => !t.builtin);
+  const excused = Boolean(d.excused);
+  const left = excused ? [] : prayers.filter((t) => !t.done).map((t) => t.builtin as string);
+  const block = { due: excused ? 0 : prayers.length, done: excused ? 0 : prayers.filter((t) => t.done).length, left,
+    compulsory: !excused && !d.prayers_first && prayers.length > 0, own_total: own.length, own_done: own.filter((t) => t.done).length };
+  // As the server sends it, for yesterday's app: an unticked compulsory prayer is a MUST (today's app ignores it).
+  const tasks = d.tasks.map((t) => (t.builtin && block.compulsory && !t.done ? { ...t, must: true } : t));
+  return { ...d, tasks, prayers: block };
+}
+
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    const sampled = closedAsMissed(sample());
+    // SAYS-OTHERWISE: ?apart, the prayers stand apart (a start date in the past).
+    if (new URLSearchParams(window.location.search).has('apart')) qc.setQueryData(prayersApartKey(SPACE.id), '2026-01-01');
+    const sampled = withPrayersApart(closedAsMissed(sample()));
     // PAUSE-PRAYERS: ?pausedall is a day inside a pause of every action: the five prayers are paused with them.
     const first = new URLSearchParams(window.location.search).has('pausedall')
       ? { ...sampled, tasks: [], set_aside: sampled.tasks.map(({ id, title, anchor, at_time, must, goal_id, pillar, builtin }) => ({ id, title, anchor, at_time, must, goal_id, pillar, builtin, why: 'paused' as const })) }
@@ -215,8 +240,13 @@ export function TodayPreview() {
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
       new URLSearchParams(window.location.search).has('moved')
         ? new Map([['m1', '100 times'], ['m5', '10 pages'], ['m6', '2 litres']]) : new Map<string, string>());
-    // SALAH-LOC: the sample member has no saved location (no request is made for it).
-    qc.setQueryData(prayerLocationKey(USER.id), null);
+    // SALAH-LOC: the sample member has no saved location (no request is made for it). PRAYER-STILL: ?located gives them one
+    // (made up, near Lagos), and ?located=late brings it 1.5 seconds after the page opens, as when Today is opened from
+    // another page first.
+    const located = new URLSearchParams(window.location.search).get('located');
+    if (located === 'late') {
+      void qc.fetchQuery({ queryKey: prayerLocationKey(USER.id), queryFn: () => new Promise((done) => { window.setTimeout(() => done(DEV_LOCATION), 1500); }) });
+    } else qc.setQueryData(prayerLocationKey(USER.id), located === null ? null : DEV_LOCATION);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
     // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
@@ -243,8 +273,9 @@ export function TodayPreview() {
     // (open ?date= in its last 3 days or the first 3 of the next).
     const firstDay = new URLSearchParams(window.location.search).get('first');
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], firstDay);
-    const reviewing = firstDay ? reviewMonthFor(day.day) : null;
-    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
+    // Without it there's no recap: from a month's last three days the page would ask the real server for one.
+    const reviewing = reviewMonthFor(day.day);
+    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), !firstDay ? null : { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.

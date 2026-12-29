@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { useQuery } from '@tanstack/react-query';
 import type { DayStatus } from './today';
 import { everyRow } from './everyRow';
@@ -56,8 +57,8 @@ export function useMyHistory(spaceId: string, userId: string | null) {
       const db = supabase();
       const uid = userId as string;
       const [days, slept, xp, coins, stats] = await Promise.all([
-        everyRow<HistoryDay>((from, to) => db.from('day_results').select('day, status, pct')
-          .eq('space_id', spaceId).eq('user_id', uid).order('day').range(from, to)),
+        // PRAYERS-APART: pct is no longer read from the table by members; my_day_results gives her own.
+        everyRow<HistoryDay>((from, to) => db.rpc('my_day_results', { p_space: spaceId }).order('day').range(from, to)),
         everyRow<{ day: string }>((from, to) => db.from('slept_off_uses').select('day')
           .eq('space_id', spaceId).eq('user_id', uid).order('day').range(from, to)),
         everyRow<LedgerRow>((from, to) => db.from('xp_ledger').select('amount, key, day, created_at')
@@ -88,7 +89,7 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 export const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 export const monthOf = (day: string) => day.slice(0, 7);
 /** A ledger row's month: its day, else when it was written (Lagos). */
-const lagosDay = (at: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(at));
+const lagosDay = (at: string) => dayKey(new Date(at), 'Africa/Lagos');
 const rowMonth = (r: LedgerRow) => monthOf(r.day ?? lagosDay(r.created_at));
 
 export type Insights = {

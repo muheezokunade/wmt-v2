@@ -13,6 +13,7 @@
 .pct { font-size: min(5rem, 22vw); line-height: 1; font-weight: 300; }
 .pctUnit { font-size: min(1.75rem, .47em); font-weight: 400; letter-spacing: 0; } /* M-15: at 200% text the % grows with its number, no more */
 .arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); padding: 0 16%; } /* inside the arc, clear of the Fajr and Lock labels */
+.arcSubNarrow { padding: 0 22%; text-wrap: balance; } /* PRAYERS-APART: well clear of "Lock", in larger text too */
 .stats { margin: 24px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
 /* The big numbers are already large: they stop growing at ~8vw so three fit side by side at any text size. */
 .stats > div { min-width: 0; }
@@ -359,3 +360,6 @@
   .circles { gap: 6px; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
   .circles::-webkit-scrollbar { display: none; }
 }
+
+/* PRAYER-STILL: the room a prayer's time takes in its heading, kept (unseen) until today's time arrives. */
+.roomForTime { visibility: hidden; }

@@ -1,3 +1,4 @@
+import { dayKey } from '../../lib/dayKey';
 import { notLoaded } from '../../lib/loaded';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,7 +22,7 @@ const weekday = (date: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 /** The day after the deadline, in the member's zone, as yyyy-mm-dd: the earliest new date. */
 const dayAfter = (at: string, timeZone: string) => {
-  const local = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at));
+  const local = dayKey(new Date(at), timeZone);
   const next = new Date(local + 'T12:00:00Z');
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);

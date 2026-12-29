@@ -186,3 +186,5 @@ $o$,
 $n$);
   end if;
 end $two$;
+
+drop function pg_temp.patch(regprocedure, text, text);   -- a release applies the updates in one session, and 997000 makes its own

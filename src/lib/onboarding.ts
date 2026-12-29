@@ -77,11 +77,7 @@ export function useSpaceRules(spaceId: string) {
     },
   });
 }
-/** "23:00:00" as "11pm", "21:30:00" as "9:30pm". */
-export function clockLabel(time: string): string {
-  const [h = 0, m = 0] = time.split(':').map(Number);
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
-}
+export { clockLabel } from './clock';
 export const rulesMessage = (error: unknown): string =>
   /failed to fetch|load failed|networkerror|fetch failed/i.test(error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? ''))
     ? 'You seem to be offline. Check your connection and try again.'
@@ -94,7 +90,19 @@ async function rpc<T = unknown>(name: string, args: Record<string, unknown> = {}
 }
 export const saveOnboarding = (spaceId: string, step: number, focus?: string[], blockers?: string[]): Promise<void> =>
   rpc<void>('save_onboarding', { p_space: spaceId, p_step: step, p_focus: focus ?? null, p_blockers: blockers ?? null });
-export const acceptCovenant = (spaceId: string) => rpc<string>('accept_covenant', { p_space: spaceId });
+/** The rules versions, as covenant_acceptances keeps them: before the prayers stand apart, and from then. */
+export type RulesShown = '2026-12' | '2027-01';
+/**
+ * SHOWN (Reviewer, #830 28 Dec 12:59): "I commit" says which rules were on the screen, so what's kept is what she read.
+ * The server keeps '2027-01' only when the app says so and the date agrees. A database without the two-argument
+ * version (before 997550, or after its undo) answers PGRST202, and then it's called as before, so a tap never fails.
+ */
+export async function acceptCovenant(spaceId: string, shown: RulesShown): Promise<string> {
+  const { data, error } = await supabase().rpc('accept_covenant', { p_space: spaceId, p_shown: shown });
+  if (!error) return data as string;
+  if (error.code === 'PGRST202') return rpc<string>('accept_covenant', { p_space: spaceId });
+  throw new Error(error.message);
+}
 /**
  * A-02 (#332): the family consent is for one Space. A database older than the A-02 migration has
  * only the no-argument version (one consent for every Space), so a build a migration ahead still

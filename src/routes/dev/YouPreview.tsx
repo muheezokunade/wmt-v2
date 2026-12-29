@@ -1,3 +1,4 @@
+import { prayersApartKey } from '../../lib/prayersApartDay';
 import { noFeeKey } from '../../lib/noFee';
 import { coachKey, type CoachState } from '../../lib/coach';
 import { WithCoach } from './CoachPreview';
@@ -36,6 +37,8 @@ import { myBuddyKey } from '../../lib/myBuddy';
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
  * YOU-LOOK: /dev/you?week&member&paid (a member with a week behind them); ?new&member&nobuddy&trial&zero (their first evening).
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
+ * PAID-UP-TO: /dev/you/membership?paidlast (paid on their last free day: paid up to the 10 February lock); ?freelast (free
+ *   days to the 11pm lock on 10 January: what paying now buys).
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
@@ -75,6 +78,8 @@ export function YouPreview() {
     : params.has('member') ? { ...SPACE, role: 'member' as const } : SPACE;
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    // SAYS-OTHERWISE: ?apart, the prayers stand apart (a start date in the past).
+    if (new URLSearchParams(window.location.search).has('apart')) qc.setQueryData(prayersApartKey(SPACE.id), '2026-01-01');
     qc.setQueryData(profileKey(USER.id), PROFILE);
     // SOLO: ?solo, the member is solo (Settings says who sees her day); on Members, Sumayyah is solo with Safiya as her buddy.
     if (params.has('solo')) qc.setQueryData(myBuddyKey(SPACE.id, USER.id), { solo: true, buddy: { userId: 'so', firstName: 'Sumayyah', familyName: '', pct: 80, mustLeft: null } });
@@ -154,6 +159,16 @@ export function YouPreview() {
         ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: inDays(params.has('trial') ? 7 : 3), current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
         : params.has('notice')
         ? { subscription: { id: 'sub-1', status: 'trialing', under_notice: true, trial_ends_at: inDays(24), current_period_end: null, next_charge_at: null }, plan: { ...plan, amount_kobo: 300000 }, card: null, payments: [] }
+        : params.has('freelast')
+        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
+        : params.has('paidlast')
+        ? {
+            // PAID-UP-TO: paid at 3pm on their last free day (10 January); the month runs to the 10 February lock, 11pm.
+            subscription: { id: 'sub-1', status: 'active', trial_ends_at: null, current_period_end: '2027-02-10T22:00:00Z', next_charge_at: '2027-02-10T22:00:00Z' },
+            plan,
+            card: null,
+            payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: '2027-01-10T14:00:00Z', channel: 'bank_transfer', kind: 'membership', reference: 'wmt_sample_0001' }],
+          }
         : params.has('paid')
         ? {
             subscription: { id: 'sub-1', status: 'active', trial_ends_at: null, current_period_end: inDays(30), next_charge_at: inDays(30) },

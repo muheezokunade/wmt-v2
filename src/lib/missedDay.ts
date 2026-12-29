@@ -1,7 +1,9 @@
+import { dayKey } from './dayKey';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
 import { taskHour, type DayTask, type MissedReason } from './today';
+import { isPrayerKey, prayersLeftWords } from './prayersApartDay';
 
 /**
  * MISSED-DAY-PAGE (Muheez, 23 Dec): one missed day whole: what was left, what was done and when. Everything the page
@@ -39,7 +41,17 @@ export type MissedDayPage = {
   owed?: { id: string; kind: 'reflection_note' | 'donation' } | null;
   /** And this only in an admin's. */
   first_name?: string | null;
+  /** PRAYERS-APART: the prayers apart, only in the member's own answer, from the start date. */
+  prayers?: { due: number; done: number; left: string[]; compulsory: boolean } | null;
 };
+
+/** PRAYERS-APART: from 20270222997900 an admin's page for a compulsory miss has no %, counts or list: one line instead. */
+export const COMPULSORY_LINE = 'A compulsory action was left undone.';
+export const isCompulsoryForm = (page: MissedDayPage) => page.reason === 'compulsory' || page.pct == null;
+/** Words under what she owes for a day missed for a prayer (Reviewer, #830 27 Dec 16:58). */
+export const AGREEMENT_LINE = 'This is for our agreement with each other. It doesn’t make up for a missed Salah: that’s between you and Allaah.';
+/** On a day the prayers stood apart, a prayer is never one of her own actions, and its MUST (for yesterday's app) isn't hers. */
+export const isApartPrayer = (page: MissedDayPage, t: Pick<MissedDayTask, 'builtin'>) => Boolean(page.prayers) && isPrayerKey(t.builtin);
 
 export const missedDayKey = (spaceId: string, day: string, member: string | null) => ['missed-day', spaceId, day, member ?? 'me'] as const;
 
@@ -52,7 +64,8 @@ export function useMissedDay(spaceId: string, day: string | undefined, member: s
     queryFn: async (): Promise<MissedDayPage | null> => {
       const { data, error } = await supabase().rpc('missed_day_page', { p_space: spaceId, p_day: day, ...(member ? { p_member: member } : {}) });
       if (error) throw error;
-      return (data ?? null) as MissedDayPage | null;
+      const page = (data ?? null) as MissedDayPage | null;
+      return page && { ...page, tasks: page.tasks ?? [] };   // PRAYERS-APART: none in the one "compulsory" form
     },
   });
 }
@@ -64,14 +77,15 @@ export const missedDayName = (day: string) =>
 /** "9:34pm", with its date when that isn't the missed day's: "12:10am Wed 23 Dec". */
 export function clockOn(at: string, page: Pick<MissedDayPage, 'day' | 'time_zone'>): string {
   const time = new Date(at);
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: page.time_zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(time);
+  const date = dayKey(time, page.time_zone);
   return `${formatTimeIn(time, page.time_zone)}${date === page.day ? '' : ` ${missedDayName(date)}`}`;
 }
 
 /** What wasn't done, any MUST first, then in the order of the day. */
 export function leftUndone(page: MissedDayPage): MissedDayTask[] {
   const hour = (t: MissedDayTask) => taskHour({ anchor: t.anchor, at_time: t.at_time ?? null, builtin: t.builtin ?? null });
-  return page.tasks.filter((t) => t.state !== 'done').sort((a, b) => Number(b.must) - Number(a.must) || hour(a) - hour(b));
+  const must = (t: MissedDayTask) => t.must && !isApartPrayer(page, t);
+  return page.tasks.filter((t) => t.state !== 'done' && !isApartPrayer(page, t)).sort((a, b) => Number(must(b)) - Number(must(a)) || hour(a) - hour(b));
 }
 
 const inWords = (list: string[]) => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
@@ -88,6 +102,8 @@ export function whyLine(page: MissedDayPage): string | null {
     return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${names.length > 1 ? 'were' : 'was'} overdue when ticking closed, so the day didn’t count.`;
   }
   if (!reason) return null;
+  if (reason === 'compulsory') return COMPULSORY_LINE;
+  if (reason === 'prayer') return `${page.prayers?.left.length ? prayersLeftWords(page.prayers.left, page.day) : 'A prayer wasn’t'} ticked, so this day is missed.`;
   if (page.total > 0 && page.done === 0) return `Nothing was ticked before ${closed}.`;
   if (reason === 'under') {
     return pct < standard ? `A day needs ${standard}%, and this one closed at ${pct}%.` : `This day closed at ${pct}%, under what a day needed then.`;
