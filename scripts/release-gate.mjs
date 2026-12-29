@@ -9,6 +9,10 @@
 //   node scripts/release-gate.mjs guard <new deployment url> <previous deployment id>
 //       smokes the new production deployment and the production address; if either fails, rolls
 //       production back to <previous deployment id>, times it, smokes again, and exits 1
+//   node scripts/release-gate.mjs undo-check <deployment id>
+//   node scripts/release-gate.mjs undo <deployment id>
+//       a person takes a release back (undo-release.yml): says what is live and what it would go back to;
+//       "undo" then puts that earlier deployment back, times it and smokes production
 //
 // Needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and PAGES_PROJECT. Never signs in, submits a
 // form, pays or messages anyone. Only GETs the app's public pages, plus the two Pages API calls.
@@ -46,6 +50,8 @@ export function pagesApi({ token, account, project, fetcher = fetch }) {
     current: async () => (await call(''))?.canonical_deployment?.id ?? null,
     /** The commit production serves now (RELEASE-SAFETY: a second nightly try releases nothing new). */
     currentCommit: async () => (await call(''))?.canonical_deployment?.deployment_trigger?.metadata?.commit_hash ?? null,
+    /** One deployment, by id. */
+    deployment: (id) => call(`/deployments/${encodeURIComponent(id)}`),
     rollback: (id) => call(`/deployments/${encodeURIComponent(id)}/rollback`, 'POST'),
   };
 }
@@ -82,6 +88,30 @@ export async function guard({ newUrl, previousId, project, api, fetcher = fetch,
   }
 }
 
+const commitOf = (deployment) => deployment?.deployment_trigger?.metadata?.commit_hash ?? null;
+
+/**
+ * UNDO-RELEASE: puts an earlier production deployment back because a person asked, not because a smoke failed.
+ * Refuses anything that isn't a finished production deployment older than the live one. `dry` only looks.
+ */
+export async function undo({ id, project, api, dry = false, fetcher = fetch, now = () => Date.now(), retry = {} }) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id ?? '')) throw new Error('Expected a deployment id, as the release printed it');
+  const production = projectOrigin(`https://${project}.pages.dev/`, project);
+  const live = await api.deployment(await api.current());
+  const target = await api.deployment(id);
+  const facts = { from: live.id, fromCommit: commitOf(live), to: target.id, toCommit: commitOf(target) };
+  if (target.id === live.id) throw new Error('That deployment is the one production serves now');
+  if (target.environment !== 'production') throw new Error('That deployment was never a production release');
+  if (target.latest_stage?.name !== 'deploy' || target.latest_stage?.status !== 'success') throw new Error('That deployment never finished');
+  if (!(Date.parse(target.created_on) < Date.parse(live.created_on))) throw new Error('That deployment is newer than the live one');
+  if (dry) return { ...facts, done: false };
+  const started = now();
+  await api.rollback(id);
+  let healthy = true;
+  try { await smokeWithRetries(production, { fetcher, ...retry }); } catch { healthy = false; }
+  return { ...facts, done: true, seconds: Math.round((now() - started) / 100) / 10, healthy };
+}
+
 function summary(lines) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
   for (const l of lines) console.log(l);
@@ -111,8 +141,17 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
           ]);
           process.exitCode = 1;
         }
+      } else if (command === 'undo' || command === 'undo-check') {
+        const r = await undo({ id: a, project, api, dry: command === 'undo-check' });
+        summary([
+          r.done ? `### Release undone in ${r.seconds} s` : '### Undo: ready, nothing changed',
+          `- ${r.done ? 'Was' : 'Now'} live: ${r.from}, commit ${r.fromCommit ?? 'unknown'}`,
+          `- ${r.done ? 'Live again' : 'Would go back to'}: ${r.to}, commit ${r.toCommit ?? 'unknown'}`,
+          ...(r.done ? [`- Production smoke afterwards: ${r.healthy ? 'passed' : 'FAILED, act now'}`, '- Now revert the change on main before 23:10 Lagos, or the nightly release puts it back.'] : []),
+        ]);
+        if (r.done && !r.healthy) process.exitCode = 1;
       } else {
-        console.error('usage: release-gate.mjs current | current-commit | smoke <url> | guard <new url> <previous id>');
+        console.error('usage: release-gate.mjs current | current-commit | smoke <url> | guard <new url> <previous id> | undo-check <id> | undo <id>');
         process.exitCode = 2;
       }
     }
