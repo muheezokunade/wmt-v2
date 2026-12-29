@@ -1,6 +1,11 @@
 -- Undo SIGNUP-NEXT's second step (20270223023000). Run as one transaction. The three functions go back to matching the exact
 -- spelling, as they were, and private.place_matches goes. No row is touched. Run before the undo of 20270223022000.
 begin;
+do $$ begin
+  if position('place_matches' in pg_get_functiondef('private.delete_sign_ups(uuid)'::regprocedure)) > 0 then
+    raise exception 'Run scripts/oneoff/2027-01-delete-by-mailbox-undo.sql first: 20270223024000 still uses place_matches';
+  end if;
+end $$;
 do $$
 declare
   edits constant text[][] := array[
