@@ -1,3 +1,5 @@
+import { dayKey } from './dayKey';
+
 /**
  * PRAYERS-APART (Muheez, via the Reviewer, #830 27 Dec): from 1 January 2027 the five prayers stand on their own. All five
  * that are due must be ticked, and the 80% comes from a member's own actions only. The words on the website, Terms,
@@ -10,7 +12,7 @@ export const PRAYERS_APART_FROM = '2027-01-01';
 
 /** The calendar day in WMT's own time zone (Lagos): the public pages go by it. */
 export function wmtDay(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return dayKey(now, 'Africa/Lagos');   // DAY-KEY (#1028): never how a locale writes a date
 }
 
 /** Whether the new rule's words apply on this day (YYYY-MM-DD). */
