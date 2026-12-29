@@ -9,7 +9,9 @@
 --   * question_reports_for_admin: each open reported question once, with the count, the choices and the notes. Never who sent
 --     them: a report is about the question, not the person (Reviewer 09:32). No member id leaves this function.
 --   * question_looked_at ("Looked at, nothing wrong"): the open reports are marked looked at, so the question leaves the
---     list. A new report brings it back.
+--     list. A new report brings it back. The admin page also clears reports about keys the app's file no longer has (a
+--     reworded or removed question), with the same function, so the waiting count never sticks (Reviewer c840, 1).
+--   * At most 20 reports a member a day (their own day), 'limit' after that (Reviewer c840, 2).
 --   * public.withdrawn_questions: readable by every member of the Space; changed only by withdraw_question and
 --     restore_question (admins). The app leaves a withdrawn question out of every quiz, Practise, Today's five and Family
 --     Qur'an night from the next time it reads the list. Withdrawing also marks its open reports looked at.
@@ -58,6 +60,7 @@ as $$
 declare
   v_user uuid := private.current_user_id();
   v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_today date;
   v_rows int;
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
@@ -66,11 +69,17 @@ begin
   if coalesce(p_question, '') !~ '^[0-9a-f]{16}$' then raise exception 'bad_question' using errcode = '22023'; end if;
   if p_choice is null or p_choice not in ('answer', 'unclear', 'other') then raise exception 'bad_choice' using errcode = '22023'; end if;
   if char_length(v_note) > 500 then raise exception 'note_too_long' using errcode = '22023'; end if;
+  -- c840, 2: the key is checked only by its shape, so a day's reports are limited. Their own day, as the returns are.
+  v_today := private.member_today(v_user);
+  if (select count(*) from private.question_reports r join public.profiles p on p.id = r.user_id
+       where r.user_id = v_user and (r.created_at at time zone coalesce(p.time_zone, 'Africa/Lagos'))::date = v_today) >= 20 then
+    return 'limit';
+  end if;
   insert into private.question_reports (space_id, user_id, surah, question, choice, note)
   values (p_space, v_user, p_surah, p_question, p_choice, v_note)
   on conflict (space_id, user_id, question) where looked_at is null do nothing;
   get diagnostics v_rows = row_count;
-  -- 'already': "You've told us about this one. Thank you."
+  -- 'already': "You've told us about this one. Thank you." 'limit' (above): "That's 20 reports today. Thank you. You can send more tomorrow."
   return case when v_rows = 1 then 'sent' else 'already' end;
 end;
 $$;

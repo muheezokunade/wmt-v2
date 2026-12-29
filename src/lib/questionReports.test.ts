@@ -43,11 +43,12 @@ describe('QUESTION-REPORT: a withdrawn question', () => {
 
 describe('QUESTION-REPORT: the admin list', () => {
   const row = (question: string): ReportedQuestion => ({ surah: first.surah, question, reports: 2, answer: 1, unclear: 1, other: 0, notes: [], first_at: '', last_at: '' });
-  it('shows each question\'s words and passes over keys the file doesn\'t have', async () => {
-    const shown = await withWords([row(await questionKey(q.question)), row('0123456789abcdef')]);
+  it('shows each question\'s words; keys the file doesn\'t have are gathered into one row (c840, 1)', async () => {
+    const { shown, gone } = await withWords([row(await questionKey(q.question)), row('0123456789abcdef'), row('fedcba9876543210')]);
     expect(shown).toHaveLength(1);
     expect(shown[0]!.words.question).toBe(q.question);
     expect(shown[0]!.surahName).toBe(first.name);
+    expect(gone).toEqual({ keys: ['0123456789abcdef', 'fedcba9876543210'], reports: 4 });
   });
 
   it('the admin home: "Questions reported" only with Know a surah on, and when the count has it', async () => {

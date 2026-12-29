@@ -16,6 +16,8 @@ export const REPORT_CHOICES: ReadonlyArray<{ value: ReportChoice; label: string 
 export const NOTE_MAX = 500;
 export const REPORT_SENT = 'Thank you. We’ll look at it.';
 export const REPORT_ALREADY = 'You’ve told us about this one. Thank you.';
+/** c840, 2: after 20 in a day. */
+export const REPORT_LIMIT = 'That’s 20 reports today. Thank you. You can send more tomorrow.';
 
 /** Each question in the file, by key: worked out once. */
 let byKey: Promise<Map<string, { surah: number; q: SurahQuestion }>> | null = null;
@@ -67,13 +69,13 @@ export function useWithdrawnQuestions(space: string, enabled: boolean) {
   return withdrawnTexts();
 }
 
-export async function reportQuestion(space: string, surah: number, q: SurahQuestion, choice: ReportChoice, note: string): Promise<'sent' | 'already'> {
+export async function reportQuestion(space: string, surah: number, q: SurahQuestion, choice: ReportChoice, note: string): Promise<'sent' | 'already' | 'limit'> {
   const { data, error } = await supabase().rpc('report_question', {
     p_space: space, p_surah: surah, p_question: await questionKey(q.question), p_choice: choice,
     p_note: note.trim() ? note.trim().slice(0, NOTE_MAX) : null,
   });
   if (error) throw error;
-  return data === 'already' ? 'already' : 'sent';
+  return data === 'already' || data === 'limit' ? data : 'sent';
 }
 
 export type ReportedQuestion = {
@@ -82,19 +84,27 @@ export type ReportedQuestion = {
 };
 export type ShownReport = ReportedQuestion & { words: SurahQuestion; surahName: string };
 
-/** The admin list, with each question's words; keys the file doesn't have are passed over. */
-export async function reportsForAdmin(space: string): Promise<ShownReport[]> {
+/** Reports about keys the app's file no longer has (a reworded or removed question): one row, so they can be cleared. */
+export type GoneReports = { keys: string[]; reports: number };
+export type AdminReports = { shown: ShownReport[]; gone: GoneReports };
+
+/** The admin list, with each question's words; keys the file doesn't have are gathered into `gone` (c840, 1). */
+export async function reportsForAdmin(space: string): Promise<AdminReports> {
   const { data, error } = await supabase().rpc('question_reports_for_admin', { p_space: space });
   if (error) throw error;
   return withWords((data ?? []) as ReportedQuestion[]);
 }
-export async function withWords(rows: ReportedQuestion[]): Promise<ShownReport[]> {
+export async function withWords(rows: ReportedQuestion[]): Promise<AdminReports> {
   const known = await questionsByKey();
-  return rows.flatMap((row) => {
+  const shown: ShownReport[] = [];
+  const gone: GoneReports = { keys: [], reports: 0 };
+  for (const row of rows) {
     const hit = known.get(row.question);
     const surahName = knownSurahs.find((e) => e.surah === hit?.surah)?.name;
-    return hit && surahName ? [{ ...row, surah: hit.surah, words: hit.q, surahName }] : [];
-  });
+    if (hit && surahName) shown.push({ ...row, surah: hit.surah, words: hit.q, surahName });
+    else { gone.keys.push(row.question); gone.reports += row.reports; }
+  }
+  return { shown, gone };
 }
 
 export async function lookedAt(space: string, question: string) {

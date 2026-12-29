@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(23);
+select plan(25);
 
 create function pg_temp.id(x text) returns uuid language sql as $$ select ('7c000000-0000-4000-8000-0000000000' || x)::uuid $$;
 create function pg_temp.act_as(p_user text) returns void language plpgsql as $$
@@ -72,6 +72,11 @@ select throws_ok($$ select pg_temp.report('e1', 'not-a-key') $$, '22023', 'bad_q
 select throws_ok($$ select pg_temp.report('e1', pg_temp.k(2), 'rude') $$, '22023', 'bad_choice', 'only the three choices');
 select throws_ok($$ select pg_temp.report('e1', pg_temp.k(2), 'other', repeat('x', 501)) $$, '22023', 'note_too_long', 'a note of up to 500 characters');
 select throws_ok($$ select pg_temp.as_user('e1', 'select count(*) from private.question_reports') $$, '42501', null, 'members can''t read the reports table');
+
+-- c840, 2: at most 20 a member a day.
+select is((select array_agg(pg_temp.report('e2', pg_temp.k(n), 'other')) from generate_series(200, 218) n), array_fill('sent'::text, array[19]), 'a member can send up to 20 a day (one already, nineteen more)');
+select is(pg_temp.report('e2', pg_temp.k(219), 'other'), 'limit', 'the 21st that day: limit, nothing stored');
+delete from private.question_reports where user_id = pg_temp.id('e2') and question <> pg_temp.k(1);
 
 -- The admin list: the count, the choices and the notes, never who.
 select is(pg_temp.admin_list('d1') -> 0 ->> 'reports', '2', 'the admin sees the question once, with its two reports');

@@ -16,11 +16,13 @@ const SAMPLE: ShownReport[] = [
 
 export function Component() {
   const [list, setList] = useState(SAMPLE);
+  // c840, 1: two reports about a question since reworded.
+  const [gone, setGone] = useState({ keys: ['a000000000000009'], reports: 2 });
   const [withdrawn, setWithdrawn] = useState<Withdrawn[]>([{ key: 'a000000000000003', surah: 112, q: knownSurah(112)!.questions[0]! }]);
   return <>
     <SubHeader title="Questions reported" subline="What members said about Know a surah questions" backTo="/you" />
     <div className={`${s.body} ${s.wide}`}>
-      <ReportList list={list} withdrawn={withdrawn} busy={null}
+      <ReportList list={list} withdrawn={withdrawn} busy={null} gone={gone} onClearGone={() => setGone({ keys: [], reports: 0 })}
         onLooked={(r) => setList((l) => l.filter((x) => x !== r))}
         onWithdraw={(r) => { setList((l) => l.filter((x) => x !== r)); setWithdrawn((w) => [...w, { key: r.question, surah: r.surah, q: r.words }]); }}
         onBringBack={(w) => setWithdrawn((all) => all.filter((x) => x !== w))} />

@@ -46,6 +46,16 @@ describe('QUESTION-REPORT: the sheet', () => {
     expect(await screen.findByText('You’ve told us about this one. Thank you.')).toBeTruthy();
   });
 
+  it('after 20 in a day: "That\'s 20 reports today. Thank you. You can send more tomorrow." (c840, 2)', async () => {
+    const user = userEvent.setup();
+    shown(vi.fn(async () => 'limit' as const));
+    await user.click(screen.getByRole('button', { name: knownSurah(103)!.questions[0]!.answer }));
+    await user.click(screen.getByRole('button', { name: 'Something wrong with this question?' }));
+    await user.click(screen.getByRole('radio', { name: 'Something else' }));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('That’s 20 reports today. Thank you. You can send more tomorrow.')).toBeTruthy();
+  });
+
   it('when it can\'t send: says so, and Send can be pressed again', async () => {
     const user = userEvent.setup();
     const send = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('sent');

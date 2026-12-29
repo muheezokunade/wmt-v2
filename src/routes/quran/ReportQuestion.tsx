@@ -7,7 +7,7 @@ import { createContext, useContext, useState } from 'react';
 import { Button, Chip, ChipGroup, Sheet, TextButton } from '../../components/ui';
 import { SpaceContext } from '../../app/space';
 import type { SurahQuestion } from '../../lib/knowASurah';
-import { NOTE_MAX, REPORT_ALREADY, REPORT_CHOICES, REPORT_SENT, reportQuestion, type ReportChoice } from '../../lib/questionReports';
+import { NOTE_MAX, REPORT_ALREADY, REPORT_CHOICES, REPORT_LIMIT, REPORT_SENT, reportQuestion, type ReportChoice } from '../../lib/questionReports';
 import s from './ReportQuestion.module.css';
 
 type Send = typeof reportQuestion;
@@ -20,13 +20,13 @@ export function ReportQuestion({ surah, q }: { surah: number; q: SurahQuestion }
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<ReportChoice | null>(null);
   const [note, setNote] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'already' | 'failed'>('idle');
-  const done = state === 'sent' || state === 'already';
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'already' | 'limit' | 'failed'>('idle');
+  const done = state === 'sent' || state === 'already' || state === 'limit';
   const close = () => { setOpen(false); if (done) return; setState('idle'); };
   return <>
     <TextButton className={s.link} onClick={() => setOpen(true)}>Something wrong with this question?</TextButton>
     {open && <Sheet title="Something wrong with this question?" onClose={close} closeLabel={done ? 'Done' : 'Cancel'}>
-      {done ? <p className={s.thanks} role="status">{state === 'sent' ? REPORT_SENT : REPORT_ALREADY}</p> : <>
+      {done ? <p className={s.thanks} role="status">{state === 'sent' ? REPORT_SENT : state === 'limit' ? REPORT_LIMIT : REPORT_ALREADY}</p> : <>
         <p className={s.question}>{q.question}</p>
         <ChipGroup label="What’s wrong" single>
           {REPORT_CHOICES.map((c) => <Chip key={c.value} mode="radio" selected={choice === c.value} onClick={() => setChoice(c.value)}>{c.label}</Chip>)}

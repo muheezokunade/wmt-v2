@@ -6,7 +6,7 @@ import { knowSurahEnabled } from '../../lib/knowSurahSwitch';
 import { notLoaded } from '../../lib/loaded';
 import { adminCountsKey } from '../../lib/adminPages';
 import {
-  bringBack, lookedAt, questionsByKey, readWithdrawn, refreshWithdrawn, reportsForAdmin, withdraw, type ShownReport,
+  bringBack, lookedAt, questionsByKey, readWithdrawn, refreshWithdrawn, reportsForAdmin, withdraw, type GoneReports, type ShownReport,
 } from '../../lib/questionReports';
 import { knownSurahs, type SurahQuestion } from '../../lib/knowASurah';
 import { formatDateTimeIn } from '../../lib/time';
@@ -68,7 +68,8 @@ export function Component() {
       {error && <p className={s.errors} role="alert">{error}</p>}
       {!reports.data && !notLoaded(reports) && <p className={s.empty}>Loading…</p>}
       {notLoaded(reports) && <LoadError what="the reports" reads={[reports]} />}
-      {reports.data && <ReportList list={reports.data} withdrawn={withdrawn.data ?? []} busy={busy}
+      {reports.data && <ReportList list={reports.data.shown} gone={reports.data.gone} withdrawn={withdrawn.data ?? []} busy={busy}
+        onClearGone={(g) => void act('gone', async () => { for (const key of g.keys) await lookedAt(space.id, key); })}
         onLooked={(r) => void act(r.question, () => lookedAt(space.id, r.question))}
         onWithdraw={(r) => void act(r.question, () => withdraw(space.id, r.surah, r.question))}
         onBringBack={(w) => void act(w.key, () => bringBack(space.id, w.key))} />}
@@ -79,14 +80,20 @@ export function Component() {
 export type Withdrawn = { key: string; surah: number; q: SurahQuestion };
 
 /** The page's list, without reading or saving anything (the preview uses it too). */
-export function ReportList({ list, withdrawn, busy, onLooked, onWithdraw, onBringBack }: {
-  list: ShownReport[]; withdrawn: Withdrawn[]; busy: string | null;
+export function ReportList({ list, gone = { keys: [], reports: 0 }, withdrawn, busy, onLooked, onWithdraw, onBringBack, onClearGone }: {
+  list: ShownReport[]; gone?: GoneReports; withdrawn: Withdrawn[]; busy: string | null;
   onLooked: (r: ShownReport) => void; onWithdraw: (r: ShownReport) => void; onBringBack: (w: Withdrawn) => void;
+  onClearGone?: (g: GoneReports) => void;
 }) {
   const surahName = (n: number) => knownSurahs.find((e) => e.surah === n)?.name ?? `Surah ${n}`;
   return <>
     <p className={s.itemLine}>Reports don’t say who sent them. A note can, if they want an answer.</p>
-    {list.length === 0 && <p className={s.empty}>Nothing to look at. Members report a question from under its answer.</p>}
+    {list.length === 0 && gone.reports === 0 && <p className={s.empty}>Nothing to look at. Members report a question from under its answer.</p>}
+    {/* c840, 1: reports about questions the app no longer has (reworded or removed), so the waiting count never sticks. */}
+    {gone.reports > 0 && <div className={s.tile} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <p className={s.itemName} style={{ margin: 0 }}>{plural(gone.reports, 'report', 'reports')} about {gone.keys.length === 1 ? 'a question' : 'questions'} no longer in the app</p>
+      <Button variant="secondary" disabled={busy === 'gone'} onClick={() => onClearGone?.(gone)}>Clear</Button>
+    </div>}
     <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
       {list.map((r) => <li key={r.question} className={s.tile}>
         <p className={s.itemLine}>{r.surahName} · {plural(r.reports, 'report', 'reports')} · last {when(r.last_at)}</p>
