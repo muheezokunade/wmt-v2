@@ -104,7 +104,9 @@ export function whyLine(page: MissedDayPage): string | null {
   if (!reason) return null;
   if (reason === 'compulsory') return COMPULSORY_LINE;
   if (reason === 'prayer') return `${page.prayers?.left.length ? prayersLeftWords(page.prayers.left, page.day) : 'A prayer wasn’t'} ticked, so this day is missed.`;
-  if (page.total > 0 && page.done === 0) return `Nothing was ticked before ${closed}.`;
+  // ADMIN-WORDS (Reviewer, #830 29 Dec 18:34): "actions", because from the prayers' start date the prayers can all be ticked on
+  // such a day ("Nothing was ticked" would sit above "Prayers · 5 of 5"). True under both rules.
+  if (page.total > 0 && page.done === 0) return `No actions were ticked before ${closed}.`;
   if (reason === 'under') {
     return pct < standard ? `A day needs ${standard}%, and this one closed at ${pct}%.` : `This day closed at ${pct}%, under what a day needed then.`;
   }
