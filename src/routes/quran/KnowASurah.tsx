@@ -332,7 +332,7 @@ export function Component() {
   const returns = useTodaysReturns(space, user);
   const refresh = () => void cache.invalidateQueries({ queryKey: surahReturnsKey(space, user) });
   // TRIVIA-PRACTICE: practice answers that didn't reach us last time go again.
-  useEffect(() => { if (triviaEnabled && user) void sendAnswers(space, []).catch(() => undefined); }, [space, user]);
+  useEffect(() => { if (triviaEnabled && user) void sendAnswers(space, user, []).catch(() => undefined); }, [space, user]);
   // QUESTION-REPORT: leave out what an admin has withdrawn, everywhere below.
   useWithdrawnQuestions(space, knowSurahEnabled && Boolean(user));
   if (!knowSurahEnabled) return <Navigate to="/grow/quran" replace />;
@@ -343,7 +343,7 @@ export function Component() {
     const items = practiseItems(which);
     if (!items.length) return <Navigate to={`${HOME}/practise`} replace />;
     return <PractiseQuiz key={surah} items={items} title={which === 'all' ? 'All the surahs' : items[0]!.entry.name} language={language.data ?? 'en'}
-      onAnswers={(list) => { if (user) void sendAnswers(space, list).then(refresh, () => undefined); }} />;
+      onAnswers={(list) => { if (user) void sendAnswers(space, user, list).then(refresh, () => undefined); }} />;
   }
   if (FamilyGame && surah === 'family') return <Suspense fallback={<p role="status" className={s.intro}>Getting the game…</p>}><FamilyGame language={language.data ?? 'en'} /></Suspense>;
   if (surah === 'again') {

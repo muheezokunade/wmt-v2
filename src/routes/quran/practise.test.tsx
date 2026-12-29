@@ -45,7 +45,7 @@ describe('TRIVIA-PRACTICE: sending answers', () => {
       { surah: other.surah, question: other.questions[0]!.question, right: true },
       { surah: 103, question: asr.questions[0]!.question, right: true },
     ];
-    expect(await sendAnswers('space', answers, memory(), record)).toBe(0);
+    expect(await sendAnswers('space', 'u1', answers, memory(), record)).toBe(0);
     expect(record).toHaveBeenCalledTimes(2);
     expect(record).toHaveBeenCalledWith('space', 103, [{ q: asr.questions[0], right: false }]);
     expect(record).toHaveBeenCalledWith('space', other.surah, [{ q: other.questions[0], right: true }]);
@@ -53,19 +53,41 @@ describe('TRIVIA-PRACTICE: sending answers', () => {
 
   it('one kept from an earlier sitting gives way to the newer answer', async () => {
     const store = memory();
-    store.setItem('wmt.practise.unsent', JSON.stringify([{ surah: 103, question: asr.questions[0]!.question, right: false }]));
+    store.setItem('wmt.practise.unsent.u1.space', JSON.stringify([{ surah: 103, question: asr.questions[0]!.question, right: false }]));
     const record = vi.fn(async () => ({ allowed: 5, due: [] }));
-    expect(await sendAnswers('space', [{ surah: 103, question: asr.questions[0]!.question, right: true }], store, record)).toBe(0);
+    expect(await sendAnswers('space', 'u1', [{ surah: 103, question: asr.questions[0]!.question, right: true }], store, record)).toBe(0);
     expect(record).toHaveBeenCalledWith('space', 103, [{ q: asr.questions[0], right: true }]);
+  });
+
+  it('kept for one member in one Space: on a shared phone the next person never sends them as theirs', async () => {
+    const store = memory();
+    const offline = vi.fn(async () => { throw new TypeError('offline'); });
+    expect(await sendAnswers('space', 'u1', [{ surah: 103, question: asr.questions[1]!.question, right: true }], store, offline)).toBe(1);
+    const sent = vi.fn(async () => ({ allowed: 5, due: [] }));
+    expect(await sendAnswers('space', 'u2', [], store, sent)).toBe(0);
+    expect(sent).not.toHaveBeenCalled();
+    expect(await sendAnswers('other-space', 'u1', [], store, sent)).toBe(0);
+    expect(sent).not.toHaveBeenCalled();
+    expect(await sendAnswers('space', 'u1', [], store, sent)).toBe(0);
+    expect(sent).toHaveBeenCalledWith('space', 103, [{ q: asr.questions[1], right: true }]);
+  });
+
+  it('refused for good (left the Space): dropped, not kept for ever; a dropped line is kept', async () => {
+    const store = memory();
+    const refused = vi.fn(async () => { throw Object.assign(new Error('not_allowed'), { code: '42501' }); });
+    expect(await sendAnswers('space', 'u1', [{ surah: 103, question: asr.questions[1]!.question, right: true }], store, refused)).toBe(0);
+    expect(store.m.size).toBe(0);
+    const line = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    expect(await sendAnswers('space', 'u1', [{ surah: 103, question: asr.questions[1]!.question, right: true }], store, line)).toBe(1);
   });
 
   it('what doesn\'t reach us is kept and sent again next time; a question the file no longer has is dropped', async () => {
     const store = memory();
     const failing = vi.fn(async (_s: string, surah: number) => { if (surah === 103) throw new Error('offline'); return { allowed: 5, due: [] }; });
     const answers: PractiseAnswer[] = [{ surah: 103, question: asr.questions[1]!.question, right: true }, { surah: 103, question: 'A reworded question', right: true }];
-    expect(await sendAnswers('space', answers, store, failing)).toBe(1);
+    expect(await sendAnswers('space', 'u1', answers, store, failing)).toBe(1);
     const ok = vi.fn(async () => ({ allowed: 5, due: [] }));
-    expect(await sendAnswers('space', [], store, ok)).toBe(0);
+    expect(await sendAnswers('space', 'u1', [], store, ok)).toBe(0);
     expect(ok).toHaveBeenCalledWith('space', 103, [{ q: asr.questions[1], right: true }]);
     expect(store.m.size).toBe(0);
   });
