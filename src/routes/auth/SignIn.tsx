@@ -198,7 +198,7 @@ export function Component() {
         {clientId && <div ref={googleSlot} className={s.googleSlot} data-google-button={googleReady ? 'ready' : 'waiting'} hidden={!googleReady || busy !== null} />}
         {googleReady && busy === 'google' && <p className={s.codeTip} role="status">Signing you in…</p>}
         {inApp ? (
-          <OpenOutside browser={inApp} address={outside} button={s.button} plainButton={`${s.button} ${s.glassButton}`} />
+          <OpenOutside browser={inApp} address={outside} button={s.button} />
         ) : !googleReady && (
           <button type="button" className={`${s.button} ${s.google}`} disabled={busy !== null} onClick={onGoogle}>
             <GoogleG />

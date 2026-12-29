@@ -247,7 +247,7 @@ export function Component() {
           <div className={s.instead}>
             {!error && !notice && <p className={s.insteadLead} role="status">{CODE_LATE}</p>}
             {inApp ? (
-              <OpenOutside browser={inApp} address={signInAddress(nextInvite(), Boolean(readJoinIntent()))} button={s.button} plainButton={`${s.button} ${s.glassButton}`} />
+              <OpenOutside browser={inApp} address={signInAddress(nextInvite(), Boolean(readJoinIntent()))} button={s.button} />
             ) : (
               <>
                 <p className={s.insteadText}>{GOOGLE_INSTEAD}</p>

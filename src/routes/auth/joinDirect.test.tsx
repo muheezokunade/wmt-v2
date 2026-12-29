@@ -314,6 +314,25 @@ describe('WRONG-EMAIL: the place is saved with one email, and Google comes back 
     expect(joinDirect.readJoinEmail()).toBe('other@gmail.com');
   });
 
+  it('Gmail’s dots: the same mailbox spelled another way is never called another email, so nobody goes round in a circle', async () => {
+    wrong('ot.her@googlemail.com');
+    expect((await screen.findByRole('alert')).textContent).toContain('No place is saved forother@gmail.com');
+    fireEvent.click(screen.getByRole('link', { name: 'Save my place' }));
+    expect(joinDirect.readJoinEmail()).toBe('other@gmail.com');
+  });
+
+  it('inside Instagram: the main button goes to the sign-in page, never to Google, which refuses there', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14; SM-A546E; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 Instagram 361.0.0.46.88 Android');
+    vi.mocked(auth.signOut).mockResolvedValue();
+    const google = vi.mocked(auth.signInWithGoogle);
+    google.mockClear();
+    wrong('amina@gmail.com');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with the first one' }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'One moment…' })).toBeNull());
+    expect(google).not.toHaveBeenCalled();
+  });
+
   it('nothing kept about a place (another phone): the message as before', async () => {
     wrong('');
     expect((await screen.findByRole('alert')).textContent).toContain('No place is saved for');
@@ -333,7 +352,8 @@ describe('OPEN-OUTSIDE: in another app’s browser', () => {
     expect(await screen.findByText('Google sign-in doesn’t work inside Instagram.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Open in Safari' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Copy the link' })).toBeTruthy();
+    expect(screen.getByText('Choose “Open in external browser”')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Or copy the link' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send me a code' })).toBeTruthy();
   });
 

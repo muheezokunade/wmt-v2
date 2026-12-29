@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { signInWithGoogle, signOut, useAuth } from '../../lib/auth';
 import { nextInvite } from '../../app/next';
-import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, readPlaceEmail, type JoinDirectFailure } from '../../lib/joinDirect';
+import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, readPlaceEmail, sameMailbox, type JoinDirectFailure } from '../../lib/joinDirect';
+import { inAppBrowser } from '../../lib/inAppBrowser';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { onboardingRead } from '../../lib/onboarding';
 import { mySpacesKey } from '../../lib/spaces';
@@ -84,9 +85,10 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   // A refusal trying again won't change (removed, switched off, being deleted): no Join button under it (Reviewer, #830 06:12).
   const final = failure === 'removed' || failure === 'deactivated' || failure === 'deletion_requested';
   // WRONG-EMAIL (Muheez, 29 Dec): she saved her place with one email and Google came back with another. The way in is the
-  // email that has the place, so she never starts a second one by mistake; a typo in it still has a way round.
+  // email that has the place, so she never starts a second one by mistake; a typo in it still has a way round. The same Gmail
+  // mailbox spelled with other dots isn't another email: Google would only bring her back here with the same spelling.
   const [place] = useState(readPlaceEmail);
-  const wrongEmail = placeNeeded && Boolean(email) && Boolean(place) && place !== email?.toLowerCase();
+  const wrongEmail = placeNeeded && email !== null && Boolean(place) && !sameMailbox(place, email);
   async function toPlace() {
     setBusy(true);
     try {
@@ -94,7 +96,8 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
       keepJoinEmail(place);
       await signOut();
       // Google opens on that account by itself when it's a Gmail address; any other goes to the sign-in page, filled in.
-      if (/@g(?:oogle)?mail\.com$/.test(place)) await signInWithGoogle(place);
+      // Inside another app Google refuses her, and the sign-in page says how to open Chrome or Safari.
+      if (/@g(?:oogle)?mail\.com$/.test(place) && !inAppBrowser()) await signInWithGoogle(place);
       else navigate('/signin', { replace: true });
     } catch {
       navigate('/signin', { replace: true });

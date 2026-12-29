@@ -196,7 +196,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 </p>
                 {error && <p className={s.notice} role="alert">{error}</p>}
                 {inApp ? (
-                  <OpenOutside browser={inApp} address={signInAddress(null, true)} button={s.button} plainButton={s.ghost} />
+                  <OpenOutside browser={inApp} address={signInAddress(null, true)} button={s.button} />
                 ) : (
                   <button type="button" className={`${s.button} ${s.google}`} disabled={busy} onClick={() => void withGoogle()}>
                     <GoogleG />
@@ -227,15 +227,15 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           </>
         ) : (
           <>
-            {inApp && step === 1 && !isSignInSaved() && <OpenOutside browser={inApp} address={joinAddress(season)} button={s.button} plainButton={s.ghost} />}
-            <p>
+            {inApp && step === 1 && !isSignInSaved() && <OpenOutside browser={inApp} address={joinAddress(season)} button={s.button} />}
+            <p className={s.stepOf}>
               WMT {season} · Step {step} of 2
             </p>
             <h1 ref={heading} tabIndex={-1}>
               {step === 1 ? `What do you want to change in ${season}?` : 'Save your place'}
             </h1>
             <div className={s.joinPrice}>
-              <p>{step === 1 ? 'Choose what matters most. We’ll help you turn it into small daily actions, with a family who checks on you.' : 'So we can match you with a family.'}</p>
+              <p className={s.joinLead}>{step === 1 ? 'Choose what matters most. We’ll help you turn it into small daily actions, with a family who checks on you.' : 'So we can match you with a family.'}</p>
             </div>
             <form className={s.form} onSubmit={next} noValidate>
               {step === 2 ? (
@@ -269,7 +269,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 </>
               ) : (
                 <fieldset className={s.choices} id="join-focus">
-                  <legend>Choose what fits</legend>
+                  <legend className={s.fits}>Choose what fits</legend>
                   <div className={s.optionList}>
                     {focusOptions.map((option) => (
                       <label key={option}>

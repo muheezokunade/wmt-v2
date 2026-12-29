@@ -23,6 +23,8 @@ const APPS: [RegExp, string][] = [
   [/LinkedInApp/i, 'LinkedIn'],
   [/Twitter/i, 'X'],
 ];
+/** Real browsers that are built on Android's in-app view and can carry its mark (Opera Mini, phone makers' own): never called an app. */
+const BROWSERS = /OPR\/|OPiOS|PHX\/|Phoenix|MiuiBrowser|HeyTapBrowser|HuaweiBrowser|VivoBrowser|SamsungBrowser|UCBrowser|DuckDuckGo/i;
 const META = new Set(['Instagram', 'Threads', 'Messenger', 'Facebook', 'WhatsApp']);
 
 /** The app's own browser this page is open in, or null in Chrome, Safari and the rest, and in WMT's own icon. */
@@ -34,7 +36,7 @@ export function inAppBrowser(
   if (!phone || installed) return null;
   const app = APPS.find(([mark]) => mark.test(agent))?.[1] ?? null;
   // Android's own mark for a page inside an app; on an iPhone every real browser says "Safari".
-  const unnamed = phone === 'android' ? /; wv\)/.test(agent) : /AppleWebKit/.test(agent) && !/Safari\//.test(agent);
+  const unnamed = phone === 'android' ? /; wv\)/.test(agent) && !BROWSERS.test(agent) : /AppleWebKit/.test(agent) && !/Safari\//.test(agent);
   if (!app && !unnamed) return null;
   return { app, phone, canOpen: phone === 'android' || !app || !META.has(app) };
 }

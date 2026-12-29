@@ -24,6 +24,12 @@ describe('OPEN-OUTSIDE: is this another app’s own browser?', () => {
     ['Chrome on Android, and a link WhatsApp opens in it', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'],
     ['Samsung’s browser', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36'],
     ['Firefox on Android', 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0'],
+    ['Opera Mini, built on Android’s in-app view', 'Mozilla/5.0 (Linux; U; Android 13; TECNO KJ5 Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.193 Mobile Safari/537.36 OPR/78.2.2254.71476'],
+    ['Opera Mini, Extreme data saving', 'Opera/9.80 (Android; Opera Mini/80.0.2254/191.256; U; en) Presto/2.12.423 Version/12.16'],
+    ['Edge on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0'],
+    ['Firefox on iPhone', `${IPHONE} FxiOS/133.0 Mobile/15E148 Safari/605.1.15`],
+    ['Opera on iPhone', `${IPHONE} Version/18.0 Mobile/15E148 Safari/604.1 OPT/5.1.0`],
+    ['the Google app on iPhone', `${IPHONE} GSA/350.0.698229112 Mobile/15E148 Safari/604.1`],
     ['a laptop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'],
   ])('%s: no', (_, agent) => expect(inAppBrowser(agent, false)).toBeNull());
 

@@ -70,6 +70,15 @@ export function clearPlaceEmail() {
   try { window.sessionStorage.removeItem(PLACE_KEY); } catch { /* nothing kept */ }
 }
 
+/** One mailbox, two spellings: Gmail ignores dots, and googlemail.com is gmail.com. Google may give back the other spelling. */
+export function sameMailbox(a: string, b: string): boolean {
+  const plain = (email: string) => {
+    const [name = '', host = ''] = email.trim().toLowerCase().split('@');
+    return /^g(?:oogle)?mail\.com$/.test(host) ? `${name.replace(/\./g, '')}@gmail.com` : `${name}@${host}`;
+  };
+  return plain(a) === plain(b);
+}
+
 /**
  * "Save your place first", naming the email she is signed in with, since many will have picked another Google account.
  * #750 UX pass: the point comes first, with the address on its own line, then what to do.
