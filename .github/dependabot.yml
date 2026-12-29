@@ -2,7 +2,7 @@
 #
 # Kept small on purpose, since each pull request runs every check:
 #   - once a week, Tuesday 10:00 in Lagos, away from the evening releases;
-#   - small updates come together in one pull request; a major version comes by itself, and only two npm ones are open at once;
+#   - small updates come together in one pull request; a major version comes by itself; at most two are open at once, one for npm and one for Actions;
 #   - a new npm version waits 7 days before it's proposed, so a bad release has time to be found;
 #   - an open one isn't rebased each time main moves. Comment "@dependabot rebase" on it before reading its checks.
 # The Reviewer merges these like any other pull request. A known high or critical advisory already fails CI (npm audit).
@@ -15,7 +15,7 @@ updates:
       day: tuesday
       time: "10:00"
       timezone: Africa/Lagos
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 1
     rebase-strategy: disabled
     cooldown:
       default-days: 7
