@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Chip, ChipGroup, SubHeader, ButtonLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
@@ -11,6 +11,8 @@ import { applyLeadsTo, savableAmount, simulable } from '../../lib/simulator/simu
 import { everyWords, keepWords } from '../../lib/simulator/words';
 import { goalSimulatorEnabled } from '../../lib/simulator/flag';
 import s from './Goals.module.css';
+
+const QuranSimulator = lazy(() => import('./QuranSimulator').then((m) => ({ default: m.QuranSimulator })));
 import sim from './Simulator.module.css';
 
 /**
@@ -58,6 +60,21 @@ export function Component() {
   const spanWords = span === '365' ? 'in a year' : span === '1825' ? 'in five years' : span === '90' ? 'in three months' : `in ${shown(r.days)} days`;
   const save = savableAmount(amount);
   const leads = action ? applyLeadsTo({ existingAction: true, canChangeGoal: goalWindow(today).open }) : 'save';
+
+  // GOAL-SIM 1b: Qur'an reading has its own view, loaded only then. The place and pace come in the address for now
+  // (pictures); reading them from the member's own record is the next step.
+  if (quran || params.has('quran')) {
+    return (
+      <>
+        <SubHeader title="Simulate my reading" subline={goal ? goal.title : 'The Qur’an, if you keep this going'} backTo={goal ? '/goals' : '/quran'} />
+        <div className={s.body}>
+          <Suspense fallback={<div aria-busy="true" style={{ minHeight: 320 }} />}>
+            <QuranSimulator start={start} place={Number(params.get('place') ?? 0)} pace={params.get('pace') ? Number(params.get('pace')) : null} />
+          </Suspense>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
