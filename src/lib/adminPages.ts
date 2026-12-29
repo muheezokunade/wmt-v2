@@ -153,11 +153,13 @@ function apart(paused: number, alone: number): string | undefined {
   return parts.length ? `Not counted: ${parts.join(' and ')}` : undefined;
 }
 
-export function needsYou(counts: AdminCounts | undefined, who: AdminWho, noFamily: number | null = 0): { rows: NeedsYouRow[]; complete: boolean } {
+export function needsYou(counts: AdminCounts | undefined, who: AdminWho, noFamily: number | null = 0, blocked?: number | null): { rows: NeedsYouRow[]; complete: boolean } {
   if (!counts || !who.admin) return { rows: [], complete: Boolean(counts) };
   const halves = [counts.pauses, counts.changes];
   const read = halves.filter((n): n is number => n !== null);
   const wanted: Array<{ to: string; label: string; count: number | null; whole: boolean; subline?: string }> = [
+    // ADMIN-WORDS: members who can't tick now, the Members screen's own "Blocked" (blockedCount). Only where the caller gives it.
+    ...(blocked !== undefined ? [{ to: '/admin/members?show=blocked', label: 'Members who can’t tick', count: blocked, whole: blocked !== null }] : []),
     { to: '/community/moderation', label: 'Reported posts and messages', count: counts.reports, whole: counts.reports !== null },
     { to: '/admin/missed-days', label: 'Voice notes and proofs to confirm', count: counts.missed, whole: counts.missed !== null },
     ...(who.owner ? [{ to: '/admin/extensions', label: 'Requests for more time', count: counts.extensions, whole: counts.extensions !== null }] : []),

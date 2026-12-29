@@ -30,7 +30,7 @@ for (const l of LOOKS) {
     const cases: Array<[string, RegExp]> = [
       ['must', /^“Read the Quran” is a MUST, and it wasn’t ticked before 11:00pm\.$/], ['under', /^A day needs 80%, and this one closed at 60%\.$/],
       ['both', /A day also needs 80%\.$/], ['overdue', /^Your voice note for .* was overdue when ticking closed, so the day didn’t count\.$/],
-      ['nothing', /^Nothing was ticked before 11:00pm\.$/], ['undone', /^An admin undid this since/], ['pardoned', /^It was pardoned since/],
+      ['nothing', /^No actions were ticked before 11:00pm\.$/], ['undone', /^An admin undid this since/], ['pardoned', /^It was pardoned since/],
       ['aside', /Only you see them here\.$/], ['late', /^Ticked at 11:20pm, after ticking closed/], ['long', /^“Read Surah Al-Kahf/], ['none', /^There’s nothing to show for this day\./],
     ];
     for (const [why, words] of cases) {
