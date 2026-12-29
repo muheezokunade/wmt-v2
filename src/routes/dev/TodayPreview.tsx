@@ -318,17 +318,21 @@ export function TodayPreview() {
     }
     qc.setQueryData(['file-link', 'dev-note'], 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
     const params = new URLSearchParams(window.location.search);
+    // COME-BACK (Reviewer, #830 29 Dec 06:06): on day 2 or 3 of the way back, the missed day's note was due the morning
+    // after the miss, so it's already late: ?due there shows what the real screen does then (the overdue alert wins).
+    const late = params.has('due') && ['2', '3'].includes(params.get('comeback') ?? '');
+    const dueNow = params.has('due') && !late, overdueNow = params.has('overdue') || late;
     // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
     if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
       // B-02: ?due is my own missed day, with the voice note due tomorrow at 9am.
-      params.has('due') ? items.filter((i) => i.id === 'dev-reflection').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }))
-        : params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
+      dueNow ? items.filter((i) => i.id === 'dev-reflection').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }))
+        : overdueNow ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).
     const reflection = items.find((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection'));
-    const owed: OverdueItem[] = params.has('overdue') && reflection
+    const owed: OverdueItem[] = overdueNow && reflection
         ? [{ id: reflection.id, kind: reflection.kind, day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: theirs ? 'Abdullah' : null, after_trial: null }]
         : params.has('fee')
           ? [{ id: 'dev-fee', kind: 'membership_fee', day: reflection?.day ?? '', due_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), status: 'open', submitted_via: null, note: null, amount_kobo: 500000, member_first_name: null, after_trial: false }]

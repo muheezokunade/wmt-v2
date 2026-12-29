@@ -8,6 +8,8 @@
 .card { --come-soft: color-mix(in srgb, var(--ink) 7%, transparent); }
 .today { color: var(--ink); font-weight: 700; }
 .today .dot { background: var(--look-orange, var(--accent)); color: #1b2130; }
+/* Plain has no orange: today's dot is the accent green, so its number is white (Reviewer, #830 29 Dec 06:06). */
+:global(:root:not([data-look='dawn']):not([data-look='dusk'])) .today .dot { color: #fff; }
 .kept .dot { background: var(--look-accent-text, var(--accent)); color: #fff; }
 .smallLabel { display: block; margin: 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 .rule { margin: 12px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); text-align: center; }
