@@ -8,3 +8,4 @@ line) and `/dev/plan/behind-date` (a plan by Friday 26 March).
   under it ("This finishes 3 days after Ramadan, as it's expected now.", Set this day), after Spread the pages, one page more
   (the single line, as before), and the plan by a date.
 - `sheet-2-sizes`: 320, large text and 430.
+- `sheet-3-plain` (Reviewer, 29 Dec 06:33): the card in Plain with the choices in the soft grey, and Set this day as the main button in Plain, Dawn and Dusk.
