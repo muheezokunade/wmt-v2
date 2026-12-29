@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_MEDALS?: string;
   /** KNOW-A-SURAH: short surahs, what they mean, and a few questions. Off unless exactly 'true'. */
   readonly VITE_KNOW_SURAH?: string;
+  /** TRIVIA-PRACTICE: practise Know a surah's questions alone. Off unless 'true', and only with VITE_KNOW_SURAH. */
+  readonly VITE_QURAN_TRIVIA?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
   readonly VITE_WMT_BUILD?: string;

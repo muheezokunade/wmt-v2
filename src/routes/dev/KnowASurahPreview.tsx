@@ -1,7 +1,8 @@
 import { useParams, useSearchParams } from 'react-router-dom';
 import { knownSurah } from '../../lib/knowASurah';
 import type { readerContent } from '../../lib/quranReader';
-import { KnowASurah, KnowASurahList, ReturnQuiz } from '../quran/KnowASurah';
+import { KnowASurah, KnowASurahList, PractiseList, PractiseQuiz, ReturnQuiz } from '../quran/KnowASurah';
+import { practiseItems } from '../../lib/practise';
 
 // KNOW-A-SURAH's preview, whatever the switch: the approved words, and clearly marked stand-ins where the Worker's
 // ayaat and translations go (no Qur'an text in the repo).
@@ -18,6 +19,15 @@ export function Component() {
   const { surah } = useParams();
   const [q] = useSearchParams();
   // KNOW-AGAIN: /dev/know?again shows the list's line; /dev/know/again, three made-up questions coming back.
+  // TRIVIA-PRACTICE: /dev/know/practise, the choice; /dev/know/practise-all or practise-103, the questions (seeded order).
+  if (surah === 'practise') return <PractiseList />;
+  if (surah?.startsWith('practise-')) {
+    let seed = 7;
+    const items = practiseItems(surah.slice('practise-'.length), () => ((seed = (seed * 9301 + 49297) % 233280) / 233280));
+    return <PractiseQuiz items={items} title={surah === 'practise-all' ? 'All the surahs' : items[0]?.entry.name ?? ''} load={load} />;
+  }
+  // /dev/know/again?none: nothing due today.
+  if (surah === 'again' && q.has('none')) return <ReturnQuiz items={[]} load={load} />;
   if (surah === 'again') {
     const items = [[103, 0], [108, 3], [112, 1]].map(([s, i]) => ({ entry: knownSurah(s!)!, q: knownSurah(s!)!.questions[i!]!, key: '' }));
     return <ReturnQuiz items={items} load={load} />;

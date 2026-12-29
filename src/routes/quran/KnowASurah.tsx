@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
@@ -8,6 +8,8 @@ import { useAuth } from '../../lib/auth';
 import { choicesFor, knowSurahEnabled, shownSurahs, surahPages, type KnownSurah, type SurahQuestion } from '../../lib/knowASurah';
 import { notLoaded } from '../../lib/loaded';
 import { myReturns, recordAnswers, surahReturnsKey, todaysReturns, type ReturnItem } from '../../lib/knowAgain';
+import { practiseItems, scoreWords, sendAnswers, type PractiseAnswer, type PractiseItem } from '../../lib/practise';
+import { triviaEnabled } from '../../lib/triviaSwitch';
 import { useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import { mushafNumber } from '../../lib/surahNames';
@@ -191,8 +193,12 @@ export function ReturnQuiz({ items, load = readerContent, language = 'en', onFin
           window.scrollTo?.({ top: 0 });
         }} />}
       {(done || !item) && <section className={s.done} aria-labelledby="know-again-done">
-        <h2 id="know-again-done" className={s.questionText}>{total ? 'That’s all for today.' : 'Nothing to look at again today.'}</h2>
+        {/* TRIVIA-PRACTICE: finishing is trying them, whatever the score; five is the most, not a target. */}
+        <h2 id="know-again-done" className={s.questionText}>{triviaEnabled
+          ? (total ? `Done for today. ${scoreWords(answers.filter((a) => a?.right).length, total)}.` : 'Nothing to go over today.')
+          : (total ? 'That’s all for today.' : 'Nothing to look at again today.')}</h2>
         <p className={s.intro}>Questions come back after 1, 3, 7 and 30 days.</p>
+        {triviaEnabled && <ButtonLink block className={s.button} to={`${HOME}/practise`}>Practise</ButtonLink>}
         <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
       </section>}
     </main>
@@ -209,6 +215,10 @@ export function KnowASurahList({ again = 0 }: { again?: number }) {
       {again > 0 && <Link className={`${s.cardRow} ${s.againRow}`} to={`${HOME}/again`}>
         <span className={s.cardTitle}>{plural(again, 'question', 'questions')} to look at again</span><ChevronIcon />
       </Link>}
+      {/* TRIVIA-PRACTICE: practise alone, without the reading first. */}
+      {triviaEnabled && <Link className={`${s.cardRow} ${s.againRow}`} to={`${HOME}/practise`}>
+        <span><span className={s.cardTitle}>Practise</span><span className={s.cardSub}>The questions on their own, any time</span></span><ChevronIcon />
+      </Link>}
       {/* Shades, not lines, in the Qur'an pages: one soft card a surah. */}
       <ul className={s.cards}>
         {list.map((entry) => <li key={entry.surah}><Link className={s.cardRow} to={`${HOME}/${entry.surah}`}>
@@ -217,6 +227,74 @@ export function KnowASurahList({ again = 0 }: { again?: number }) {
           <ChevronIcon />
         </Link></li>)}
       </ul>
+    </main>
+  </>;
+}
+
+/** TRIVIA-PRACTICE: which questions to practise: every surah mixed, or one. */
+export function PractiseList() {
+  const list = shownSurahs();
+  return <>
+    <SubHeader title="Practise" subline="Know a surah" backTo={HOME} />
+    <main className={s.page}>
+      <p className={s.intro}>The questions on their own. A wrong answer opens its ayah.</p>
+      <ul className={s.cards}>
+        <li><Link className={s.cardRow} to={`${HOME}/practise-all`}>
+          <span><span className={s.cardTitle}>All the surahs</span><span className={s.cardSub}>{plural(list.reduce((n, e) => n + e.questions.length, 0), 'question', 'questions')}, mixed</span></span><ChevronIcon />
+        </Link></li>
+        {list.map((entry) => <li key={entry.surah}><Link className={s.cardRow} to={`${HOME}/practise-${entry.surah}`}>
+          <span><span className={s.cardTitle}>{entry.name}</span><span className={s.cardSub}>{plural(entry.questions.length, 'question', 'questions')}</span></span><ChevronIcon />
+        </Link></li>)}
+      </ul>
+    </main>
+  </>;
+}
+
+/**
+ * TRIVIA-PRACTICE: the questions one after another, each wrong one opening its ayah as in a surah's quiz. At the end, "6 of
+ * 8 right" and the ones missed. Every answer is sent as it's given up to the end, and again when they leave halfway.
+ */
+export function PractiseQuiz({ items, title, load = readerContent, language = 'en', onAnswers }: {
+  items: PractiseItem[]; title: string; load?: typeof readerContent; language?: QuranLanguage;
+  onAnswers?: (answers: PractiseAnswer[]) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Answered[]>([]);
+  const [order] = useState(() => items.map((it) => choicesFor(it.q)));
+  const [done, setDone] = useState(false);
+  const sent = useRef(0);
+  const latest = useRef<Answered[]>([]);
+  latest.current = answers;
+  const { reads, bySurah } = useAyaatOf([...new Map(items.map((it) => [it.entry.surah, it.entry])).values()], language, load);
+  const flush = (list: Answered[]) => {
+    const fresh = list.slice(sent.current).map((a, i) => ({ surah: items[sent.current + i]!.entry.surah, question: items[sent.current + i]!.q.question, right: Boolean(a?.right) }));
+    sent.current = list.length;
+    if (fresh.length) onAnswers?.(fresh);
+  };
+  // Leaving halfway: what they answered still counts.
+  useEffect(() => () => flush(latest.current), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = items.length, item = items[index];
+  const right = answers.filter((a) => a?.right).length;
+  const missed = items.filter((_, i) => answers[i] && !answers[i]!.right);
+  const missedBySurah = [...new Map(missed.map((it) => [it.entry.surah, it.entry])).values()];
+  return <>
+    <SubHeader title="Practise" subline={title} backTo={`${HOME}/practise`} />
+    <main className={s.page}>
+      {!done && item && <Question key={index} entry={item.entry} q={item.q} index={index} total={total} choices={order[index]!}
+        answered={answers[index] ?? null} verses={bySurah.get(item.entry.surah) ?? new Map()} reads={reads} named={title === 'All the surahs'}
+        onPick={(choice) => setAnswers((a) => [...a.slice(0, index), { picked: choice, right: choice === item.q.answer }])}
+        onNext={() => {
+          if (index + 1 < total) setIndex(index + 1);
+          else { setDone(true); flush(answers); }
+          window.scrollTo?.({ top: 0 });
+        }} />}
+      {done && <section className={s.done} aria-labelledby="practise-done">
+        <h2 id="practise-done" className={s.questionText}>{scoreWords(right, total)}</h2>
+        {missedBySurah.map((entry) => <Missed key={entry.surah} entry={entry} verses={bySurah.get(entry.surah) ?? new Map()}
+          missed={missed.filter((it) => it.entry.surah === entry.surah).map((it) => it.q)} />)}
+        {missed.length > 0 && <p className={s.intro}>The ones you missed come back tomorrow.</p>}
+        <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={`${HOME}/practise`}>Practise again</ButtonLink>
+      </section>}
     </main>
   </>;
 }
@@ -236,8 +314,18 @@ export function Component() {
   const cache = useQueryClient();
   const returns = useTodaysReturns(space, user);
   const refresh = () => void cache.invalidateQueries({ queryKey: surahReturnsKey(space, user) });
+  // TRIVIA-PRACTICE: practice answers that didn't reach us last time go again.
+  useEffect(() => { if (triviaEnabled && user) void sendAnswers(space, []).catch(() => undefined); }, [space, user]);
   if (!knowSurahEnabled) return <Navigate to="/grow/quran" replace />;
   if (!surah) return <KnowASurahList again={returns.data?.length ?? 0} />;
+  if (triviaEnabled && surah === 'practise') return <PractiseList />;
+  if (triviaEnabled && surah.startsWith('practise-')) {
+    const which = surah.slice('practise-'.length);
+    const items = practiseItems(which);
+    if (!items.length) return <Navigate to={`${HOME}/practise`} replace />;
+    return <PractiseQuiz key={surah} items={items} title={which === 'all' ? 'All the surahs' : items[0]!.entry.name} language={language.data ?? 'en'}
+      onAnswers={(list) => { if (user) void sendAnswers(space, list).then(refresh, () => undefined); }} />;
+  }
   if (surah === 'again') {
     if (!returns.data) return <><SubHeader title="Look at these again" backTo={HOME} /><main className={s.page}>
       {notLoaded(returns) ? <LoadError what="your questions" reads={[returns]} /> : <p role="status">Getting your questions…</p>}</main></>;

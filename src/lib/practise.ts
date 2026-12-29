@@ -1,0 +1,54 @@
+// TRIVIA-PRACTICE (Reviewer #830 00:12, 07:18): practising Know a surah's questions alone. The same file and the same
+// returns as a surah's quiz (#971, #980): no second bank and no second set of intervals. Answers go through
+// record_surah_answers, one call a surah (it takes one surah, at most 30 answers). What doesn't reach us is kept on the phone
+// and sent again, so leaving halfway still counts what was answered.
+import { recordAnswers } from './knowAgain';
+import { knownSurah, shownSurahs, type KnownSurah, type SurahQuestion } from './knowASurah';
+
+export type PractiseItem = { entry: KnownSurah; q: SurahQuestion };
+export type PractiseAnswer = { surah: number; question: string; right: boolean };
+
+/** One surah's questions, or every question in the file ("all"), mixed. */
+export function practiseItems(which: string, random: () => number = Math.random): PractiseItem[] {
+  const entries = which === 'all' ? shownSurahs() : shownSurahs().filter((e) => String(e.surah) === which);
+  const items = entries.flatMap((entry) => entry.questions.map((q) => ({ entry, q })));
+  if (which !== 'all') return items;
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [items[i], items[j]] = [items[j]!, items[i]!];
+  }
+  return items;
+}
+
+/** "6 of 8 right": never a percentage. */
+export const scoreWords = (right: number, total: number) => `${right} of ${total} right`;
+
+const UNSENT = 'wmt.practise.unsent';
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const store = (): Store | null => { try { return window.localStorage; } catch { return null; } };
+
+function readUnsent(s: Store | null): PractiseAnswer[] {
+  try { return JSON.parse(s?.getItem(UNSENT) ?? '[]') as PractiseAnswer[]; } catch { return []; }
+}
+
+/**
+ * Sends answers, one call a surah, with any kept from before. What fails is kept for next time; a question answered
+ * twice is sent once (its last answer). Returns how many didn't reach us.
+ */
+export async function sendAnswers(space: string, answers: PractiseAnswer[], s: Store | null = store(), record = recordAnswers): Promise<number> {
+  const all = [...readUnsent(s), ...answers];
+  const last = new Map(all.map((a) => [`${a.surah}:${a.question}`, a]));
+  const bySurah = new Map<number, PractiseAnswer[]>();
+  for (const a of last.values()) bySurah.set(a.surah, [...(bySurah.get(a.surah) ?? []), a]);
+  const kept: PractiseAnswer[] = [];
+  await Promise.all([...bySurah].map(async ([surah, list]) => {
+    const entry = knownSurah(surah);
+    const known = list.flatMap((a) => { const q = entry?.questions.find((x) => x.question === a.question); return q ? [{ q, right: a.right }] : []; });
+    for (let i = 0; i < known.length; i += 30) {
+      const part = known.slice(i, i + 30);
+      try { await record(space, surah, part); } catch { kept.push(...part.map(({ q, right }) => ({ surah, question: q.question, right }))); }
+    }
+  }));
+  if (kept.length) s?.setItem(UNSENT, JSON.stringify(kept)); else s?.removeItem(UNSENT);
+  return kept.length;
+}
