@@ -182,6 +182,10 @@
   color: white;
   border: 1px solid #ffffff70;
 }
+/* GOOGLE-FIRST: the first and biggest button once a place is saved. */
+.google { gap: 0.75rem; min-height: 64px; font-size: 1.0625rem; cursor: pointer; }
+.google:disabled { opacity: 0.6; cursor: progress; }
+.savedEmail { overflow-wrap: anywhere; }
 /* HOME-STEADY: the event button's place, empty until the answer is in. */
 .place { visibility: hidden; }
 .footer {
@@ -352,6 +356,11 @@
   margin-bottom: 0.4rem;
 }
 
+/* Muheez, 29 Dec ("make the text look better and finer"): small, quiet lines around the question, so it is what reads first. */
+.stepOf { margin: 0.5rem 0 -0.5rem; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 500; color: #ffffffb3; }
+.joinLead { margin: 0; font-size: 0.9375rem; line-height: 1.4375rem; color: #ffffffcc; }
+.join fieldset legend.fits { padding: 0; margin-bottom: 0.625rem; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 600; }
+
 /* Finding 11: the phone menu, a full-screen white sheet. */
 .menuButton {
   min-height: 44px; padding: 0 12px; border: none; background: none; color: inherit;
@@ -471,33 +480,39 @@
 .scene.beltScene { contain-intrinsic-block-size: auto 40rem; }
 /* P-05: each sentence on one line. */
 .dayScene .intro p { max-width: 38ch; }
-/* P-05: on a phone the moon is out of the picture, rather than cut by the edge and by the card. */
-@media (max-width: 719px) { .dayScene .art img { transform: scale(1.16); } }
-.day {
-  align-self: center; justify-self: center; display: flex; align-items: center; gap: 1.25rem; box-sizing: border-box;
-  width: min(100% - 2rem, 27rem); margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #ffffff30; border-radius: 14px;
-  background: #0d1a2e; text-align: left;
-}
-.ring { position: relative; flex: none; display: grid; place-items: center; width: clamp(92px, 28vw, 136px); aspect-ratio: 1; }
-.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke: #ffffff25; stroke-width: 9; }
-.ring .ringDone { stroke: #ffc904; stroke-linecap: round; }
-.ring strong { font-size: 1.5rem; }
-.day ul { flex: 1; min-width: 0; display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.day li { display: flex; align-items: center; gap: 0.7rem; line-height: 1.25; }
-.day li svg { flex: none; fill: none; stroke: #ffffff80; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.day .ticked svg { stroke: #ffc904; }
-.day small { display: block; font-size: 0.8125rem; color: #c1ccdc; }
+/* HOME-DAY (Muheez, 29 Dec): the day is the arc itself, on a plain night sky. No card over a picture, and no picture to wait for. */
+.dayScene { background: radial-gradient(90% 38% at 50% 58%, #15566180, transparent 72%), linear-gradient(#080d1c, #0a1628 48%, #0b1f30 78%, #080d1c); }
+.dayScene::after { content: none; }
+.day { align-self: center; justify-self: center; box-sizing: border-box; width: min(100%, 25rem); padding: 1.75rem 1.5rem 1rem; }
+.arc { position: relative; }
+.arc svg { display: block; width: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.arcRest { stroke: #ffffff2e; stroke-width: 4; }
+.arcDone { stroke-width: 4; filter: drop-shadow(0 0 7px #ffc90470); }
+.arcTicked circle { fill: #ffc904; }
+.arcTicked path { stroke: #171a20; stroke-width: 2.6; }
+.arcNext circle { fill: #14263a; stroke: #ffffff8c; stroke-width: 2; }
+.arc p { position: absolute; inset: auto 0 4%; display: grid; gap: 0.15rem; margin: 0; text-align: center; }
+.arc strong { font-size: 3.25rem; font-weight: 600; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.arc span { font-size: 0.9375rem; color: #c1ccdc; }
+.day ul { display: grid; gap: 0.75rem; margin: 1.75rem 0 0; padding: 0; list-style: none; text-align: left; }
+.day li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; line-height: 1.35; color: #ffffffa6; }
+.day .ticked { color: white; }
+.day small { flex: none; font-size: 0.875rem; color: #a9b8cb; }
+/* The home page's buttons are rounded like the app's cards, and the second one is a soft shade, not an outline.
+   Only the home page: the event pages use .actions too, beside square fields. */
+.home .actions .button, .home .actions .ghost { min-height: 52px; border-radius: 18px; }
+.home .actions .ghost { border: 0; background: #ffffff24; }
+.home .art ~ .actions .ghost { background: #0f1a2cd9; }
+.home .joinNav { border-radius: 14px; }
 @media (max-width: 719px) {
   .belts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
 /* N-133: on a tablet the belts are three to a row, and the sample day is drawn larger where the screen is tall enough. */
-@media (min-width: 720px) and (min-height: 760px) {
-  .day { width: min(100% - 2rem, 38rem); gap: 2.5rem; padding: 2rem 2.25rem; font-size: 1.1875rem; }
-  .day ul { gap: 0.9rem; }
-  .day small { font-size: 0.9375rem; }
-  .ring { width: 200px; }
-  .ring strong { font-size: 2.25rem; }
+@media (min-width: 720px) {
+  .day { display: flex; align-items: center; gap: 4rem; width: min(100% - 2rem, 50rem); font-size: 1.125rem; }
+  .arc { flex: 1.2; }
+  .arc strong { font-size: 4rem; }
+  .day ul { flex: 1; gap: 1.1rem; margin: 0; }
 }
 @media (min-width: 720px) and (max-width: 1023px) {
   .scene > .belts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 24px; }

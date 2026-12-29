@@ -7,9 +7,12 @@ import { inviteStatus } from '../../lib/spaces';
 import { useQuery } from '@tanstack/react-query';
 import { WHY } from './inviteWords';
 import { errorId, useFormErrors } from '../../components/ui';
+import { GoogleG } from '../../components/GoogleG';
+import { OpenOutside } from '../../components/OpenOutside';
+import { inAppBrowser, signInAddress } from '../../lib/inAppBrowser';
 import { AuthScreen } from './AuthScreen';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
-import { clearJoinEmail, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';
+import { JOIN_SEASON, clearJoinEmail, keepJoinIntent, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';
 import { CODE_LENGTH, EMAIL_REFUSED, JOIN_URL, emailResting, holdResendUntil, pendingEmail, restEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 import { reportError } from '../../lib/monitoring';
@@ -21,6 +24,13 @@ export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
   const join = useJoinOpen();
+  // OPEN-OUTSIDE: opened from another app's browser, where the place was saved. The wish to join comes with the link.
+  const [fromApp] = useState(() => {
+    const asked = new URLSearchParams(window.location.search).get('join') === JOIN_SEASON;
+    if (asked) keepJoinIntent();
+    return asked;
+  });
+  const [inApp] = useState(inAppBrowser);
   // #750 UX pass: straight from "Open the app" on the Join page, the email she just saved her place with is filled in.
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
   useEffect(() => clearJoinEmail(), []);
@@ -46,7 +56,8 @@ export function Component() {
   const { errors, form } = useFormErrors();
   const wrongEmail = errors['signin-email'];
   // JOIN-DIRECT: she tapped "Open the app" after saving her place. Signing in joins her (an invite link wins).
-  const joining = !invited && Boolean(readJoinIntent());
+  const joining = !invited && (fromApp || Boolean(readJoinIntent()));
+  const outside = signInAddress(inviteCode, joining);
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
   // 21 Dec: when Cloudflare wants "Verify you are human" ticked, say so beside the button and bring it into view.
@@ -68,7 +79,7 @@ export function Component() {
   const googleSlot = useRef<HTMLDivElement>(null);
   const [googleReady, setGoogleReady] = useState(false);
   useEffect(() => {
-    if (!clientId) return;
+    if (!clientId || inApp) return;
     let alive = true;
     let google: Awaited<ReturnType<typeof loadGoogleScript>> | null = null;
     // A new nonce for every attempt: Google signs its hash into the token, and Supabase checks the raw value.
@@ -109,7 +120,7 @@ export function Component() {
     return () => {
       alive = false;
     };
-  }, [clientId]);
+  }, [clientId, inApp]);
 
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
 
@@ -146,7 +157,7 @@ export function Component() {
     setBusy('google');
     setError(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(joining ? email.trim().toLowerCase() : undefined);
     } catch (err) {
       setError(signInMessage(err));
       setBusy(null);
@@ -165,6 +176,8 @@ export function Component() {
           ? `Sign in to join, with Google or the email you saved your place with. New here? Signing in makes your account.`
           : moved
           ? `WMT has moved here. Use the same email as before. There’s no password now: use Google, or get your ${CODE_LENGTH}‑digit code by email.`
+          : inApp
+          ? `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google in Chrome or Safari, or get your ${CODE_LENGTH}‑digit code by email here.`
           : `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google, or get your ${CODE_LENGTH}‑digit code by email.`
       }
       footer={
@@ -184,8 +197,11 @@ export function Component() {
       <div className={s.actions}>
         {clientId && <div ref={googleSlot} className={s.googleSlot} data-google-button={googleReady ? 'ready' : 'waiting'} hidden={!googleReady || busy !== null} />}
         {googleReady && busy === 'google' && <p className={s.codeTip} role="status">Signing you in…</p>}
-        {!googleReady && (
-          <button type="button" className={s.button} disabled={busy !== null} onClick={onGoogle}>
+        {inApp ? (
+          <OpenOutside browser={inApp} address={outside} button={s.button} />
+        ) : !googleReady && (
+          <button type="button" className={`${s.button} ${s.google}`} disabled={busy !== null} onClick={onGoogle}>
+            <GoogleG />
             {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
           </button>
         )}

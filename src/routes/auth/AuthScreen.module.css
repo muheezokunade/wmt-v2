@@ -175,6 +175,19 @@
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
+/* GOOGLE-FIRST (Muheez, 29 Dec): the first and biggest button wherever someone signs up or in. */
+.google {
+  gap: 12px;
+  min-height: 64px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.google svg { flex: none; padding: 5px; border-radius: 50%; background: #ffffff; }
+.instead { margin-top: 14px; }
+.insteadLead, .insteadText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; }
+.insteadLead { font-weight: 700; }
+.insteadText { color: var(--on-photo-muted); }
+.instead .google { margin-top: 10px; }
 .or {
   display: flex;
   align-items: center;
