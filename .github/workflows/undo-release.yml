@@ -1,0 +1,53 @@
+name: Undo a release (production)
+# UNDO-RELEASE (29 Dec): puts an earlier production deployment of the app back, in about a minute, without a build.
+# "look" changes nothing: it prints the live deployment, and with an id, what an undo would go back to.
+# The app only: the database and the Workers stay as they are, so use it only when the earlier app works with them
+# (docs/runbooks/deployment-safety.md, "Undoing a release by hand"). Only the Reviewer starts it.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: look (changes nothing) or undo
+        type: choice
+        options: [look, undo]
+        default: look
+      to:
+        description: the deployment id to go back to, as "look" printed it before the release
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+# The same queue as a release from main, so an undo and a release never run together.
+concurrency:
+  group: deploy-refs/heads/main
+  cancel-in-progress: false
+jobs:
+  undo:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      PAGES_PROJECT: wmt-v2
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      STEP: ${{ inputs.step }}
+      TO: ${{ inputs.to }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: What production serves now
+        run: |
+          echo "Live deployment: $(node scripts/release-gate.mjs current)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Live commit: $(node scripts/release-gate.mjs current-commit)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Would it work? (changes nothing)
+        if: inputs.to != ''
+        run: node scripts/release-gate.mjs undo-check "$TO"
+      - name: Undo
+        if: inputs.step == 'undo'
+        run: node scripts/release-gate.mjs undo "$TO"

@@ -4,12 +4,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { CoachApiContext, CoachError, coachKey, FAILURES, keepWords, keptWords, ReportError, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachReport, type CoachState, type ReportFailure } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, FAILURES, ReportError, keepWords, keptWords, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachReport, type CoachState, type ReportFailure } from '../../lib/coach';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, MUHEEZ_PHONE, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
-import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
+import { WHATSAPP } from '../../lib/support';
 import { CoachOffer } from '../../components/CoachOffer';
 import { CoachStop } from '../you/CoachStop';
 import { Component as Coach } from './Coach';
@@ -113,7 +113,7 @@ it('distress is answered on the phone, with nothing sent', async () => {
   expect(api.ask).not.toHaveBeenCalled();
   // Danger now comes before the person, and nothing they typed, or anything we wrote, goes with either link.
   const links = screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
-  expect(links).toEqual([['112', 'tel:112'], ['Message Muheez on WhatsApp', `https://wa.me/${LAST_STEP_WHATSAPP}`], ['Call Muheez', `tel:+${LAST_STEP_WHATSAPP}`]]);
+  expect(links).toEqual([['112', 'tel:112'], ['Message Muheez on WhatsApp', `https://wa.me/${MUHEEZ_PHONE}`], ['Call Muheez', `tel:+${MUHEEZ_PHONE}`]]);
   expect(document.body.textContent).toContain('If you or someone else is in danger now, call 112 or your local emergency number, or go to someone near you.');
   expect(document.body.textContent).not.toContain('want to die');
   expect(screen.queryByRole('textbox')).toBeNull();
@@ -460,6 +460,8 @@ const quiet = () => {
   expect(line.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe(DISTRESS_CONTACT.whatsapp);
   expect(line.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe(DISTRESS_CONTACT.call);
   expect(DISTRESS_CONTACT.whatsapp).not.toContain('?');
+  // WMT-LINE: a person, never the line an AI answers.
+  expect(WHATSAPP).not.toContain(MUHEEZ_PHONE);
 };
 it.each(FAILURES.flatMap((reason) => [[reason, 'the first message', open], [reason, 'later on', talking(ASK)]] as const))('no answer (%s), %s: the contact is there', async (reason, _, state) => {
   show(state);

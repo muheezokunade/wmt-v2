@@ -1,3 +1,4 @@
+import { dayKey } from '../../lib/dayKey';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { laterFirstDay, practiseLine } from '../../lib/firstDay';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
@@ -268,7 +269,7 @@ export function Component() {
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
-  const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
+  const dayIn = (at: Date) => dayKey(at, profile.data?.time_zone ?? 'Africa/Lagos');
   const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
   // PRAYERS-APART: their first counted day is tomorrow, by their own date. private.covenant_version goes by the same rule
   // (the member's date + 1, 997550), so the words shown and the rules version recorded always agree: change both together.
@@ -343,7 +344,7 @@ export function Component() {
   );
 
   // Moved from the old app: no focus, blockers or starter plan (their goals came with them).
-  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message Muheez on WhatsApp to be added to the
+  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message WMT on WhatsApp to be added to the
   // community, as the old app's last step did. It never locks anyone out: "Later" and "I've done this" both go on into the app,
   // and the page opens the same after a reload. Someone who came from the old app, or hasn't finished, never sees it.
   if (params.step === 'whatsapp') {
@@ -355,10 +356,10 @@ export function Component() {
     return (
       <Frame step={STEPS} finished>
         <h1 className={s.title}>One last thing.</h1>
-        <p className={s.lead}>Message Muheez on WhatsApp so you can be added to the WMT community, where reminders and news go out.</p>
+        <p className={s.lead}>Message us on WhatsApp so you can be added to the WMT community, where reminders and news go out. Moon, our AI assistant, answers first.</p>
         <div className={s.spacer} />
         <div className={s.lastStep}>
-          <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message Muheez on WhatsApp</a>
+          <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>
           <p className={s.lastStepNote}>The message is written for you. Just press send.</p>
           <div className={s.lastStepLater}>
             <TextButton onClick={() => navigate(into, { replace: true })}>I&apos;ve done this</TextButton>
@@ -735,7 +736,7 @@ export function Component() {
                   for (const queryKey of [['my-day'], ['my-tomorrow'], ['tomorrow-actions'], ['goals']]) {
                     void queryClient.invalidateQueries({ queryKey });
                   }
-                  // WHATSAPP-LAST-STEP: newcomers have one more page, Message Muheez on WhatsApp. Moved members don't.
+                  // WHATSAPP-LAST-STEP: newcomers have one more page, Message us on WhatsApp. Moved members don't.
                   navigate(fromOldApp ? (family.data ? '/community/family' : '/today') : '/welcome/whatsapp', { replace: true });
                 })
               }

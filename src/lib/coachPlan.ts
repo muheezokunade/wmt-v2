@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { ANCHORS, clock, goalChange, isoDate, monthEnd, monthStart, newGoalMonth, nextMonthStart, type Action, type GoalDraft } from './goals';
 import { MOST_ACTIONS, type CoachPlan } from './coachShape';
 
@@ -14,7 +15,7 @@ const FEW_DAYS = 7;
 
 /** The month the coach plans: the one a new goal would be for, or the next when that one is nearly over. */
 export function coachMonth(timeZone: string | null | undefined, now = new Date()): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(now);
+  const today = dayKey(now, timeZone ?? 'Africa/Lagos');
   const [y = 1970, m = 1, d = 1] = today.split('-').map(Number);
   const left = new Date(y, m, 0).getDate() - d;
   return left < FEW_DAYS ? nextMonthStart(new Date(y, m - 1, d)) : newGoalMonth(timeZone);

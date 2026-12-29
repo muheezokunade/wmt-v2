@@ -10,6 +10,8 @@ name: Go live (production)
 #                  owner, sign-in health, which production Workers exist. Changes nothing.
 #   notify         deploy the notification sender (wmt-notify-production); sends only if "send" is ticked
 #   quran          deploy the Qur'an reader (wmt-quran-production) with Quran Foundation's production client
+#   quran-check    read-only: which tafsir passages the reader holds back, on production's own source (ayah numbers only)
+#   quran-back     the way back from QURAN-105: deploy the reader as it was live before 29 December
 #   registration   deploy the website's registration Worker (wmt-registration-production)
 #   payments       deploy the payments Worker (wmt-payments-production) with the production Paystack key
 #   watchdog       deploy the watchdog (wmt-watchdog-production): Sentry emails Muheez when a scheduled job is late.
@@ -38,7 +40,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, watchdog, owner, move, returning, rest, numbers, buddies, oneoff]
+        options: [check, notify, quran, quran-check, quran-back, registration, payments, watchdog, owner, move, returning, rest, numbers, buddies, oneoff]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -119,7 +121,7 @@ jobs:
           fi
           echo "Production project confirmed."
       - name: Production service key (masked)
-        if: inputs.step != 'check' && inputs.step != 'owner' && inputs.step != 'buddies' && inputs.step != 'oneoff'
+        if: inputs.step != 'check' && inputs.step != 'owner' && inputs.step != 'buddies' && inputs.step != 'oneoff' && inputs.step != 'quran-check'
         run: |
           service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
@@ -182,8 +184,25 @@ jobs:
           echo "::notice::Notification sender deployed to production; sending: ${SEND}. Add notify to the repository variable LIVE_WORKERS so Settings offers Send a test."
 
       # ---- quran -----------------------------------------------------------------------------
+      # QURAN-105: asks Quran Foundation's production source and runs the reader's own code on the answers. Changes nothing.
+      - name: Check the tafsir on production's source (ayah numbers only)
+        if: inputs.step == 'quran-check'
+        env:
+          QF_CLIENT_ID: ${{ secrets.QF_PRODUCTION_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_PRODUCTION_CLIENT_SECRET }}
+          QF_CONTENT_SCOPE: ${{ vars.QF_CONTENT_SCOPE }}
+        run: node scripts/quran/tafsir-live-check.mjs
+      # The way back: the reader as it was live from 22 to 29 December, sent by the same step below.
+      - name: Bring back the reader from before QURAN-105
+        if: inputs.step == 'quran-back'
+        env:
+          READER_BEFORE: b11c57ee49316720aa7d56449a46c5283eb5943d
+        run: |
+          git fetch --quiet --depth 1 origin "$READER_BEFORE"
+          git checkout "$READER_BEFORE" -- workers/quran workers/shared
+          echo "The reader's code is back at $READER_BEFORE."
       - name: Deploy the Qur'an reader (production)
-        if: inputs.step == 'quran'
+        if: inputs.step == 'quran' || inputs.step == 'quran-back'
         env:
           # Their own names, so the pre-live client (QF_CLIENT_ID, staging) can never stand in for it.
           QF_CLIENT_ID: ${{ secrets.QF_PRODUCTION_CLIENT_ID }}

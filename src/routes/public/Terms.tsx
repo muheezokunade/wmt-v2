@@ -13,7 +13,7 @@ export function Component() {
   // Opened from Welcome, by the day their rules version is recorded for (?day, as private.covenant_version).
   const { search } = useLocation();
   const apart = prayersApartFor(search);
-  const updated = apart ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${PRAYERS_APART_FROM}T12:00:00Z`)) : '30 December 2026';
+  const updated = apart ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${PRAYERS_APART_FROM}T12:00:00Z`)) : '31 December 2026';
   return (
     <PublicPage
       documentTitle="Terms"

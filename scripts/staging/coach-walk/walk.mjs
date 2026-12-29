@@ -28,8 +28,8 @@ const local = ref === 'local' && base.hostname === '127.0.0.1';
 if (!local && (base.protocol !== 'https:' || !/^[a-z0-9-]+\.wmt-v2\.pages\.dev$/.test(base.hostname) || ['main', 'release-candidate', 'www'].includes(base.hostname.split('.')[0]))) {
   throw new Error('BASE_URL must be a pull request preview, https://<branch>.wmt-v2.pages.dev (never production)');
 }
-const CONTACT = /LAST_STEP_WHATSAPP = '(\d{11,15})'/.exec(readFileSync('src/lib/whatsappLastStep.ts', 'utf8'))?.[1];
-if (!CONTACT) throw new Error('No number in src/lib/whatsappLastStep.ts');
+const CONTACT = /MUHEEZ_PHONE = '(\d{11,15})'/.exec(readFileSync('src/lib/coachWords.ts', 'utf8'))?.[1];
+if (!CONTACT) throw new Error('No number in src/lib/coachWords.ts');
 const out = 'test-results/coach-walk';
 mkdirSync(out, { recursive: true });
 
@@ -347,6 +347,9 @@ async function others(browser) {
   });
 }
 
+// COACH-REPORT has its own switch: while it's off, or not there yet, the walk goes on without it.
+const reports = ask(`select enabled from public.platform_flags where key = 'coach_report'`) === 't';
+
 function summary() {
   writeFileSync(`${out}/summary.md`, `## The coach, start to end on staging\n\n| Who | Step | Result | Seconds |\n| --- | --- | --- | --- |\n${rows.map(([who, name, result, ms]) => `| ${who} | ${name} | ${result.replace(/\|/g, '/')} | ${(ms / 1000).toFixed(1)} |`).join('\n')}\n\n${failed.length ? `**Failed:** ${failed.join('; ')}` : '**All of it passed.**'}\n`);
 }
@@ -368,8 +371,6 @@ function closed() {
   ].filter(Boolean);
 }
 
-// COACH-REPORT has its own switch: while it's off, or not there yet, the walk goes on without it.
-const reports = ask(`select enabled from public.platform_flags where key = 'coach_report'`) === 't';
 let nth = 0;
 // Anybody a cancelled run left behind goes first. Runs take turns (the workflow's queue), so none is in use.
 for (const id of ask(`select id from auth.users where email ~ '^qa-coach\\+\\d+[a-z]\\d*@example\\.test$'`).split('\n').filter(Boolean)) await auth(`/auth/v1/admin/users/${id}`, { method: 'DELETE' });

@@ -41,6 +41,7 @@ const NOTES: Record<string, string> = {
   questions: 'Your last reply asked too much at once. Ask one question.',
   excused: 'Your last reply touched on excused days. Leave that out completely.',
   actions: 'Your last plan had the wrong number of actions. Send one to five.',
+  built_in: 'Your last plan only repeated the daily prayers, and WMT already gives them those to tick. Plan what helps them pray instead, such as an earlier night, an alarm, wudu early or the masjid.',
 };
 const noteFor = (why: string) => NOTES[why] ?? 'Your last reply broke one of your rules. Write it again in plain words, without links, scripture, rulings, talk of reward or sin, medical or money words, or promises.';
 
@@ -51,6 +52,10 @@ function withNote(messages: Message[], note: string): Message[] {
   const last = messages[messages.length - 1]!;
   return last.role === 'system' ? [...messages.slice(0, -1), { role: 'system', content: `${last.content}\n${note}` }] : [...messages, { role: 'system', content: note }];
 }
+
+/** Why a call failed, in letters only: the database takes no digits here, and a result it refuses leaves the call unsettled. */
+const wentWrong = (status?: number) => (status === undefined ? 'timeout' : status === 429 || status === 529 ? 'busy'
+  : status === 401 || status === 403 ? 'http_key' : status >= 400 && status < 500 ? 'http_refused' : 'http_server');
 
 export function realModel(name: string, apiKey: string, options: { fetch?: typeof fetch; now?: () => number; effort?: 'low' | 'medium' | 'high'; keepRefused?: boolean } = {}): Model {
   const price = PRICES[name];
@@ -84,7 +89,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
           // Refused before it ran: nothing was charged. Anything else (cut off, timed out, a broken answer) we can't tell.
           const status = error instanceof Anthropic.APIError ? error.status : undefined;
           const free = status !== undefined && ((status >= 400 && status < 500) || status === 529);
-          return { reply: null, result: status === 429 || status === 529 ? 'busy' : status ? `http_${status}` : 'timeout', cost: free ? cost : null, usage };
+          return { reply: null, result: wentWrong(status), cost: free ? cost : null, usage };
         }
         const u = response.usage;
         const written = u.cache_creation_input_tokens ?? 0;

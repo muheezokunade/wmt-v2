@@ -252,7 +252,8 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     expect(buttons.indexOf('Continue with Google')).toBeLessThan(buttons.indexOf('Send me a code'));
   });
 
-  it('"Your place is saved" opens the app, and keeps the wish to join', async () => {
+  it('"Your place is saved": Google first and biggest, straight from there, or a code by email; the wish to join is kept', async () => {
+    const google = vi.mocked(auth.signInWithGoogle).mockResolvedValue();
     vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
     vi.stubGlobal('fetch', async () => Response.json({ ok: true }));
     render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
@@ -264,12 +265,117 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
-    const openApp = screen.getByRole('link', { name: 'Open the app' });
-    expect(openApp.getAttribute('href')).toBe('/today');
-    fireEvent.click(openApp);
+    expect(screen.getByText('example@example.test')).toBeTruthy();
+    const byCode = screen.getByRole('link', { name: 'Get a code by email' });
+    expect(byCode.getAttribute('href')).toBe('/today');
+    const first = screen.getByRole('button', { name: 'Continue with Google' });
+    expect(first.compareDocumentPosition(byCode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(byCode);
     expect(joinDirect.readJoinIntent()).toBe('2027');
+    joinDirect.clearJoinIntent();
+    fireEvent.click(first);
+    expect(google).toHaveBeenCalledWith('example@example.test');
+    expect(joinDirect.readJoinIntent()).toBe('2027');
+    expect(joinDirect.readPlaceEmail()).toBe('example@example.test');
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 });
 
+
+// WRONG-EMAIL (Muheez, 29 Dec): "They should get in or see a clear message, and never end up with two accounts."
+describe('WRONG-EMAIL: the place is saved with one email, and Google comes back with another', () => {
+  const as = (email: string) => ({ status: 'signed-in', user: { id: 'u-1', email } }) as unknown as auth.AuthState;
+  const wrong = (place: string) => {
+    joinDirect.keepJoinIntent();
+    if (place) joinDirect.keepPlaceEmail(place);
+    vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
+    renderApp('/today', { auth: as('other@gmail.com'), spaces: [] });
+  };
+
+  it('names both, and the main button goes back to Google on the one with the place; nothing is joined or saved', async () => {
+    vi.mocked(auth.signOut).mockResolvedValue();
+    vi.mocked(auth.signInWithGoogle).mockResolvedValue();
+    wrong('amina@gmail.com');
+    const said = await screen.findByRole('alert');
+    expect(said.textContent).toContain('Your place is saved withamina@gmail.com');
+    expect(said.textContent).toContain('You signed in withother@gmail.com');
+    expect(screen.queryByRole('link', { name: 'Save my place' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with the first one' }));
+    await waitFor(() => expect(auth.signInWithGoogle).toHaveBeenCalledWith('amina@gmail.com'));
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    expect(joinDirect.readJoinIntent()).toBe('2027');
+    expect(joinDirect.joinOpenSeason).toHaveBeenCalledTimes(1);
+  });
+
+  it('the email had a typo: the form opens with the one she is signed in with', async () => {
+    wrong('amina@gmial.con');
+    fireEvent.click(await screen.findByRole('link', { name: 'That email was a mistake' }));
+    expect(joinDirect.readJoinEmail()).toBe('other@gmail.com');
+  });
+
+  it('Gmail’s dots: the same mailbox spelled another way is never called another email, so nobody goes round in a circle', async () => {
+    wrong('ot.her@googlemail.com');
+    expect((await screen.findByRole('alert')).textContent).toContain('No place is saved forother@gmail.com');
+    fireEvent.click(screen.getByRole('link', { name: 'Save my place' }));
+    expect(joinDirect.readJoinEmail()).toBe('other@gmail.com');
+  });
+
+  it('inside Instagram: the main button goes to the sign-in page, never to Google, which refuses there', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14; SM-A546E; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 Instagram 361.0.0.46.88 Android');
+    vi.mocked(auth.signOut).mockResolvedValue();
+    const google = vi.mocked(auth.signInWithGoogle);
+    google.mockClear();
+    wrong('amina@gmail.com');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with the first one' }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'One moment…' })).toBeNull());
+    expect(google).not.toHaveBeenCalled();
+  });
+
+  it('nothing kept about a place (another phone): the message as before', async () => {
+    wrong('');
+    expect((await screen.findByRole('alert')).textContent).toContain('No place is saved for');
+    expect(screen.getByRole('link', { name: 'Save my place' })).toBeTruthy();
+  });
+});
+
+// OPEN-OUTSIDE (Muheez, 29 Dec): Google refuses inside Instagram's own browser.
+describe('OPEN-OUTSIDE: in another app’s browser', () => {
+  const inside = (agent: string) => vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(agent);
+  const INSTAGRAM_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22C152 Instagram 361.0.0.35.82';
+  const INSTAGRAM_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A546E; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 Instagram 361.0.0.46.88 Android';
+
+  it('sign-in: no Google button, how to open Chrome or Safari instead, and the code by email still there', async () => {
+    inside(INSTAGRAM_IPHONE);
+    renderApp('/signin', { auth: signedOut });
+    expect(await screen.findByText('Google sign-in doesn’t work inside Instagram.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open in Safari' })).toBeNull();
+    expect(screen.getByText('Choose “Open in external browser”')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Or copy the link' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send me a code' })).toBeTruthy();
+  });
+
+  it('on Android there is a button that opens Chrome', async () => {
+    inside(INSTAGRAM_ANDROID);
+    renderApp('/signin', { auth: signedOut });
+    expect((await screen.findByRole('link', { name: 'Open in Chrome' })).getAttribute('href')).toMatch(/^intent:\/\/.*\/signin#Intent;.*package=com\.android\.chrome/);
+  });
+
+  it('the Join page says it before anything is filled in', async () => {
+    inside(INSTAGRAM_ANDROID);
+    render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
+    expect((await screen.findByRole('link', { name: 'Open in Chrome' })).getAttribute('href')).toContain('/join/2027#Intent');
+    expect(screen.getByRole('checkbox', { name: 'Study' })).toBeTruthy();
+  });
+
+  it('the link it opens keeps the wish to join', async () => {
+    window.history.replaceState({}, '', '/signin?join=2027');
+    renderApp('/signin', { auth: signedOut });
+    expect(await screen.findByRole('heading', { name: 'Join WMT 2027' })).toBeTruthy();
+    expect(joinDirect.readJoinIntent()).toBe('2027');
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+    window.history.replaceState({}, '', '/');
+  });
+});

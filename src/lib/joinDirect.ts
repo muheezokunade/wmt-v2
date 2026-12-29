@@ -56,6 +56,30 @@ export function clearJoinEmail() {
 }
 
 /**
+ * WRONG-EMAIL (Muheez, 29 Dec): the email her place was saved with, for this tab only and through the trip to Google. If
+ * another Google account comes back, the app names the right one instead of starting a second place.
+ */
+const PLACE_KEY = 'wmt.place-email';
+export function keepPlaceEmail(email: string) {
+  try { window.sessionStorage.setItem(PLACE_KEY, email); } catch { /* the screen still says which email has no place */ }
+}
+export function readPlaceEmail(): string {
+  try { return window.sessionStorage.getItem(PLACE_KEY) ?? ''; } catch { return ''; }
+}
+export function clearPlaceEmail() {
+  try { window.sessionStorage.removeItem(PLACE_KEY); } catch { /* nothing kept */ }
+}
+
+/** One mailbox, two spellings: Gmail ignores dots, and googlemail.com is gmail.com. Google may give back the other spelling. */
+export function sameMailbox(a: string, b: string): boolean {
+  const plain = (email: string) => {
+    const [name = '', host = ''] = email.trim().toLowerCase().split('@');
+    return /^g(?:oogle)?mail\.com$/.test(host) ? `${name.replace(/\./g, '')}@gmail.com` : `${name}@${host}`;
+  };
+  return plain(a) === plain(b);
+}
+
+/**
  * "Save your place first", naming the email she is signed in with, since many will have picked another Google account.
  * #750 UX pass: the point comes first, with the address on its own line, then what to do.
  */
@@ -84,6 +108,7 @@ export async function joinOpenSeason(season = JOIN_SEASON): Promise<string> {
   }
   if (friend) clearFriendCode();
   clearJoinIntent();
+  clearPlaceEmail();
   return data as string;
 }
 

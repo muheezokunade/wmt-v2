@@ -1,0 +1,35 @@
+name: Sign-in timing (read-only)
+# SIGN-IN-TIMING (29 Dec): how long Supabase takes to answer a code request, from its own log. Counts and milliseconds only.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which project
+        type: choice
+        options: [production, staging]
+        default: production
+      hours:
+        description: How many hours back (1 to 24)
+        default: '24'
+permissions:
+  contents: read
+jobs:
+  timing:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ inputs.target }}
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      HOURS: ${{ inputs.hours }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: The sign-in requests' times
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/usage/sign-in-timing.mjs | tee -a "$GITHUB_STEP_SUMMARY"
