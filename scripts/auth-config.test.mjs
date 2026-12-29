@@ -86,3 +86,21 @@ test('it says which service sends the codes and whether the robot check is on, a
   assert.match(other, /emails go through another service\n/);
   assert.doesNotMatch(other, /elsewhere|a-user|a-pass/);
 });
+
+test('ONE-NIGHT: 150 codes an address changes those two limits only, and the next ordinary run puts back 30', () => {
+  const run = (perAddress, settings) => spawnSync(process.execPath, [
+    '--import', `data:text/javascript,globalThis.fetch=async()=>new Response(${encodeURIComponent(JSON.stringify(JSON.stringify(settings)))})`,
+    'scripts/auth-config.mjs', 'check',
+  ], { encoding: 'utf8', env: { PROJECT_REF: 'fixture', SUPABASE_ACCESS_TOKEN: 'fixture', CODES_PER_ADDRESS: perAddress } });
+  const now = { rate_limit_otp: 30, rate_limit_verify: 30, smtp_max_frequency: 60, rate_limit_email_sent: 250 };
+  const up = run('150', now).stdout;
+  assert.match(up, /differs rate_limit_otp: 30 -> 150\n/);
+  assert.match(up, /differs rate_limit_verify: 30 -> 150\n/);
+  assert.match(up, /same {4}rate_limit_email_sent\n {2}same {4}smtp_max_frequency\n/);
+  for (const ordinary of ['', '30']) {
+    const back = run(ordinary, { ...now, rate_limit_otp: 150, rate_limit_verify: 150 }).stdout;
+    assert.match(back, /differs rate_limit_otp: 150 -> 30\n/);
+    assert.match(back, /differs rate_limit_verify: 150 -> 30\n/);
+  }
+  assert.notEqual(run('1000', now).status, 0);
+});
