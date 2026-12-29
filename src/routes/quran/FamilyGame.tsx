@@ -12,13 +12,15 @@ import { useBlocker } from 'react-router-dom';
 import { Button, ButtonLink, Chip, ChipGroup, LoadError, SubHeader, TextButton } from '../../components/ui';
 import {
   CALL_SECONDS, canRemoveTwo, CLIMB_STEPS, COUNTDOWN, endWords, MAX_PLAYERS, MIN_PLAYERS, newGame, play, playersFrom,
-  pointsBoard, readerFor, SAFE_STEPS, type Action, type Game, type GameQuestion, type Help, type Player,
+  pointsBoard, readerFor, SAFE_STEPS, withoutWithdrawn, type Action, type Game, type GameQuestion, type Help, type Player,
 } from '../../lib/familyGame';
 import { knownSurah, shownSurahs, type KnownSurah } from '../../lib/knowASurah';
 import { notLoaded } from '../../lib/loaded';
 import type { QuranLanguage } from '../../lib/quranAyah';
 import { readerContent, type MushafVerse } from '../../lib/quranReader';
 import { About, Ayah, Cross, Tick, useAyaatOf } from './KnowASurah';
+import { ReportQuestion } from './ReportQuestion';
+import { onWithdrawnChange, withdrawnTexts } from '../../lib/withdrawnStore';
 import k from './KnowASurah.module.css';
 import s from './FamilyGame.module.css';
 
@@ -124,6 +126,7 @@ function Hands({ game, verses, act }: { game: Game; verses: Map<number, MushafVe
     {stage === 'answer' && <>
       <p className={k.right}><Tick />The answer is {g.choices.indexOf(g.q.answer) + 1}: {g.q.answer}</p>
       <AyahFor g={g} verses={verses} />
+      <ReportQuestion surah={g.entry.surah} q={g.q} />
       <section aria-labelledby="fg-got">
         <h3 id="fg-got" className={s.label}>Who got it? Tap each name</h3>
         <ChipGroup label="Who got it">
@@ -163,6 +166,7 @@ function Climb({ game, verses, act }: { game: Game; verses: Map<number, MushafVe
     {c.locked && <>
       {right ? <p className={k.right}><Tick />That&apos;s right.</p> : <p className={k.wrong}><Cross />The answer is {g.q.answer}.</p>}
       <AyahFor g={g} verses={verses} />
+      <ReportQuestion surah={g.entry.surah} q={g.q} />
       {!right && <p className={k.intro}>{c.reached ? `The climb ends at safe step ${c.reached}.` : 'The climb ends here.'}</p>}
       <Button block className={k.button} onClick={() => act({ type: 'nextStep' })}>{c.reached !== null ? 'See how far you climbed' : 'Next step'}</Button>
     </>}
@@ -189,6 +193,8 @@ export function FamilyNight({ setup, load = readerContent, language = 'en', rand
 }) {
   const [game, setGame] = useState<Game>(() => newGame(setup.players, setup.surah, random));
   const [ending, setEnding] = useState(false);
+  // QUESTION-REPORT: a question withdrawn mid-night leaves the ones still to come.
+  useEffect(() => onWithdrawnChange(() => setGame((now) => withoutWithdrawn(now, withdrawnTexts(), random))), [random]);
   const entry = knownSurah(setup.surah)!;
   const entries = useMemo(() => [...new Map([entry, ...game.hands.map((g) => g.entry), ...game.climb.map((g) => g.entry)].map((e) => [e.surah, e])).values()], [entry, game.hands, game.climb]);
   const { reads, bySurah } = useAyaatOf(entries, language, load);

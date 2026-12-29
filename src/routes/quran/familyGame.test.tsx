@@ -117,6 +117,25 @@ describe('FAMILY-GAME: the night', () => {
     expect(screen.queryByRole('button', { name: 'Show the ayah' })).toBeNull();
   });
 
+  it('QUESTION-REPORT: "Something wrong with this question?" on the answer, and a question withdrawn mid-night never comes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { setWithdrawnTexts } = await import('../../lib/withdrawnStore');
+    routed(<FamilyNight setup={{ players: playersFrom(['A', 'B']), surah: surah.surah }} load={load} random={seeded()} onAgain={() => undefined} />);
+    while (screen.queryByRole('button', { name: 'Next ayah' })) await user.click(screen.getByRole('button', { name: 'Next ayah' }));
+    await user.click(screen.getByRole('button', { name: 'Show your hands' }));
+    await user.click(screen.getByRole('button', { name: 'Hands ready? 3, 2, 1' }));
+    await seconds(4);
+    expect(screen.getByRole('button', { name: 'Something wrong with this question?' })).toBeTruthy();
+    // An admin withdraws the second question while the first is on screen.
+    const { questionsFor } = await import('../../lib/familyGame');
+    const second = questionsFor(surah.surah, seeded()).hands[1]!.q.question;
+    await act(async () => { setWithdrawnTexts(new Set([second])); });
+    await user.click(screen.getByRole('button', { name: 'Next question' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(second);
+    await act(async () => { setWithdrawnTexts(new Set()); });
+  });
+
   it('going back asks "End the game?" first; Keep playing stays where they were', async () => {
     const user = userEvent.setup();
     routed(<FamilyGamePage load={load} random={seeded()} />);

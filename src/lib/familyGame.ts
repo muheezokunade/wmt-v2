@@ -99,6 +99,27 @@ export function newGame(players: Player[], surah: number, random: () => number =
   };
 }
 
+/**
+ * QUESTION-REPORT: a question an admin withdraws while a night is under way leaves the questions still to come. The one on
+ * screen, and those already played, stay as they were. The climb is topped up to seven from approved questions not yet used
+ * tonight; Show your hands just has one fewer.
+ */
+export function withoutWithdrawn(game: Game, gone: ReadonlySet<string>, random: () => number = Math.random): Game {
+  if (!gone.size || game.phase === 'end') return game;
+  const handsFrom = game.phase === 'learn' ? 0 : game.phase === 'hands' ? game.handsState.index + 1 : game.hands.length;
+  const climbFrom = game.phase === 'climb' ? game.climbState.step + 1 : 0;
+  const keep = (list: GameQuestion[], from: number) => [...list.slice(0, from), ...list.slice(from).filter((g) => !gone.has(g.q.question))];
+  const hands = keep(game.hands, handsFrom);
+  let climb = keep(game.climb, climbFrom);
+  if (hands.length === game.hands.length && climb.length === game.climb.length) return game;
+  const used = new Set([...hands, ...climb, ...game.hands, ...game.climb].map((g) => key(g.entry.surah, g.q)));
+  const spare = shuffled(shownSurahs().flatMap((e) => e.questions.map((q) => ({ entry: e, q }))), random)
+    .filter((x) => !gone.has(x.q.question) && !used.has(key(x.entry.surah, x.q)));
+  climb = [...climb, ...spare.slice(0, Math.max(0, CLIMB_STEPS - climb.length)).map((x) => ({ ...x, choices: choicesFor(x.q, random) }))];
+  // On the last question of Show your hands with nothing left after it, Next goes on to the climb as usual.
+  return { ...game, hands, climb };
+}
+
 /** "Yusuf, read this one aloud": round the names, one ayah each. */
 export const readerFor = (game: Pick<Game, 'players'>, ayah: number) => game.players[ayah % game.players.length]!;
 

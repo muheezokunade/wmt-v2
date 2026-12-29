@@ -143,3 +143,26 @@ describe('FAMILY-GAME: the end', () => {
       .toEqual(['Aisha 30', 'Yusuf 10', 'Yusuf 10', 'Bilal 0']);
   });
 });
+
+describe('FAMILY-GAME with QUESTION-REPORT: withdrawn mid-night', () => {
+  it('leaves the questions still to come; the one on screen and those played stay; the climb is topped up to seven', async () => {
+    const { withoutWithdrawn } = await import('./familyGame');
+    let g = toHands(newGame(playersFrom(['A', 'B']), surah.surah, seeded()));
+    const onScreen = g.hands[0]!.q.question, later = g.hands[1]!.q.question, climbing = g.climb[2]!.q.question;
+    g = withoutWithdrawn(g, new Set([onScreen, later, climbing]), seeded(5));
+    expect(g.hands[0]!.q.question).toBe(onScreen);
+    expect(g.hands.map((x) => x.q.question)).not.toContain(later);
+    expect(g.climb.map((x) => x.q.question)).not.toContain(climbing);
+    expect(g.climb).toHaveLength(CLIMB_STEPS);
+    const all = [...g.hands, ...g.climb].map((x) => `${x.entry.surah}:${x.q.question}`);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('nothing withdrawn, or the night over: unchanged', async () => {
+    const { withoutWithdrawn } = await import('./familyGame');
+    const g = newGame(playersFrom(['A', 'B']), surah.surah, seeded());
+    expect(withoutWithdrawn(g, new Set())).toBe(g);
+    const over = { ...g, phase: 'end' as const };
+    expect(withoutWithdrawn(over, new Set([g.climb[0]!.q.question]))).toBe(over);
+  });
+});
