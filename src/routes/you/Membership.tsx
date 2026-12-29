@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, Hero, HoldButton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { groupWord, useSpace } from '../../app/space';
+import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import {
   cancelMembership,
@@ -30,7 +31,7 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
-import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from '../../lib/membershipWords';
+import { SENT_ALREADY, accessTo, cardExpiry, cardName, dueOn, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
@@ -77,6 +78,8 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const queryClient = useQueryClient();
   const membership = useMembership(space.id, userId);
+  // PAID-UP-TO: the last paid day goes by the group's own lock (11pm until it's read).
+  const lock = useSpaceRules(space.id).data?.lockTime;
   const timeZone = useProfile(userId).data?.time_zone ?? 'Africa/Lagos';
   const [phase, setPhase] = useState<Phase>('idle');
   // PAY-08 (audit, 6 Dec): after "Paystack says it's paid", keep checking (verify again and reload)
@@ -105,7 +108,7 @@ export function Component() {
   const owed: { months: number; amount_kobo: number } | null =
     chosen ?? (plansOn ? choices?.next ?? choices?.mine ?? null : null) ?? (m?.plan ? { months: 1, amount_kobo: m.plan.amount_kobo } : null);
   // What the words name is what's paid next: the plan being chosen, else theirs.
-  const { word, line, big } = exempt ? { word: '', line: '' } : membershipStatus(m, owed, Date.now(), timeZone);
+  const { word, line, big } = exempt ? { word: '', line: '' } : membershipStatus(m, owed, Date.now(), timeZone, lock);
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
   // PAY-06: cancel, saying first when access ends.
@@ -273,7 +276,7 @@ export function Component() {
         : phase === 'confirming'
           ? 'Confirming your payment with Paystack…'
           : phase === 'done'
-            ? `Payment received. ${sub?.current_period_end ? `You're paid up to ${paidUpTo(sub.current_period_end)}.` : ''}`
+            ? `Payment received. ${sub?.current_period_end ? `You're paid up to ${paidUpTo(sub.current_period_end, lock)}.` : ''}`
             : phase === 'closed'
               // Not once it has landed: the page then says what they're paid up to.
               ? canPay ? `Payment not finished. Pay whenever you’re ready. ${SENT_ALREADY}` : null
@@ -332,7 +335,7 @@ export function Component() {
               value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
             {/* M-52: what they pay, what it covers and that it isn't refunded, at reading size above the button. */}
             <div className={own.terms} aria-live="polite">
-              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days).map((words) => <p key={words}>{words}</p>)}
+              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days, lock).map((words) => <p key={words}>{words}</p>)}
             </div>
             <div className={`${s.actions} ${s.payChoice}`}>
               {unsure && <p className={own.unsure} role="status">{notice}</p>}
@@ -344,7 +347,7 @@ export function Component() {
           </section>
         )}
         {!choosing && canPay && (sub?.status === 'trialing' || m?.freeUntil) && owed && (
-          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days).map((words) => <p key={words}>{words}</p>)}</div>
+          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days, lock).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
         {notice && !unsure && (
@@ -362,7 +365,7 @@ export function Component() {
           <section className={`${s.section} ${look.card}`} aria-labelledby="next-h">
             <h2 id="next-h">Next payment</h2>
             <p className={s.help}>
-              {naira(owed.amount_kobo)}{plansOn && choices?.next ? ` for ${planName(choices.next.months).toLowerCase()}` : ''} on {longDate(sub.next_charge_at)}
+              {naira(owed.amount_kobo)}{plansOn && choices?.next ? ` for ${planName(choices.next.months).toLowerCase()}` : ''} {dueOn(sub.next_charge_at, lock)}
               {m.card?.last4 ? `, from your ${cardName(m.card)}.` : ". You'll get a link to pay the day before."}
             </p>
             {/* D-20: a renewal due within a week can be given more time by the owner. */}
@@ -440,7 +443,7 @@ export function Component() {
             <h2 id="cancel-h">{cancelPhase === 'asking' || cancelPhase === 'cancelling' ? 'Cancel your membership?' : 'Cancel membership'}</h2>
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
-                Cancelled. Your access runs to {accessTo(quote.access_until, !onTrial(quote))}, and nothing more will be charged.
+                Cancelled. Your access runs to {accessTo(quote.access_until, !onTrial(quote), undefined, lock)}, and nothing more will be charged.
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
@@ -449,7 +452,7 @@ export function Component() {
                       (private.exit_quote and cancel_membership), and two things to try first. */}
                   <h3 id="exit-if" className={own.leaveTitle}>If you cancel</h3>
                   <ul className={own.leaveRows} aria-labelledby="exit-if">
-                    <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote))}</span></span></li>
+                    <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote), undefined, lock)}</span></span></li>
                     <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
                     {onTrial(quote)
                       ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : `You're in your ${m?.plan?.trial_days ? `${m.plan.trial_days} days` : 'free days'}`}</span></span></li>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchPrayerTimes, inZone, isFriday, prayersFor, toHours } from './prayer';
+import { fetchPrayerTimes, inZone, isFriday, lastKnownTimes, prayerPlaceKey, prayersFor, toHours } from './prayer';
 
 beforeEach(() => window.localStorage.clear());
 
@@ -41,6 +41,19 @@ describe('prayer times (G-17)', () => {
     const tomorrow = ok({ Fajr: '05:30', Dhuhr: '12:36', Asr: '15:59', Maghrib: '18:30', Isha: '19:40' });
     expect(await fetchPrayerTimes(LAGOS, '2026-12-04', tomorrow as unknown as typeof fetch)).toMatchObject({ fajr: '05:30' });
     expect(tomorrow).toHaveBeenCalledOnce();
+  });
+
+  it('PRAYER-STILL: keeps the last times for the same place only, from any day, to put Today in order', async () => {
+    expect(lastKnownTimes(LAGOS)).toBeNull();   // a new phone: none
+    await fetchPrayerTimes(LAGOS, '2026-12-03', ok({ Fajr: '05:29', Dhuhr: '12:36', Asr: '15:59', Maghrib: '18:29', Isha: '19:39' }) as unknown as typeof fetch);
+    expect(lastKnownTimes(LAGOS)).toMatchObject({ day: '2026-12-03', fajr: '05:29', isha: '19:39', stale: true });
+    expect(lastKnownTimes({ ...LAGOS, city: ' lagos ' })).not.toBeNull();   // the same place, however it's typed
+    expect(lastKnownTimes({ ...LAGOS, method: 2 })).toBeNull();            // another method is another place's times
+    expect(lastKnownTimes({ city: 'Abuja', country: 'Nigeria', method: 3 })).toBeNull();
+    expect(lastKnownTimes({ ...LAGOS, lat: 6.52, lng: 3.38 })).toBeNull();  // a position isn't the city
+    expect(lastKnownTimes(null)).toBeNull();
+    expect(prayerPlaceKey(null)).toBeNull();
+    expect(prayerPlaceKey({ ...LAGOS, lat: 6.5244, lng: 3.3792 })).toBe('@6.52,3.38|3');
   });
 
   it('turns a time into hours', () => {
