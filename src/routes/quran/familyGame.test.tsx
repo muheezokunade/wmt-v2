@@ -35,7 +35,7 @@ describe('FAMILY-GAME: setting up', () => {
     for (let i = 0; i < 6; i += 1) await user.click(screen.getByRole('button', { name: 'Add a name' }));
     expect(screen.getAllByRole('textbox')).toHaveLength(8);
     expect(screen.queryByRole('button', { name: 'Add a name' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Take out player 8' }));
+    await user.click(screen.getByRole('button', { name: 'Remove player 8' }));
     await user.type(screen.getByRole('textbox', { name: "Player 1's name" }), 'Yusuf');
     await user.type(screen.getByRole('textbox', { name: "Player 3's name" }), 'Yusuf');
     expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true);
@@ -95,7 +95,7 @@ describe('FAMILY-GAME: the night', () => {
     setItem.mockRestore(); fetch.mockRestore();
   });
 
-  it('the climb\'s helps: once each, and Call a family counts down 60 seconds', async () => {
+  it('the climb\'s helps: once each, and Call another family counts down 60 seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     routed(<FamilyNight setup={{ players: playersFrom(['A', 'B']), surah: surah.surah }} load={load} random={seeded()} onAgain={() => undefined} />);
@@ -106,13 +106,13 @@ describe('FAMILY-GAME: the night', () => {
       await seconds(4);
       await user.click(screen.getByRole('button', { name: i < 3 ? 'Next question' : 'On to the climb' }));
     }
-    await user.click(screen.getByRole('button', { name: 'Call a family' }));
+    await user.click(screen.getByRole('button', { name: 'Call another family' }));
     expect(screen.getByRole('timer').textContent).toMatch(/60 seconds/);
     await seconds(10);
     expect(screen.getByRole('timer').textContent).toMatch(/50 seconds/);
     await seconds(51);
     expect(screen.queryByRole('timer')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Call a family' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Call another family' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Show the ayah' }));
     expect(screen.queryByRole('button', { name: 'Show the ayah' })).toBeNull();
   });

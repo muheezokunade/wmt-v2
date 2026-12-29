@@ -44,7 +44,7 @@ export function FamilySetup({ onStart, names }: { onStart: (setup: GameSetup) =>
           {typed.map((name, i) => <div key={i} className={s.nameRow}>
             <input className={s.input} aria-label={`Player ${i + 1}'s name`} placeholder={`Player ${i + 1}`} maxLength={24} autoComplete="off"
               value={name} onChange={(e) => setTyped((t) => t.map((v, j) => j === i ? e.target.value : v))} />
-            {typed.length > MIN_PLAYERS && <TextButton aria-label={`Take out player ${i + 1}`} onClick={() => setTyped((t) => t.filter((_, j) => j !== i))}>Take out</TextButton>}
+            {typed.length > MIN_PLAYERS && <TextButton aria-label={`Remove player ${i + 1}`} onClick={() => setTyped((t) => t.filter((_, j) => j !== i))}>Remove</TextButton>}
           </div>)}
         </div>
         {typed.length < MAX_PLAYERS && <TextButton className={s.add} onClick={() => setTyped((t) => [...t, ''])}>Add a name</TextButton>}
@@ -140,7 +140,7 @@ function Hands({ game, verses, act }: { game: Game; verses: Map<number, MushafVe
   </section>;
 }
 
-const HELP_WORDS: Record<Help, string> = { remove: 'Remove two', ayah: 'Show the ayah', call: 'Call a family' };
+const HELP_WORDS: Record<Help, string> = { remove: 'Remove two', ayah: 'Show the ayah', call: 'Call another family' };
 
 function Climb({ game, verses, act }: { game: Game; verses: Map<number, MushafVerse>; act: (a: Action) => void }) {
   const c = game.climbState, g = game.climb[c.step]!;
@@ -155,7 +155,7 @@ function Climb({ game, verses, act }: { game: Game; verses: Map<number, MushafVe
     <p className={k.count}>The climb · Step {c.step + 1} of {CLIMB_STEPS}{(SAFE_STEPS as readonly number[]).includes(c.step + 1) ? ' · a safe step' : ''} · {g.entry.name}</p>
     <h2 id="fg-climb" className={s.big}>{g.q.question}</h2>
     <Choices g={g} picked={c.picked} removed={c.removed} reveal={c.locked} onPick={(choice) => act({ type: 'pick', choice })} />
-    {c.calling && <p className={s.call} role="timer" aria-live="polite">Call a family: {call} seconds
+    {c.calling && <p className={s.call} role="timer" aria-live="polite">Call another family: {call} seconds
       <TextButton onClick={() => act({ type: 'endCall' })}>Done</TextButton></p>}
     {c.ayahShown && !c.locked && <AyahFor g={g} verses={verses} />}
     {!c.locked && <>

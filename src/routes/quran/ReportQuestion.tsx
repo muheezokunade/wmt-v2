@@ -34,7 +34,7 @@ export function ReportQuestion({ surah, q }: { surah: number; q: SurahQuestion }
         <label className={s.label} htmlFor="report-note">A note, if you like</label>
         <textarea id="report-note" className={s.note} maxLength={NOTE_MAX} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         <p className={s.count} aria-live="polite">{note.length} of {NOTE_MAX}</p>
-        {state === 'failed' && <p className={s.failed} role="alert">That didn’t send. Try again.</p>}
+        {state === 'failed' && <p className={s.failed} role="alert">That didn’t send. Your words are still here. Try again.</p>}
         <Button block disabled={!choice || state === 'sending'} onClick={() => {
           if (!choice) return;
           setState('sending');

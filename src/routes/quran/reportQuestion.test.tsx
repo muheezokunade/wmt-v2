@@ -63,8 +63,12 @@ describe('QUESTION-REPORT: the sheet', () => {
     await user.click(screen.getByRole('button', { name: knownSurah(103)!.questions[0]!.answer }));
     await user.click(screen.getByRole('button', { name: 'Something wrong with this question?' }));
     await user.click(screen.getByRole('radio', { name: 'Something else' }));
+    await user.type(screen.getByRole('textbox', { name: 'A note, if you like' }), 'Kept');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText('That didn’t send. Try again.')).toBeTruthy();
+    expect(await screen.findByText('That didn’t send. Your words are still here. Try again.')).toBeTruthy();
+    // Their choice and note are still there (Reviewer 14:31).
+    expect(screen.getByRole('radio', { name: 'Something else' }).getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByRole('textbox', { name: 'A note, if you like' }) as HTMLTextAreaElement).value).toBe('Kept');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('Thank you. We’ll look at it.')).toBeTruthy();
   });

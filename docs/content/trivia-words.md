@@ -63,7 +63,7 @@ off and go live only with his yes, after 11 January.
 - A note, if you like
 - {n} of 500
 - Send, or while sending: Sending…
-- That didn't send. Try again.
+- That didn't send. Your words are still here. Try again.
 - Cancel
 
 ### After sending
@@ -99,7 +99,7 @@ off and go live only with his yes, after 11 January.
 - Title: Family Qur'an night · under it: Know a surah
 - One phone, read out loud: learn a surah together, show your hands, then climb as a family. About 15 minutes.
 - Who's playing?
-- Each box: Player {n} (*Player {n}'s name*), with Take out (*Take out player {n}*) when there are more than two
+- Each box: Player {n} (*Player {n}'s name*), with Remove (*Remove player {n}*) when there are more than two
 - Add a name
 - Names are only for tonight. Nothing about the game is kept.
 - Tonight's surah · {each surah's name}
@@ -131,9 +131,9 @@ off and go live only with his yes, after 11 January.
 - {the question} · its numbered choices
 - Agree together, then:
 - That's our final answer
-- *Helps, once each*: Remove two · Show the ayah · Call a family
+- *Helps, once each*: Remove two · Show the ayah · Call another family
 - A choice taken away: *{n}, taken away*
-- Call a family: {60 … 1} seconds · Done
+- Call another family: {60 … 1} seconds · Done
 - That's right. or The answer is {answer}.
 - {its ayah and explanation}
 - Something wrong with this question?
@@ -142,7 +142,7 @@ off and go live only with his yes, after 11 January.
 
 ### The end
 - The top! Maa shaa Allaah
-- Your family reached step {3 to 6} of 7
+- Your family reached step {3 or 5} of 7 (a climb always falls back to a safe step)
 - You learned {surah} together (a family that slipped before step 3, or ended early)
 - Tonight's points · {each name}, {points}, highest first
 - Play again
