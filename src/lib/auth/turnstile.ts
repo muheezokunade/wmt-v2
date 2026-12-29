@@ -205,17 +205,23 @@ export async function captchaToken(action = 'sign-in-code'): Promise<string | un
     }
     w.ready = null;
     return new Promise<string>((resolve, reject) => {
+      let hung = 0;
+      const stop = () => {
+        window.clearTimeout(timer);
+        window.clearTimeout(hung);
+      };
       const timer = window.setTimeout(() => {
+        stop();
         w.waiters = w.waiters.filter((x) => x !== waiter);
         reject(new Error('turnstile: timed out'));
       }, WAIT_MS);
       const waiter: Waiter = {
         resolve: (token) => {
-          window.clearTimeout(timer);
+          stop();
           resolve(token);
         },
         reject: (error) => {
-          window.clearTimeout(timer);
+          stop();
           reject(error);
         },
       };
@@ -223,6 +229,11 @@ export async function captchaToken(action = 'sign-in-code'): Promise<string | un
       // CODE-WAIT (Muheez, 29 Dec: "sending" for about 40 seconds): a reset here threw away the check that was already
       // running and began again from nothing. Ask for a new one only when none is running, or it has hung.
       if (w.since === null || (!w.asking && Date.now() - w.since > STUCK_MS)) checkAgain(w);
+      // The check may hang after the tap too (Claude 4's read): ask once more when it has run too long, instead of waiting it out.
+      const since = w.since ?? Date.now();
+      hung = window.setTimeout(() => {
+        if (warm === w && w.since === since && !w.asking) checkAgain(w);
+      }, Math.max(0, since + STUCK_MS - Date.now()));
     });
   }
   const api = await loadTurnstile();
