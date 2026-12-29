@@ -30,7 +30,7 @@ python3 -I scripts/perf/report.py scripts/perf/out
 |---|---|
 | `run.sh`, `all.sh` | Build the database, seed it, time it, write the CSV |
 | `cron-record.sql` | Keeps `cron.schedule`'s jobs in `cron.job` on a plain Postgres, so the jobs are timed too |
-| `seed.sql` | `-v members=N` made-up members: about nine to a family (a family holds 10), 1.5 saved places each, four monthly goals of five actions, the five prayers, 90 closed days with every tick, today half ticked, ten newcomers waiting for a family, January's season, Goal-Setting Night's registrations. The clock is Wednesday 20 January 2027, 21:00 Lagos |
+| `seed.sql` | `-v members=N` made-up members (each day's results written one member at a time, triggers on, as the close does): about nine to a family (a family holds 10), 1.5 saved places each, four monthly goals of five actions, the five prayers, 90 closed days with every tick, today half ticked, ten newcomers waiting for a family, January's season, Goal-Setting Night's registrations. The clock is Wednesday 20 January 2027, 21:00 Lagos |
 | `time.sql` | Every public function a signed-in person may run, as the member and as the owner, and every job at 23:05. Three runs each, each rolled back, 120 s at most |
 | `overrides.sql` | Real arguments for the calls that made-up ones can't get past (ticking, goals, family and pause changes, undo…) |
 | `report.py` | The tables from the CSVs |

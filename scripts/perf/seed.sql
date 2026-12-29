@@ -101,21 +101,26 @@ select set_config('wmt.test_now', '2027-01-20 20:30+01', false);
 insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
 select space, task, member, date '2027-01-20', true, '2027-01-20 20:00+01', gen_random_uuid()
 from actions where month = date '2027-01-01' and n % 2 = 0 and ((g - 1) * 5 + a) <= 5;
--- The closed days' results, as the close leaves them. Its triggers (family XP, the lock mark) are off here, and the
--- lock marks are written straight after: the close's own cost is timed with the jobs, not here.
+-- The closed days' results, one member at a time, as the close writes them (Reviewer, #830 29 Dec 17:23): their triggers
+-- run as they do at night, so a family that all met gets its XP once, from its last member, and each day gets its lock mark.
+-- (Written in one statement, every row's trigger saw the whole family met and awarded XP again: 18 ms a row, not real.)
+do $$
+declare d date; r record;
+begin
+  for i in reverse 90..1 loop
+    d := date '2027-01-20' - i;
+    perform set_config('wmt.test_now', (d + 1)::text || ' 00:05+01', true);
+    for r in select c.space, c.member, c.n from cohort c order by c.n loop
+      insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, closed_at)
+      values (r.space, r.member, d,
+              (case when r.n % 10 = 0 and i % 10 = 0 then 'missed' else 'met' end)::public.day_status, 10,
+              case when r.n % 10 = 0 and i % 10 = 0 then 3 else 8 end,
+              case when r.n % 10 = 0 and i % 10 = 0 then 30 else 80 end,
+              (d + time '23:00') at time zone 'Africa/Lagos');
+    end loop;
+  end loop;
+end $$;
 select set_config('wmt.test_now', '2027-01-20 21:00+01', false);
-set session_replication_role = replica;
-insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, closed_at)
-select c.space, c.member, date '2027-01-20' - i,
-       (case when c.n % 10 = 0 and i % 10 = 0 then 'missed' else 'met' end)::public.day_status, 10,
-       case when c.n % 10 = 0 and i % 10 = 0 then 3 else 8 end,
-       case when c.n % 10 = 0 and i % 10 = 0 then 30 else 80 end,
-       ((date '2027-01-20' - i) + time '23:00') at time zone 'Africa/Lagos'
-from cohort c cross join generate_series(1, 90) i;
-insert into private.day_lock_marks (space_id, user_id, day, lock_at)
-select space_id, user_id, day, (day + time '23:00') at time zone 'Africa/Lagos' from public.day_results
-on conflict do nothing;
-set session_replication_role = origin;
 insert into public.member_stats (space_id, user_id, coins, xp, streak, best_streak, last_closed_day)
 select space, member, 120, 900, case when n % 10 = 0 then 9 else 90 end, 90, date '2027-01-19' from cohort
 on conflict (space_id, user_id) do update set coins = excluded.coins, xp = excluded.xp, streak = excluded.streak,
