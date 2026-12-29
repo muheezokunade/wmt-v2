@@ -4,8 +4,9 @@
 .names { display: grid; gap: 8px; margin-top: 12px; }
 .input {
   width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px;
-  border: 1px solid var(--field-border); border-radius: var(--radius-button);
-  background-color: var(--surface); color: var(--ink); font: inherit; font-size: 1rem;
+  /* Shades, not lines (Reviewer c840, 7). The focus ring stays. */
+  border: 0; border-radius: var(--radius-button);
+  background-color: var(--know-shade); color: var(--ink); font: inherit; font-size: 1rem;
 }
 .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .note { margin: 8px 0 0; font-size: var(--fs-small); color: var(--ink-muted); }
@@ -17,19 +18,24 @@
 .round { display: grid; gap: .75rem; }
 .choices { list-style: none; margin: 0; padding: 0; }
 .choice { width: 100%; border-radius: 18px; background: var(--know-shade); font-size: 1.0625rem; }
-.choice[data-state="picked"] { outline: 2px solid var(--ink); outline-offset: -2px; }
+.choice[data-state="picked"] { background: color-mix(in srgb, var(--ink) 16%, var(--know-shade)); font-weight: 600; }
 .choice[data-gone] { opacity: .35; }
 .number {
   flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
   background: var(--surface); font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .countdown { margin: 1.5rem 0; text-align: center; font-size: 4.5rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.steps { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .steps li {
   display: grid; place-items: center; height: 2.25rem; border-radius: 12px; background: var(--know-shade);
   font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-muted);
 }
-.steps li[data-safe] { box-shadow: inset 0 0 0 2px var(--accent); }
+.steps li { position: relative; }
+/* A safe step: a small dot under it, not a line round it. */
+.steps li[data-safe]::after {
+  content: ''; position: absolute; left: 50%; bottom: -8px; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent); transform: translateX(-50%);
+}
 .steps li[data-done] { color: var(--ink); }
 .steps li[data-now] { background: var(--ink); color: var(--surface); }
 .helps { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }

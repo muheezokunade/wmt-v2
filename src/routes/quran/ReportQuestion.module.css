@@ -4,7 +4,7 @@
 .label { display: block; margin: 1rem 0 .5rem; font-size: .8125rem; font-weight: 700; color: var(--ink-muted); }
 .note {
   width: 100%; box-sizing: border-box; min-height: 96px; padding: 12px 14px; resize: none;
-  border: 1px solid var(--field-border); border-radius: var(--radius-button); background-color: var(--surface);
+  border: 0; border-radius: var(--radius-button); background-color: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink); font: inherit; font-size: .9375rem; line-height: 1.375rem;
 }
 .note:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

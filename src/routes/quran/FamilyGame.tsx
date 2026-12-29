@@ -150,7 +150,7 @@ function Climb({ game, verses, act }: { game: Game; verses: Map<number, MushafVe
   return <section className={s.round} aria-labelledby="fg-climb">
     <ol className={s.steps} aria-label={`Step ${c.step + 1} of ${CLIMB_STEPS}`}>
       {Array.from({ length: CLIMB_STEPS }, (_, i) => <li key={i} data-now={i === c.step || undefined} data-done={i < c.step || undefined}
-        data-safe={(SAFE_STEPS as readonly number[]).includes(i + 1) || undefined}>{i + 1}</li>)}
+        data-safe={(SAFE_STEPS as readonly number[]).includes(i + 1) || undefined}>{i + 1}{(SAFE_STEPS as readonly number[]).includes(i + 1) && <span className={k.srOnly}>, a safe step</span>}</li>)}
     </ol>
     <p className={k.count}>The climb · Step {c.step + 1} of {CLIMB_STEPS}{(SAFE_STEPS as readonly number[]).includes(c.step + 1) ? ' · a safe step' : ''} · {g.entry.name}</p>
     <h2 id="fg-climb" className={s.big}>{g.q.question}</h2>
