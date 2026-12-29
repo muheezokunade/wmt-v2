@@ -15,6 +15,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/events/:key?', lazy: () => import('../routes/dev/EventPreview') },
   { path: '/dev/admin-events', lazy: () => import('../routes/dev/AdminEventsPreview') },
   { path: '/dev/admin-sign-ups', lazy: () => import('../routes/dev/SignUpsPreview') },
+  { path: '/dev/admin-questions', lazy: () => import('../routes/dev/QuestionReportsPreview') },
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/signed-up', lazy: () => import('../routes/dev/SignedUpPreview') }, // ADMIN-SIGNUPS (?none for an empty list)

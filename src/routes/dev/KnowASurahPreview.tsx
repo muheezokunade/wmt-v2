@@ -3,6 +3,7 @@ import { knownSurah } from '../../lib/knowASurah';
 import type { readerContent } from '../../lib/quranReader';
 import { KnowASurah, KnowASurahList, PractiseList, PractiseQuiz, ReturnQuiz } from '../quran/KnowASurah';
 import { practiseItems } from '../../lib/practise';
+import { ReportSendContext } from '../quran/ReportQuestion';
 
 // KNOW-A-SURAH's preview, whatever the switch: the approved words, and clearly marked stand-ins where the Worker's
 // ayaat and translations go (no Qur'an text in the repo).
@@ -15,7 +16,14 @@ const load: typeof readerContent = async <T,>(path: string) => {
   }))) } as T;
 };
 
+/** QUESTION-REPORT: the sheet sends nothing here. ?already shows the one-open-report answer. */
 export function Component() {
+  const [q0] = useSearchParams();
+  const reply = q0.has('already') ? 'already' as const : 'sent' as const;
+  return <ReportSendContext.Provider value={async () => reply}><Page /></ReportSendContext.Provider>;
+}
+
+function Page() {
   const { surah } = useParams();
   const [q] = useSearchParams();
   // KNOW-AGAIN: /dev/know?again shows the list's line; /dev/know/again, three made-up questions coming back.
