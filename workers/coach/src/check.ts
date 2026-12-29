@@ -66,19 +66,6 @@ const littleSleep = (text: string): boolean => {
 };
 const harms = (text: string) => HARM.some((sign) => sign.test(plain(text))) || littleSleep(text);
 
-/**
- * WMT gives every member the five daily prayers to tick. An action that only repeats one of them ("Pray Fajr", "Pray Zuhr on your
- * break") would ask for the same prayer twice, so it's left out of the plan. Anything that adds to the prayer is their own habit and
- * stays: the masjid, with others, early, on time, witr, extra prayers, waking for it. So only a name with nothing else in it counts.
- * Members write in Yoruba and Hausa too ("Kirun Subhi", "Yi sallar Asuba"). A word we aren't sure of goes through: a prayer named
- * twice is a small fault, a good action thrown away is a bigger one.
- */
-const PRAYER = "(?:fajr|subhi?|asuba|zuhri?|dhuhr|zuhur|azahar|asri?|la'?asar|maghrib|magh?riba?|magariba|isha'?[ai]?|jumu'?ah|jumm?ah)";
-const FIVE = `(?:(?:a|any|all|of|my|your|the|each|every|five|5|daily|obligatory|fard) )*(?:${PRAYER}(?:(?:,| and|, and| &) (?:the )?${PRAYER})*(?: (?:prayers?|sala[ht]s?))?|sallar (?:asuba|azahar|la'?asar|magariba|isha'?i?)|prayers?|sala[ht]s?|(?:five|5) times)`;
-const PLAIN_WHEN = "(?:every ?day|each day|daily|lojoojumo|kullum|a day|today|every (?:morning|night|evening)|in the (?:morning|evening|afternoon)|at night|at (?:home|work|school|lunch|noon)|(?:at|on|in|during) (?:(?:my|your|the|a) )?(?:lunch )?break(?: time)?|(?:when|after|as soon as) (?:i|you) wake(?: up)?|after waking(?: up)?|before (?:work|bed|sleep|sleeping|school))";
-const BUILT_IN = new RegExp(`^(?:(?:pray|ki ?run|ki irun|yi salla[rh]?|yi|perform|observe|offer|say|do|keep|keep up|complete|tick|don't miss|do not miss|never miss) )?${FIVE}(?:,? ${PLAIN_WHEN})*$`);
-const builtIn = (title: string): boolean => BUILT_IN.test(low(title).normalize('NFD').replace(/\p{M}/gu, ''));
-
 /** An amount an action's name may hold without the member having typed it, and the most it can be. */
 const AMOUNT = /\b(\d{1,3}(?:,\d{3})+|\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) ?-?(?:more |quiet |short |slow )?(minutes?|mins?|pages?|ayahs?|ayat|ayaat|times?|reps?|repetitions?)\b/gi;
 const MOST: Array<[RegExp, number]> = [[/^min/, 60], [/^page/, 20], [/^aya/, 20], [/^(time|rep)/, 33]];
@@ -157,8 +144,6 @@ export function check(raw: unknown, heard: string): Checked {
     if (typeof a.title !== 'string' || typeof a.reason !== 'string') return no('shape');
     const title = plain(a.title).replace(/\.$/, '');
     const reason = plain(a.reason);
-    // Never shown, so nothing else about it matters. The rest of the plan stands.
-    if (builtIn(title)) continue;
     if (title.length < 2 || reason.length < 3) return no('shape');
     // "Pray the sunnah before Fajr" is their own habit when they named it. In a sentence it would be a ruling.
     const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title) ?? words(reason, 200);
@@ -188,6 +173,5 @@ export function check(raw: unknown, heard: string): Checked {
     if (actions.some((other) => low(other.title) === low(title))) continue;
     actions.push({ title, reason, schedule: days?.length === 7 ? 'daily' : a.schedule, days: days?.length === 7 ? null : days, anchor, at_time: anchor === 'at_time' ? at : null });
   }
-  if (!actions.length) return no('built_in');
   return { ok: true, reply: { kind: 'plan', say, plan: { goal, why: ownWhy(plan.why, heard), pillar: plan.pillar, actions } } };
 }

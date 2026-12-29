@@ -33,7 +33,7 @@ export function ConfirmPauseSheet({ name, label, details, similar, already, gend
    */
   already: { kind: 'covered' | 'refused' | 'replaces'; dates: string } | null;
   gender: Gender; start: string; end: string;
-  /** Their next fee date, if they pay one now and this pause moves it (by its days); null when it doesn't. */
+  /** Their next fee date, if they pay one now; it moves by the pause's days. */
   feeDate: string | null;
   /** How many actions they ticked today and yesterday; null until it's known. */
   ticks: MemberTicks | null;

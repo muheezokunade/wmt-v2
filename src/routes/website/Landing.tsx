@@ -7,7 +7,6 @@ import { signedInHere } from '../../lib/auth/storage';
 import { beforeLaunch, joinSoon, openingDayCame, useJoinOpen } from '../../lib/joinOpen';
 import { NOT_YET, useUpcoming } from '../../lib/publicEvents';
 import s from './Website.module.css';
-import { everyDayLine } from '../../lib/prayersApart';
 
 export function BeltProgression() {
   return (
@@ -68,7 +67,7 @@ const scenes: { title: string; sub: string; art: string; button: string; mine: [
   },
   {
     title: 'Every day counts',
-    sub: '',   // everyDayLine(), at the time the page is drawn
+    sub: 'Small tasks around your five prayers.\nTick off 80% by 11pm.',
     art: 'day',
     button: 'How it works',
     mine: null,
@@ -154,7 +153,7 @@ export function Landing() {
               {i === 0 && <SiteNav />}
               <div className={s.intro}>
                 <Heading id={'scene-' + i}>{scene.title}</Heading>
-                <p>{scene.title === 'Every day counts' ? everyDayLine() : scene.sub}</p>
+                <p>{scene.sub}</p>
               </div>
               {scene.art === 'day' && <SampleDay />}
               {scene.art === 'belt' && <BeltProgression />}

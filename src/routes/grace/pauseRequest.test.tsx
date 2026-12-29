@@ -1,6 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pauses from '../../lib/pauseRequests';
 import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
@@ -21,10 +20,7 @@ vi.mock('../../lib/pauseRequests', async (importOriginal) => {
     adminEndPause: vi.fn().mockResolvedValue({ started: true, counted: 1, kept: 1 }),
   };
 });
-afterEach(() => { vi.clearAllMocks(); vi.useRealTimers(); });
-/** Only the date is made up, so clicks and waits still run. */
-const itIs = (at: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) });
-const [LAST_MINUTE, MIDNIGHT] = ['2026-12-31T22:59:00Z', '2026-12-31T23:00:00Z']; // 11:59pm on 31 December and midnight, in Lagos
+afterEach(() => vi.clearAllMocks());
 
 const today = isoDate(new Date());
 const tomorrow = pauses.addDays(today, 1);
@@ -107,7 +103,7 @@ describe('Request a pause (PAUSE-REQUEST)', () => {
 });
 
 describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', () => {
-  const booked = (over = {}) => ({ id: 'b1', start_day: pauses.addDays(today, 9), end_day: pauses.addDays(today, 15), created_at: '2026-12-10T09:00:00Z', ...over });
+  const booked = (over = {}) => ({ id: 'b1', start_day: pauses.addDays(today, 9), end_day: pauses.addDays(today, 15), ...over });
   const openBooked = (rows: ReturnType<typeof booked>[]) => {
     const view = openPause();
     view.queryClient.setQueryData(['pause-requests', 'booked', TEST_SPACE.id], rows);
@@ -136,7 +132,7 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
   it('PAUSE-FOLLOWUPS-UI-5: an approved pause asks too, and says when the fee moves back to', async () => {
     const user = userEvent.setup();
     const start = pauses.addDays(today, 3);
-    const view = openPause([mine({ status: 'approved', effective_from: start, decided_at: LAST_MINUTE })]); // 3 days, all her actions
+    const view = openPause([mine({ status: 'approved', effective_from: start })]); // 3 days, all her actions
     view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), {
       subscription: { id: 's1', status: 'active', trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z' },
       plan: null, card: null, payments: [],
@@ -146,69 +142,6 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
     expect(ask.getByText('To pause again, you’ll need to ask an admin. Your next fee moves back from Sat 20 Mar to Wed 17 Mar.')).toBeTruthy();
     await user.click(ask.getByRole('button', { name: 'Cancel the pause' }));
     await waitFor(() => expect(pauses.cancelPauseRequest).toHaveBeenCalledWith('r1'));
-  });
-
-  const paying = {
-    subscription: { id: 's1', status: 'active', trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z' },
-    plan: null, card: null, payments: [],
-  };
-  const inFreeDays = {
-    subscription: { id: 's1', status: 'trialing', trial_ends_at: '2027-03-20T12:00:00Z', current_period_end: null, next_charge_at: null },
-    plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [],
-  };
-
-  it('PAUSE-FEE-UI-0: the words and the database go by the same date', () => {
-    const sql = readFileSync('supabase/migrations/20270222996000_pause_keeps_fee_date.sql', 'utf8');
-    expect(/select date '(\d{4}-\d{2}-\d{2})' {3}-- THE DATE/.exec(sql)?.[1]).toBe(pauses.PAUSE_FEE_RULE_FROM);
-  });
-
-  it('PAUSE-FEE-UI-1: cancelling a pause approved from midnight on, Lagos, says nothing about the fee; asked for before makes no difference', async () => {
-    const user = userEvent.setup();
-    const view = openPause([mine({ status: 'approved', effective_from: pauses.addDays(today, 3), created_at: LAST_MINUTE, decided_at: MIDNIGHT })]);
-    view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), paying);
-    await user.click(await screen.findByRole('button', { name: 'Cancel the pause' }));
-    expect(within(screen.getByRole('dialog', { name: 'Cancel this pause?' })).getByText('To pause again, you’ll need to ask an admin.')).toBeTruthy();
-  });
-
-  it('PAUSE-FEE-UI-2: a pause she booked herself before the date, cancelled after it, still says the fee moves back', async () => {
-    itIs('2027-01-05T09:00:00Z');
-    const user = userEvent.setup();
-    const view = openBooked([booked({ start_day: '2027-01-20', end_day: '2027-01-26' })]);
-    view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), paying);
-    await user.click(await screen.findByRole('button', { name: 'Cancel the pause' }));
-    expect(screen.getByRole('dialog').textContent).toContain('Your next fee moves back from Sat 20 Mar to Sat 13 Mar.');
-  });
-
-  it('PAUSE-FEE-UI-3: asking for a pause: the fee line until 11:59pm on 31 December in Lagos, and none from midnight', async () => {
-    const user = userEvent.setup();
-    itIs(LAST_MINUTE);
-    const before = openPause();
-    before.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), paying);
-    expect(await screen.findByText(/Your next fee would move from Sat 20 Mar to Sat 27 Mar\.$/)).toBeTruthy();
-    await user.click(screen.getByText('Some actions'));
-    expect(screen.getByText(/Pausing some actions doesn’t change when your fee is due\.$/)).toBeTruthy();
-    before.unmount();
-    itIs(MIDNIGHT);
-    openPause().queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), paying);
-    expect(await screen.findByText(/^Your pause ends on .+ You start again on [^.]+\.\s*$/)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/\bfee\b/);
-    await user.click(screen.getByText('Some actions'));
-    expect(document.body.textContent).not.toMatch(/\bfee\b/);
-  });
-
-  it('PAUSE-FEE-UI-4: in the free days the same words, before and after', async () => {
-    const user = userEvent.setup();
-    for (const at of [LAST_MINUTE, MIDNIGHT]) {
-      itIs(at);
-      const view = openPause([mine({ status: 'approved', start_day: '2027-01-05', end_day: '2027-01-07', effective_from: '2027-01-05', decided_at: at })]);
-      view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), inFreeDays);
-      expect(await screen.findByText(/Your 10 days would end on Sat 27 Mar instead of Sat 20 Mar\.$/)).toBeTruthy();
-      await user.click(screen.getByText('Some actions'));
-      expect(screen.getByText(/Pausing some actions doesn’t change when your fee is due\.$/)).toBeTruthy();
-      await user.click(screen.getByRole('button', { name: 'Cancel the pause' }));
-      expect(screen.getByRole('dialog').textContent).toContain('Your 10 days end on Wed 17 Mar instead of Sat 20 Mar.');
-      view.unmount();
-    }
   });
 
   it('PAUSE-FOLLOWUPS-UI-6: the fee isn’t mentioned when it won’t move', () => {
@@ -434,32 +367,11 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
   });
 
   it('PAUSE-PRAYERS-UI-3: an admin\'s own pause says the app won\'t count their prayers either', async () => {
-    itIs(LAST_MINUTE);
     const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
     const pausing = within(await screen.findByRole('region', { name: 'Pause a member' }));
     expect(pausing.getByText(`For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee. ${pauses.PRAYERS_TOO_ADMIN}`)).toBeTruthy();
-  });
-
-  it.each([
-    [LAST_MINUTE, true, 'Their fee date moves 3 days later, from 20 Mar to 23 Mar.'], [MIDNIGHT, true, null], [LAST_MINUTE, false, null], [MIDNIGHT, false, null],
-  ])('PAUSE-FEE-UI-5: "Pause a member" and its check at %s, paying %s: the fee line is %s', async (at, pays, line) => {
-    itIs(at);
-    const user = userEvent.setup();
-    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
-    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
-    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [{
-      user_id: 'u3', first_name: 'Bilal', subscription_status: pays ? 'active' : 'trialing', current_period_end: pays ? '2027-03-20T12:00:00Z' : null, trial_ends_at: pays ? null : '2027-03-20T12:00:00Z',
-    }]);
-    view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'u3'), { today: 0, yesterday: 0 });
-    const card = within(await screen.findByRole('region', { name: 'Pause a member' }));
-    expect(card.getByText(`For an emergency raised another way, like on WhatsApp. It pauses all their actions${at === LAST_MINUTE ? ' and moves their fee' : ''}. ${pauses.PRAYERS_TOO_ADMIN}`)).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText('Member'), 'u3');
-    await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: his phone was stolen.');
-    await user.click(screen.getByRole('button', { name: 'Pause them' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Pause Bilal?' }));
-    expect(sheet.queryByText(/fee date/)?.textContent ?? null).toBe(line);
   });
 
   it('PAUSE-REQUEST-UI-6: members can\'t see them', async () => {

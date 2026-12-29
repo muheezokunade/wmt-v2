@@ -22,8 +22,6 @@ type Props = {
   figure: ReactNode;
   unit?: string;
   subline: string;
-  /** PRAYERS-APART: keep the words further in, clear of "Lock" at 320 in larger text (Reviewer, c679). */
-  narrow?: boolean;
   /** When ticking closes; none before someone's first day (RULES-FIRST). */
   closes?: string;
 };
@@ -101,7 +99,7 @@ function LabelText({ x, y, anchor, name, time, className, timeClass }: { x: numb
 const W = 358;
 const H = 200;
 
-export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figure, unit, subline, closes, narrow }: Props) {
+export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figure, unit, subline, closes }: Props) {
   const gradient = useId();
   const themed = useThemed();
   const span = Math.max(1, endHour - startHour);
@@ -179,7 +177,7 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figur
           {figure}
           {unit && <span className={s.pctUnit}>{unit}</span>}
         </div>
-        <div className={`${s.arcSub} ${narrow ? s.arcSubNarrow : ''}`}>{subline}</div>
+        <div className={s.arcSub}>{subline}</div>
       </div>
     </div>
   );

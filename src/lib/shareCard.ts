@@ -62,13 +62,11 @@ const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? 
 export type CardDay = { day: string; status: string };
 export const onTrack = (status: string) => status === 'perfect' || status === 'met';
 
-/** `prayers`: SAYS-OTHERWISE 6, from the prayers' start date a perfect day with no actions of her own is all five prayers. */
-export function perfectDayCard(day: string, done: number, me: { streak?: number; xp?: number } = {}, prayers = 0): ShareCard {
-  const onlyPrayers = done === 0 && prayers > 0;
+export function perfectDayCard(day: string, done: number, me: { streak?: number; xp?: number } = {}): ShareCard {
   return {
     sky: 'day', label: 'PERFECT DAY', value: '100', unit: '%',
-    line: onlyPrayers ? `All ${prayers === 5 ? 'five' : prayers} prayers done. Alhamdulillah.` : `${done === 1 ? 'My action is' : `All ${done} actions`} done. Alhamdulillah.`,
-    visual: { kind: 'ticks', count: onlyPrayers ? prayers : done },
+    line: `${done === 1 ? 'My action is' : `All ${done} actions`} done. Alhamdulillah.`,
+    visual: { kind: 'ticks', count: done },
     stats: stats(me.streak ? { value: n(me.streak), label: 'day streak' } : null, me.xp ? { value: n(me.xp), label: 'XP' } : null,
       { value: shortDay(day), label: dayMonth(day) }),
   };

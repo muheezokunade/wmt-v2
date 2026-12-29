@@ -20,8 +20,6 @@ import { PinnedPost } from '../feed/PinnedPost';
 import { CommunityHead, type CommunityTab } from '../community/CommunityHead';
 import { FeedColumns } from '../community/FeedColumns';
 import { FamilyStrip } from '../community/FamilyStrip';
-import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
-import { isoDate } from '../../lib/goals';
 import s from '../feed/Feed.module.css';
 
 const FamilyPanel = lazy(() => import('../community/FamilySpace').then((m) => ({ default: m.FamilyPanel })));
@@ -59,7 +57,6 @@ export function Component() {
 function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }) {
   const { id: space } = useSpace();
   const standard = useSpaceRules(space).data?.standard;
-  const apart = apartOn(usePrayersApartFrom(space).data, isoDate(new Date()));   // SAYS-OTHERWISE 8
   const user = useAuth().user?.id ?? null;
   const firstName = useProfile(user).data?.first_name ?? null;
   const myInitials = useMyInitials();
@@ -83,7 +80,7 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   return (
     <FeedColumns
       family={familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
-        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} buddyId={buddyId} apart={apart} />
+        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} buddyId={buddyId} />
         : mine.data?.solo
           // SOLO: no family, so the buddy card stands where the family would, with any voice note owed.
           ? <BuddyRow buddy={buddy} standard={standard ?? 80}

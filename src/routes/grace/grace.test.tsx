@@ -139,12 +139,7 @@ describe('Leave and grace (D-06)', () => {
 
   it('M-20: what a pause does to the fee, and which days are offered', () => {
     const sub = (status: string) => ({ status, next_charge_at: '2027-01-10T08:00:00Z', trial_ends_at: '2027-01-05T08:00:00Z' }) as Parameters<typeof feePausedLine>[0];
-    // PAUSE-FEE: a pause made up to 11:59pm on 31 December in Lagos moves the fee date; from midnight it doesn't.
-    expect(feePausedLine(sub('active'), 7, { made: '2026-12-31T22:59:59Z' })).toBe('Your next fee would move from Sun 10 Jan to Sun 17 Jan.');
-    expect(feePausedLine(sub('active'), 7, { made: '2026-12-31T23:00:00Z' })).toBe('');
-    expect(feeMoveLine(sub('active'), 7, { made: '2026-12-31T22:59:59Z' })).toBe(' Your next fee moves back from Sun 10 Jan to Sun 3 Jan.');
-    expect(feeMoveLine(sub('active'), 7, { made: '2026-12-31T23:00:00Z' })).toBe('');
-    expect(feePausedLine(sub('trialing'), 7, { made: '2027-02-01T09:00:00Z' })).toBe('Your free days would end on Tue 12 Jan instead of Tue 5 Jan.');
+    expect(feePausedLine(sub('active'), 7)).toBe('Your next fee would move from Sun 10 Jan to Sun 17 Jan.');
     expect(feePausedLine(sub('trialing'), 7)).toBe('Your free days would end on Tue 12 Jan instead of Tue 5 Jan.');
     // NEWCOMERS: before their 10 days start (1 January), only a pause's days from then on move their end.
     const waits = { status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2099-01-01' } as Parameters<typeof feePausedLine>[0];

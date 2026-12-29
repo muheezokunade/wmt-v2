@@ -32,9 +32,7 @@ Ranked by the most sensitive table each one writes, then by who can call it. "Wh
 | `private.end_cancelled_memberships()` | service role / owner only | audit_log, membership_exits, memberships, subscriptions | role check | yes | 20270131090000_cancel_membership.sql |
 | `private.end_fee_for_staff()` | service role / owner only | audit_log, subscriptions | role check | yes | 20270220092000_fee_exempt_roles.sql |
 | `private.expire_payment_records(p_delete boolean default false)` | service role / owner only | audit_log, invoices, payments, refunds, subscriptions | none seen | yes | 20261208090000_you_account.sql |
-| `private.away_days_keep_fee(uuid, uuid, date, date, uuid)` | service role / owner only | audit_log, subscriptions | none seen | yes | 20270222996000_pause_keeps_fee_date.sql |
-| `private.pause_fee_days(uuid, uuid, uuid)` | service role / owner only | none | none seen | yes | 20270222996000_pause_keeps_fee_date.sql |
-| `private.pause_moves_fee()` | service role / owner only | audit_log, subscriptions | none seen | yes | 20270222996000_pause_keeps_fee_date.sql |
+| `private.pause_moves_fee()` | service role / owner only | audit_log, subscriptions | none seen | yes | 20270220103000_pause_fee.sql |
 | `private.renewal_missed(p_sub uuid, p_reason text)` | service role / owner only | audit_log, subscriptions | none seen | yes | 20270120090000_renewals.sql |
 | `private.seed_reward_rules()` | service role / owner only | reward_rules | none seen | yes | 20270109090000_rewards_engine.sql |
 | `private.start_trial()` | service role / owner only | audit_log, subscriptions | role check | yes | 20270203090000_trial.sql |

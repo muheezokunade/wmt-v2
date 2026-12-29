@@ -8,8 +8,6 @@ import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { handleProblem, problemsKey, useProblemReports, type ProblemReport } from '../../lib/problems';
 import { formatDateTimeIn } from '../../lib/time';
-import { useCoachAnswers } from '../../lib/coachAnswers';
-import { CoachAnswers } from './CoachAnswers';
 import s from './Admin.module.css';
 
 // N-119: "Mon 21 Dec, 9:10pm", as Missed days, Extensions and Payments write it.
@@ -23,7 +21,6 @@ export function Component() {
   const space = useSpace();
   const allowed = space.role === 'owner' || space.role === 'admin';
   const reports = useProblemReports(space.id, allowed);
-  const coach = useCoachAnswers(space.id, space.role === 'owner');
   const queryClient = useQueryClient();
   const [show, setShow] = useState<'open' | 'handled'>('open');
   const [busy, setBusy] = useState<string | null>(null);
@@ -56,9 +53,6 @@ export function Component() {
   const all = reports.data ?? [];
   const open = all.filter((r) => !r.handled_at);
   const list = show === 'open' ? open : all.filter((r) => r.handled_at);
-  const answers = space.role === 'owner' ? coach.data ?? [] : [];
-  const coachOpen = answers.filter((r) => !r.handled).length;
-  const coachShown = show === 'open' ? coachOpen : answers.length - coachOpen;
 
   return (
     <>
@@ -66,7 +60,7 @@ export function Component() {
       <div className={`${s.body} ${s.wide}`}>
         <div className={s.filters} role="group" aria-label="Show">
           <button type="button" className={`${s.filter} ${show === 'open' ? s.filterOn : ''}`} aria-pressed={show === 'open'} onClick={() => setShow('open')}>
-            To look at {open.length + coachOpen}
+            To look at {open.length}
           </button>
           <button type="button" className={`${s.filter} ${show === 'handled' ? s.filterOn : ''}`} aria-pressed={show === 'handled'} onClick={() => setShow('handled')}>
             Handled
@@ -79,7 +73,7 @@ export function Component() {
         )}
         {!reports.data && !notLoaded(reports) && <p className={s.empty}>Loading…</p>}
         {notLoaded(reports) && <LoadError what="the reports" reads={[reports]} />}
-        {reports.data && list.length === 0 && coachShown === 0 && (
+        {reports.data && list.length === 0 && (
           <p className={s.empty}>{show === 'open' ? 'Nothing to look at. Members send these from Settings.' : 'Nothing handled yet.'}</p>
         )}
         <StillTaps of={open.map((r) => r.id).join()}><ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
@@ -107,7 +101,6 @@ export function Component() {
             </li>
           ))}
         </ul></StillTaps>
-        {space.role === 'owner' && <CoachAnswers spaceId={space.id} reports={coach} show={show} />}
       </div>
     </>
   );

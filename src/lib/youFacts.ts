@@ -57,10 +57,9 @@ export function medalsFact(earned: number | undefined): Fact {
  * How the buddy's day is going, or null when it can't be shown. "On track" only when everything is done: at 80% a
  * must-do can still be open, and then the day would be missed.
  */
-export function buddyToday(pct: number | null | undefined, apart = false): string | null {
+export function buddyToday(pct: number | null | undefined): string | null {
   if (pct === null || pct === undefined) return null;
-  // SAYS-OTHERWISE 7: from the prayers' start date 100% is her own actions; a prayer may still be open, unseen by the buddy.
-  return pct >= 100 && !apart ? 'on track today' : `${pct}% today`;
+  return pct >= 100 ? 'on track today' : `${pct}% today`;
 }
 
 export type DayBox = { date: string; letter: string; said: string; state?: 'on' | 'missed' | 'off' | 'today' };

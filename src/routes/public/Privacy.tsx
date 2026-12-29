@@ -4,7 +4,6 @@ import s from './PublicPage.module.css';
 
 // The coach's words show only in a build that has the coach (deploy.yml, LIVE_WORKERS): the page says what the app does that day.
 const COACH = Boolean(import.meta.env.VITE_COACH_URL);
-const REPORT = import.meta.env.VITE_COACH_REPORT === 'true';
 
 // Carried over from the live notice (wemovetomorrow.com/privacy, effective 12 August 2026) with the
 // v2 changes added: 18 and over (DEC-26), family visibility and its consent (DEC-15), email-code and
@@ -17,7 +16,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta={`Last updated ${COACH && REPORT ? 31 : 29} December 2026.`}
+      meta="Last updated 29 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -136,16 +135,9 @@ export function Component() {
               and links we recognise, and what we recognise about excused days. A name you type is sent.
             </li>
             <li>
-              <strong>Who can read it in WMT:</strong> only you see your chats in WMT{REPORT && ', unless you send us an answer'}. Your group&apos;s owner and admins can&apos;t
+              <strong>Who can read it in WMT:</strong> only you see your chats in WMT. Your group&apos;s owner and admins can&apos;t
               open them in the app.
             </li>
-            {REPORT && (
-              <li>
-                <strong>If you tell us an answer isn&apos;t right:</strong> we keep the reason you pick and anything you add, and the coach&apos;s
-                answer only if you tick to send it. We don&apos;t send what you typed in the chat, but an answer can repeat it. Only your group&apos;s
-                owner can read it, and we don&apos;t show your name. It&apos;s deleted after 30 days, when you stop using the coach, or with your account.
-              </li>
-            )}
             <li>
               <strong>How long we keep it:</strong> each chat is deleted after 30 days. You can stop at any time from About, on the
               coach&apos;s screen, or from You › Settings: your chats are deleted at once, and we keep only which version you agreed

@@ -6,8 +6,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, FieldHelp, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
-import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
-import { useProfile } from '../../lib/you';
 import { useAuth } from '../../lib/auth';
 import { monthName, withCommas } from '../../lib/goals';
 import { useMustRule } from '../../lib/today';
@@ -34,10 +32,6 @@ export function Component() {
   const mustRule = useMustRule(space.id).data ?? true;
   const auth = useAuth();
   const userId = auth.user?.id ?? null;
-  // SAYS-OTHERWISE 4: a month from the prayers' start date is described by the new rule; a sister's by words that stay
-  // true on her excused days.
-  const apartFrom = usePrayersApartFrom(space.id).data;
-  const sister = useProfile(userId).data?.gender === 'sister';
   const queryClient = useQueryClient();
   const recap = useMonthRecap(space.id, userId, asked);
   const firstDay = useMyFirstDay(space.id, userId ?? undefined);
@@ -128,7 +122,7 @@ export function Component() {
                   <span className={s.recapOf}>of {count(r.days_counted, 'day')} on track</span>
                   {[r.perfect_days ? count(r.perfect_days, 'perfect day') : '', r.goals.length && !early ? `${hit} of ${count(r.goals.length, 'goal')} hit` : ''].filter(Boolean).join(' · ')}
                   {(r.perfect_days > 0 || (r.goals.length > 0 && !early)) && <br />}
-                  {onTrackMeans(mustRule, apartOn(apartFrom, month), sister)}
+                  {onTrackMeans(mustRule)}
                 </>}
                 large
               />

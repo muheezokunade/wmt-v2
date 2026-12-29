@@ -25,8 +25,6 @@ export type SleptOffDay = {
   pct: number;
   standard_pct: number;
   tasks: SleptOffTask[];
-  /** PRAYERS-APART: the reopened day's prayers apart, when they stood apart that day (by its date). */
-  prayers?: { due: number; done: number; left: string[]; compulsory: boolean; own_total: number; own_done: number } | null;
 };
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {

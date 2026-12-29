@@ -69,10 +69,3 @@ describe('PRIVACY-TRUTH: Terms', () => {
     expect(sql('d21b_slept_off_above_80')).toMatch(/At the standard exactly, it still counts as met but its items stay owed/);
   });
 });
-
-describe('PAUSE-FEE: Terms', () => {
-  it('says from when a new pause leaves the fee date alone, the same day as the database', () => {
-    expect(textOf('terms')).toContain("From 1 January 2027, a new pause doesn't move your fee date: your membership fee is still due while you're paused. In your first 10 days, if you haven't paid yet, a full pause moves the end of those days.");
-    expect(sql('pause_keeps_fee_date')).toContain("select date '2027-01-01'");
-  });
-});

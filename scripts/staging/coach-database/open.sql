@@ -33,8 +33,7 @@ select coalesce(sum(coalesce(cost_micros, reserved_micros)), 0) as used, 'Spent 
 \endif
 
 update private.coach_settings set calls_on = true, budget_micros = :pot, budget_period = 'ever';
--- "This answer isn't right" (coach_report) with it, so the walk tries that too. It's not there before its own update.
-update public.platform_flags set enabled = true, updated_at = now() where key in ('coach', 'coach_report') and not enabled;
+update public.platform_flags set enabled = true, updated_at = now() where key = 'coach' and not enabled;
 select coalesce(public.feature_enabled('coach', (select id from public.spaces where slug = 'wmt')), false) as flag_on \gset
 \if :flag_on
 \else
