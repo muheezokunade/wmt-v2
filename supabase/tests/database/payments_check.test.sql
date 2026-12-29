@@ -80,16 +80,16 @@ select is(public.payment_queue_age('renewals'), null, 'and nothing is left waiti
 
 -- 8 pays by hand: that's their February, and the card isn't charged for it.
 select is(public.apply_payment_success((select ref from paid where n = 18), pg_temp.verified((select ref from paid where n = 18), '2027-02-01T08:03:00Z', 8, 15018)), 'applied', 'the one paying by hand pays');
-select is(pg_temp.due(8), '2027-03-01 09:03', 'and is next due on 1 March, a month from paying');
+select is(pg_temp.due(8), '2027-03-01 09:00', 'and is next due on 1 March, the same date (SAME-DATE)');
 
 -- The success message: once, again, and again much later.
 select is(public.apply_payment_success((select ref from charged where run = 'feb' and n = 1), pg_temp.verified((select ref from charged where run = 'feb' and n = 1), '2027-02-01T08:01:00Z', 1, 15101)), 'applied', 'Paystack says the renewal is paid');
-select is(pg_temp.due(1), '2027-03-01 09:01', 'next due 1 March');
+select is(pg_temp.due(1), '2027-03-01 09:00', 'next due 1 March (SAME-DATE: at its own time)');
 select is(public.apply_payment_success((select ref from charged where run = 'feb' and n = 1), pg_temp.verified((select ref from charged where run = 'feb' and n = 1), '2027-02-01T08:01:00Z', 1, 15101)), 'already', 'the same message again');
 select pg_temp.at('2027-02-20 08:00+00');
 select is(public.apply_payment_success((select ref from paid where n = 1), pg_temp.verified((select ref from paid where n = 1), '2027-01-01T08:00:00Z', 1, 15001)), 'already', 'January''s message, seven weeks late');
 select lives_ok($$ select public.renewal_failed((select ref from charged where run = 'feb' and n = 1), 'late refusal') $$, 'and a refusal that arrives after the success');
-select is(pg_temp.due(1) || ' ' || (select status from public.subscriptions where user_id = pg_temp.u(1)), '2027-03-01 09:01 active', 'change nothing');
+select is(pg_temp.due(1) || ' ' || (select status from public.subscriptions where user_id = pg_temp.u(1)), '2027-03-01 09:00 active', 'change nothing');
 select is((select count(*)::int from public.payments where user_id = pg_temp.u(1) and status = 'success'), 2, 'two payments in all: January and February');
 
 -- A refused card is tried again on day 1 and day 3, once each; a success that turns up late counts once.
@@ -104,10 +104,10 @@ select is(pg_temp.run('retry'), '7', 'day 1: tried again');
 select is(public.apply_payment_success((select ref from charged where run = 'retry'), pg_temp.verified((select ref from charged where run = 'retry'), '2027-02-02T08:01:00Z', 7, 15107)), 'applied', 'and paid');
 -- verified_at is stamped by the real clock, which this test can't move, so put it on the test's.
 update public.payments set verified_at = paid_at where reference = (select ref from charged where run = 'retry');
-select is(pg_temp.due(7), '2027-03-02 09:01', 'for one month');
+select is(pg_temp.due(7), '2027-03-01 09:00', 'for one month, from its date (SAME-DATE)');
 select is(public.apply_payment_success((select ref from charged where run = 'feb' and n = 7), pg_temp.verified((select ref from charged where run = 'feb' and n = 7), '2027-02-01T08:01:00Z', 7, 15108)), 'applied', 'the first try had gone through after all');
 select is((select count(*)::int from public.audit_log where space_id = pg_temp.sp() and action = 'payment.duplicate'), 1, 'it''s flagged for an admin to refund');
-select is(pg_temp.due(7), '2027-03-02 09:01', 'and gives no second month');
+select is(pg_temp.due(7), '2027-03-01 09:00', 'and gives no second month');
 
 -- The refunded member: a success for the refunded payment never brings it back.
 select is(public.apply_payment_success((select ref from paid where n = 3), pg_temp.verified((select ref from paid where n = 3), '2027-01-01T08:00:00Z', 3, 15003)), 'already', 'a late success for a refunded payment');
@@ -120,7 +120,7 @@ select pg_temp.at('2027-02-06 08:01+00');
 select is(pg_temp.run('feb 6'), '2', '6 February: the member who was paused, once');
 select is(pg_temp.run('feb 6 again'), 'nobody', 'and not again');
 select is(public.apply_payment_success((select ref from charged where run = 'feb 6'), pg_temp.verified((select ref from charged where run = 'feb 6'), '2027-02-06T08:01:00Z', 2, 15102)), 'applied', 'paid');
-select is(pg_temp.due(2), '2027-03-06 09:01', 'and next due 6 March');
+select is(pg_temp.due(2), '2027-03-06 09:00', 'and next due 6 March');
 
 -- The member who was away: back on 10 February, their time away is added on and nothing is charged before then.
 select pg_temp.at('2027-02-10 09:00+00'), pg_temp.act_as(0);

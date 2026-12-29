@@ -150,8 +150,8 @@ select is((pg_temp.sub()).status::text, 'blocked', 'F18-P1 blocking: after the 5
 select is(private.block_lapsed_memberships(), 0, 'F18-P1 repeats: blocking again does nothing');
 select is(pg_temp.pay('2027-04-16 23:05+00'), 'applied', 'F18-P1 blocking: she pays from Membership');
 select is((pg_temp.sub()).status::text || ' to ' || to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon') ||
-          ', grace ' || coalesce((pg_temp.sub()).grace_ends_at::text, 'cleared'), 'active to 16 May, grace cleared',
-  'F18-P1 blocking: paying unblocks her for a month from the payment');
+          ', grace ' || coalesce((pg_temp.sub()).grace_ends_at::text, 'cleared'), 'active to 11 May, grace cleared',
+  'F18-P1 blocking: paying unblocks her; less than a whole month late, the month keeps its date (SAME-DATE)');
 
 -- ---- Pause: 7 days moves the paid period and the next charge; cancelling moves them back.
 -- PAUSE-REQUEST: she asks, and the admin approves.
@@ -160,13 +160,13 @@ select public.request_pause('f1891000-0000-4000-8000-000000000001', '2027-04-20'
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000d1');
 select public.decide_pause_request((select id from public.pause_requests where space_id = 'f1891000-0000-4000-8000-000000000001'), true);
 reset role;
-select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon'), '23 May', 'F18-P1 pause: a 7-day pause moves the paid period to 23 May');
+select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon'), '18 May', 'F18-P1 pause: a 7-day pause moves the paid period to 18 May');
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000a1');
 select public.cancel_pause_request((select id from public.pause_requests where space_id = 'f1891000-0000-4000-8000-000000000001'));
 reset role;
 select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon') || ', ' ||
           pg_temp.audits('subscription.paused_fee_moved') || '+' || pg_temp.audits('subscription.pause_cancelled_fee_moved_back'),
-  '16 May, 1+1', 'F18-P1 pause: cancelling it moves it back; both moves are audited');
+  '11 May, 1+1', 'F18-P1 pause: cancelling it moves it back; both moves are audited');
 
 -- ---- Cancel and exit (NO-EXIT-CHARGE: leaving owes nothing)
 select set_config('wmt.test_now', '2027-05-06 10:00+00', true) is null;
@@ -177,14 +177,14 @@ reset role;
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000a1');
 select throws_ok($$ select public.cancel_membership('f1891000-0000-4000-8000-000000000001', 1) $$, 'P0001', 'quote_changed',
   'F18-P1 exit: cancelling against a quote that isn''t today''s is refused');
-select is((public.cancel_membership('f1891000-0000-4000-8000-000000000001', 0) ->> 'days_remaining'), '10',
-  'F18-P1 exit: 10 days left (to 16 May), nothing to pay');
+select is((public.cancel_membership('f1891000-0000-4000-8000-000000000001', 0) ->> 'days_remaining'), '5',
+  'F18-P1 exit: 5 days left (to 11 May, SAME-DATE), nothing to pay');
 select throws_ok($$ select public.cancel_membership('f1891000-0000-4000-8000-000000000001', 0) $$, 'P0001', 'nothing_to_cancel',
   'F18-P1 repeats: cancelling twice is refused');
 reset role;
 select is((select amount_kobo || ' kobo for ' || days_remaining || ' days, access to ' || to_char(access_until at time zone 'UTC', 'DD Mon')
              from public.membership_exits where user_id = 'f1891000-0000-4000-8000-0000000000a1'),
-  '0 kobo for 10 days, access to 16 May', 'F18-P1 exit: one exit row, nothing owed, and access to the paid end');
+  '0 kobo for 5 days, access to 11 May', 'F18-P1 exit: one exit row, nothing owed, and access to the paid end');
 select set_config('wmt.test_now', '2027-05-17 10:00+00', true) is null;
 -- The job ends every Space's cancelled memberships (a restored staging copy has others), so check hers.
 create temp table f18_end_run as select private.end_cancelled_memberships() as n;
