@@ -26,7 +26,7 @@ import { dropWelcomeStep, keepWelcome, keptWelcome, type WelcomeDraft } from '..
 import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
 import { ManifestoText } from '../manifesto/ManifestoText';
-import { lastStepUrl } from '../../lib/whatsappLastStep';
+import { helpUrl, lastStepUrl } from '../../lib/whatsappLastStep';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
@@ -90,6 +90,12 @@ function Frame({ step, children, onBack, onLater, finished = false }: { step: nu
         {/* SPACES-EXIT: they tapped a group's name and expected its Today, so say which group this is for. */}
         {groups.length > 1 && <p className={s.forGroup}>Setting up {space.name}</p>}
         {children}
+        {/* ONBOARDING-NOTICE (Reviewer, #830 29 Dec): help on every step, to the WMT line, with only these words. */}
+        {!finished && (
+          <p className={s.help}>
+            <a href={helpUrl} target="_blank" rel="noopener noreferrer">Need help? Message us on WhatsApp</a>
+          </p>
+        )}
       </main>
     </div>
   );
@@ -339,7 +345,7 @@ export function Component() {
   );
 
   // Moved from the old app: no focus, blockers or starter plan (their goals came with them).
-  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message Muheez on WhatsApp to be added to the
+  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message us on WhatsApp to be added to the
   // community, as the old app's last step did. It never locks anyone out: "Later" and "I've done this" both go on into the app,
   // and the page opens the same after a reload. Someone who came from the old app, or hasn't finished, never sees it.
   if (params.step === 'whatsapp') {
@@ -351,10 +357,10 @@ export function Component() {
     return (
       <Frame step={STEPS} finished>
         <h1 className={s.title}>One last thing.</h1>
-        <p className={s.lead}>Message Muheez on WhatsApp so you can be added to the WMT community, where reminders and news go out.</p>
+        <p className={s.lead}>Message us on WhatsApp so you can be added to the WMT community, where reminders and news go out.</p>
         <div className={s.spacer} />
         <div className={s.lastStep}>
-          <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message Muheez on WhatsApp</a>
+          <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a>
           <p className={s.lastStepNote}>The message is written for you. Just press send.</p>
           <div className={s.lastStepLater}>
             <TextButton onClick={() => navigate(into, { replace: true })}>I&apos;ve done this</TextButton>
@@ -722,7 +728,7 @@ export function Component() {
                   for (const queryKey of [['my-day'], ['my-tomorrow'], ['tomorrow-actions'], ['goals']]) {
                     void queryClient.invalidateQueries({ queryKey });
                   }
-                  // WHATSAPP-LAST-STEP: newcomers have one more page, Message Muheez on WhatsApp. Moved members don't.
+                  // WHATSAPP-LAST-STEP: newcomers have one more page, Message us on WhatsApp. Moved members don't.
                   navigate(fromOldApp ? (family.data ? '/community/family' : '/today') : '/welcome/whatsapp', { replace: true });
                 })
               }

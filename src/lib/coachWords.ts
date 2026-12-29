@@ -1,5 +1,4 @@
 import type { CoachSubject } from './coachShape';
-import { LAST_STEP_WHATSAPP } from './whatsappLastStep';
 
 /**
  * COACH: every fixed word the member reads that isn't the model's. The agreement has a version: change what is sent, to whom,
@@ -29,10 +28,13 @@ export const unreadWords = (month: string) => `I couldn’t read that one. Tell 
 export const STUCK = 'I couldn’t find a good answer to that. Try other words, or tell me one thing you want to do and when you’re usually free.';
 
 /**
- * The person to contact when someone is in distress: Muheez's own choice (26 Dec), on the line new members already use. One person
- * can't answer at every hour, so danger now comes first on the screen. The WhatsApp link carries no words, theirs or ours.
+ * The person to contact when someone is in distress: Muheez's own choice (26 Dec), on his own line. Its own constant (Reviewer,
+ * #830 29 Dec): Welcome's last page now goes to the WMT line, where the community assistant answers, and someone in distress
+ * must never reach the assistant. One person can't answer at every hour, so danger now comes first on the screen. The WhatsApp
+ * link carries no words, theirs or ours.
  */
-export const DISTRESS_CONTACT = { who: 'Muheez', whatsapp: `https://wa.me/${LAST_STEP_WHATSAPP}`, call: `tel:+${LAST_STEP_WHATSAPP}` };
+export const DISTRESS_WHATSAPP = '2348108114407';
+export const DISTRESS_CONTACT = { who: 'Muheez', whatsapp: `https://wa.me/${DISTRESS_WHATSAPP}`, call: `tel:+${DISTRESS_WHATSAPP}` };
 
 /**
  * On every screen where the coach couldn't answer. Our own list hears plain words of distress before anything is sent; words that could

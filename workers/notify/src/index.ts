@@ -1,5 +1,6 @@
 import type { Env } from './sender';
 import { EMAIL_REQUESTS, runEmail, transportFor, type EmailEnv } from './email';
+import { NOTICE_REQUESTS, runOnboardingNotices, type NoticeEnv } from './onboardingNotice';
 import { sendPush } from './webpush';
 import { handleTestPush, type TestEnv } from './testPush';
 import { DRAIN_PATH, everyMinute, handleDrain, type DrainEnv } from './extraRuns';
@@ -11,13 +12,21 @@ type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 
 /** wmt-notify: sends due notifications every minute in production (wrangler.toml cron; none on staging, A-03). */
 export default {
-  async scheduled(_event: ScheduledEvent, env: Env & EmailEnv & DrainEnv, ctx: ExecutionContext): Promise<void> {
+  async scheduled(_event: ScheduledEvent, env: Env & EmailEnv & NoticeEnv & DrainEnv, ctx: ExecutionContext): Promise<void> {
     const emailOn = env.EMAIL_SEND === 'true' && transportFor(env) !== null;
+    // ONBOARDING-NOTICE: its own switch, never EMAIL_SEND's. The log has counts only, never a field of an email.
+    const noticeOn = env.ONBOARDING_NOTICE_SEND === 'true';
     const started = Date.now();
-    const work = everyMinute(env, sendPush, emailOn ? EMAIL_REQUESTS : 0, () =>
-      runEmail(env, transportFor(env))
+    const work = everyMinute(env, sendPush, (emailOn ? EMAIL_REQUESTS : 0) + (noticeOn ? NOTICE_REQUESTS : 0), async () => {
+      await runEmail(env, transportFor(env))
         .then((e) => console.log(`notify email: ${e.mode}, ${e.claimed} claimed, ${e.sent} sent, ${e.failed} failed`))
-        .catch((err) => console.error(`notify email: ${err instanceof Error ? err.message : 'failed'}`)));
+        .catch((err) => console.error(`notify email: ${err instanceof Error ? err.message : 'failed'}`));
+      if (noticeOn) {
+        await runOnboardingNotices(env)
+          .then((n) => console.log(`notify onboarding: ${n.mode}, ${n.claimed} claimed, ${n.sent} sent, ${n.pretend} pretend, ${n.failed} failed`))
+          .catch((err) => console.error(`notify onboarding: ${err instanceof Error ? err.message : 'failed'}`));
+      }
+    });
     ctx.waitUntil(work);
     // Two runs in a row that fail, or none for 5 minutes, and the watchdog says so.
     ctx.waitUntil(work.then(() => true, () => false).then((ok) => recordRun(env, 'notify_sender', started, ok)));

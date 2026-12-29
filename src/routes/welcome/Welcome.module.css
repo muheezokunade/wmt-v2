@@ -163,3 +163,7 @@
 .lastStep { display: grid; gap: 10px; }
 .lastStepNote { margin: 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); text-align: center; }
 .lastStepLater { display: flex; justify-content: center; gap: 8px 24px; flex-wrap: wrap; }
+
+/* ONBOARDING-NOTICE (Reviewer, #830 29 Dec): a small "Need help?" at the foot of each step, quiet beside the step's own button. */
+.help { margin: 16px 0 0; text-align: center; font-size: 0.875rem; line-height: 1.25rem; }
+.help a { display: inline-block; min-height: 44px; padding: 12px 8px; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; }

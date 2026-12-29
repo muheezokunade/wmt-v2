@@ -10,7 +10,8 @@ import * as you from '../../lib/you';
 import { mySpacesKey } from '../../lib/spaces';
 import { keepWelcome, keptWelcome } from '../../lib/welcomeDraft';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
-import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
+import { HELP_WORDS, helpUrl } from '../../lib/whatsappLastStep';
+import { DISTRESS_WHATSAPP } from '../../lib/coachWords';
 import { WHATSAPP } from '../../lib/support';
 
 vi.mock('../../lib/onboarding', async (importOriginal) => {
@@ -690,7 +691,7 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(onb.completeOnboarding).toHaveBeenCalledWith(TEST_SPACE.id));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/whatsapp'));
     // WHATSAPP-LAST-STEP: one more page for a newcomer, and Later goes on into the app.
-    expect(await screen.findByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Message us on WhatsApp' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
@@ -765,20 +766,22 @@ describe('First 10 days (D-11)', () => {
   });
 });
 
-describe('WHATSAPP-LAST-STEP: Message Muheez on WhatsApp, after the manifesto', () => {
+describe('WHATSAPP-LAST-STEP: Message us on WhatsApp, after the manifesto', () => {
   const done = { step: 6, focus: [], blockers: [], completed_at: '2027-03-10T10:00:00Z' };
-  const words = (name: string) => `Assalamu alaykum Muheez, My username is ${name}, I have completed my WMT onboarding. Please add me to the community.`;
-  const link = async () => (await screen.findByRole('link', { name: 'Message Muheez on WhatsApp' }, { timeout: 5_000 })).getAttribute('href')!;
+  const words = (name: string) => `Assalamu alaykum, my WMT username is ${name}. I’ve finished my onboarding. Please add me to the community.`;
+  const link = async () => (await screen.findByRole('link', { name: 'Message us on WhatsApp' }, { timeout: 5_000 })).getAttribute('href')!;
 
-  it('opens WhatsApp to Muheez’s own line with his words exactly, and the name they chose', async () => {
+  it('ONBOARDING-NOTICE: opens WhatsApp to the WMT line (support.ts), with the words exactly and the name they chose', async () => {
     open('/welcome/whatsapp', done, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     const href = await link();
-    expect(href).toBe(`https://wa.me/${LAST_STEP_WHATSAPP}?text=${encodeURIComponent(words('Amina'))}`);
-    expect(LAST_STEP_WHATSAPP).toMatch(/^\d{11,15}$/);
+    expect(href).toBe(`${WHATSAPP}?text=${encodeURIComponent(words('Amina'))}`);
     expect(new URL(href).searchParams.get('text')).toBe(words('Amina'));
-    // Its own number, not the WMT line on support.ts.
-    expect(href).not.toContain(WHATSAPP.replace(/^https:\/\/wa\.me\//, '').replace(/\?.*$/, '') || 'no number');
-    expect(screen.getByRole('link', { name: 'Message Muheez on WhatsApp' }).getAttribute('target')).toBe('_blank');
+    expect(screen.getByText('Message us on WhatsApp so you can be added to the WMT community, where reminders and news go out.')).toBeTruthy();
+    // Never the distress line.
+    expect(href).not.toContain(DISTRESS_WHATSAPP);
+    expect(screen.getByRole('link', { name: 'Message us on WhatsApp' }).getAttribute('target')).toBe('_blank');
+    // The last page has no "Need help?": they're done.
+    expect(screen.queryByRole('link', { name: 'Need help? Message us on WhatsApp' })).toBeNull();
   });
 
   it.each(['Nur Al-Huda', 'Zoë', 'Ni’mah', "Ni'mah", 'Abdur Rahman 2'])('writes the name %s as it is', async (name) => {
@@ -799,7 +802,7 @@ describe('WHATSAPP-LAST-STEP: Message Muheez on WhatsApp, after the manifesto', 
   it('someone who came from the old app never sees it', async () => {
     const view = open('/welcome/whatsapp', { ...done, from_old_app: true }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
-    expect(screen.queryByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Message us on WhatsApp' })).toBeNull();
   });
 
   it('a moved member finishing the manifesto goes straight on, with no WhatsApp page', async () => {
@@ -813,5 +816,19 @@ describe('WHATSAPP-LAST-STEP: Message Muheez on WhatsApp, after the manifesto', 
   it('someone who hasn’t finished Welcome goes back to their step', async () => {
     const view = open('/welcome/whatsapp', { step: 3, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
+  });
+});
+
+describe('ONBOARDING-NOTICE: "Need help?" on each step', () => {
+  it.each([1, 2, 3, 4, 5, 6])('step %s: to the WMT line with only "%s"', async (step) => {
+    open(`/welcome/${step}`, { step, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    const help = await screen.findByRole('link', { name: 'Need help? Message us on WhatsApp' }, { timeout: 5_000 });
+    const href = help.getAttribute('href')!;
+    expect(href).toBe(helpUrl);
+    expect(href.startsWith(`${WHATSAPP}?text=`)).toBe(true);
+    expect(new URL(href).searchParams.get('text')).toBe(HELP_WORDS);
+    expect([...new URL(href).searchParams.keys()]).toEqual(['text']);
+    expect(href).not.toMatch(/Amina|step|welcome/i);
+    expect(help.getAttribute('target')).toBe('_blank');
   });
 });
