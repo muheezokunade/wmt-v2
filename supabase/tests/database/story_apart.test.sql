@@ -129,9 +129,10 @@ select is((select array[(v ->> 'pct')::int, (v ->> 'target')::int] from c5), arr
   'STORY-APART-19: the family card leaves out the days missed for Isha (83, not 84), with the group''s own standard');
 select is((select v ->> 'from' from c5), '2026-12-28', 'STORY-APART-20: its week is Monday to Sunday, as before');
 
--- Saturday 2 January: the family page's "this week".
-select is((pg_temp.family(1, '2027-01-02 10:00+00') ->> 'week_pct')::int, 81,
-  'STORY-APART-21: the family page''s week leaves out the day missed for Isha: 81, not 83');
+-- Saturday 2 January: the family page's "this week". FAMILY-WEEK (20270222997620): from the start date only, so 1 January:
+-- Ade's and Bola's days were missed for Isha (left out), Dayo was paused, so Chidi's 90 (it was 81 with 28 to 31 December).
+select is((pg_temp.family(1, '2027-01-02 10:00+00') ->> 'week_pct')::int, 90,
+  'STORY-APART-21: the family page''s week leaves out the days missed for Isha, and starts on 1 January: 90');
 
 -- With no start date, everything is as before.
 set local session_replication_role = replica;   -- past its date the guard keeps it; here, a group that never set one
