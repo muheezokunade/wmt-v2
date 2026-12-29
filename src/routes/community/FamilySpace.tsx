@@ -1,3 +1,4 @@
+import { dayKey } from '../../lib/dayKey';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { laterFirstDay } from '../../lib/firstDay';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
@@ -57,7 +58,7 @@ const wordFor = (status: StoryStatus) => STORY_WORD[status][0]!.toUpperCase() + 
 const missedDay = (day: string, zone?: string) => dayIn(new Date(`${day}T12:00:00Z`), zone).replace('Yesterday', 'yesterday');
 /** "Today", "Yesterday" or "Mon 14 Dec", on the member's own clock. */
 function dayIn(at: Date, timeZone?: string) {
-  const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const key = (d: Date) => dayKey(d, timeZone);
   const ago = Math.round((Date.parse(key(new Date())) - Date.parse(key(at))) / 86_400_000);
   if (ago === 0) return 'Today';
   if (ago === 1) return 'Yesterday';
@@ -80,7 +81,7 @@ export function FamilyPanel() {
   const owed = useMyMissItems(space.id, auth.user?.id ?? null, Boolean(family.data || mine.data?.buddy));
   // NEWCOMERS: "before your first day" while it's more than a day away.
   const firstCounted = useFirstCountedDay(space.id, family.data === null ? auth.user?.id : null);
-  const practise = laterFirstDay(firstCounted.data, new Intl.DateTimeFormat('en-CA').format(new Date()));
+  const practise = laterFirstDay(firstCounted.data, dayKey(new Date()));
   const thread = useFamilyThread(family.data?.id ?? null);
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
