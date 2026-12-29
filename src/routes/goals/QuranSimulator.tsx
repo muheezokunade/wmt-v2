@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Chip, ChipGroup } from '../../components/ui';
 import { project } from '../../lib/simulator/core';
 import { shown } from '../../lib/simulator/general';
-import { aboutDate, keepFor, MUSHAF_PAGES, readingFinish, readingsSplit, type ReadingPace } from '../../lib/simulator/quran';
+import { aboutDate, keepFor, MUSHAF_PAGES, readingFinish, readingsFrom, readingsFromWords, type ReadingPace } from '../../lib/simulator/quran';
 import { keepWords } from '../../lib/simulator/words';
 import s from './Goals.module.css';
 import sim from './Simulator.module.css';
@@ -38,7 +38,7 @@ export function QuranSimulator({ start, place: logged, pace: real, unread = fals
   const finishAll = pace.kind === 'plan' ? readingFinish(place, { ...pace, keep: 1 }, start) : null;
   const period = span === '365' ? { kind: 'calendar', unit: 'year', count: 1 } as const : { kind: 'days', count: Number(span) } as const;
   const r = project({ amount: pace.perDay, schedule: { kind: 'daily' }, start, period }, keepFor(pace));
-  const split = readingsSplit(r.total);
+  const split = readingsFrom(place, r.total);
   const spanWords = span === '365' ? 'In a year' : span === '90' ? 'In three months' : 'In 30 days';
 
   return (
@@ -79,8 +79,7 @@ export function QuranSimulator({ start, place: logged, pace: real, unread = fals
       </ChipGroup>
       <section className={sim.simResult} style={{ marginTop: 12 }}>
         <p className={sim.simLine}>
-          {spanWords}: about {shown(split.pages)} pages.
-          {split.full > 0 && ` That’s ${split.full} full ${split.full === 1 ? 'reading' : 'readings'}${split.next ? ` and ${shown(split.next)} pages of the next` : ''}.`}
+          {spanWords}: about {shown(split.pages)} {split.pages === 1 ? 'page' : 'pages'}. {readingsFromWords(split)}
         </p>
       </section>
     </>

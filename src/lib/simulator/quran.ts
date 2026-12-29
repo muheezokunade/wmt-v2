@@ -79,6 +79,26 @@ export function readingsSplit(pages: number): { pages: number; full: number; nex
   return { pages: whole, full: Math.floor(whole / MUSHAF_PAGES), next: whole % MUSHAF_PAGES };
 }
 
+/**
+ * GOAL-SIM (Claude 4's read, 3): a period's pages counted from where they are now, not from page 0. From page 500, a year
+ * of 1,168 pages "finishes this reading and 1 more, and 460 pages of the next".
+ */
+export function readingsFrom(place: number, pages: number): { pages: number; reach: number; finishes: boolean; more: number; next: number } {
+  const from = Math.min(MUSHAF_PAGES, Math.max(0, Math.floor(place)));
+  const whole = Math.floor(Math.max(0, pages) + 1e-9);
+  const end = from + whole;
+  if (end < MUSHAF_PAGES) return { pages: whole, reach: end, finishes: false, more: 0, next: 0 };
+  const after = end - MUSHAF_PAGES;
+  return { pages: whole, reach: MUSHAF_PAGES, finishes: true, more: Math.floor(after / MUSHAF_PAGES), next: after % MUSHAF_PAGES };
+}
+
+/** The words for readingsFrom, singular and plural right. */
+export function readingsFromWords(r: ReturnType<typeof readingsFrom>): string {
+  const pages = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'page' : 'pages'}`;
+  if (!r.finishes) return `That takes you to page ${r.reach.toLocaleString('en-GB')} of ${MUSHAF_PAGES}.`;
+  return `That finishes this reading${r.more ? ` and ${r.more.toLocaleString('en-GB')} more` : ''}${r.next ? `, and ${pages(r.next)} of the next` : ''}.`;
+}
+
 /** "18 May", with the year when it's more than 11 months after `from`. */
 export function aboutDate(day: string, from: string): string {
   const d = new Date(`${day}T12:00:00Z`);

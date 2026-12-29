@@ -65,3 +65,21 @@ describe('GOAL-SIM Qur\'an: their own pace or a plan (Reviewer #830 07:16)', () 
     expect(aboutDate('2027-12-01', '2026-12-29')).toBe('1 Dec 2027');
   });
 });
+
+import { readingsFrom, readingsFromWords } from './quran';
+describe('GOAL-SIM (Claude 4\'s read, 3): readings counted from where they are', () => {
+  it('from page 500, 1,168 pages: this reading and 1 more, and 460 pages of the next', () => {
+    expect(readingsFinished(500, 1168)).toBe(2);
+    const r = readingsFrom(500, 1168.4);
+    expect(r).toEqual({ pages: 1168, reach: 604, finishes: true, more: 1, next: 460 });
+    expect(readingsFromWords(r)).toBe('That finishes this reading and 1 more, and 460 pages of the next.');
+  });
+  it('singular and plural, and the edges', () => {
+    expect(readingsFromWords(readingsFrom(0, 1168))).toBe('That finishes this reading, and 564 pages of the next.');
+    expect(readingsFromWords(readingsFrom(0, 604))).toBe('That finishes this reading.');
+    expect(readingsFromWords(readingsFrom(0, 605))).toBe('That finishes this reading, and 1 page of the next.');
+    expect(readingsFromWords(readingsFrom(4, 1808))).toBe('That finishes this reading and 2 more.');
+    expect(readingsFromWords(readingsFrom(100, 300))).toBe('That takes you to page 400 of 604.');
+    expect(readingsFromWords(readingsFrom(604, 0))).toBe('That finishes this reading.');
+  });
+});
