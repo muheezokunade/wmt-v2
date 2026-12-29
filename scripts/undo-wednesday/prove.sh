@@ -44,8 +44,10 @@ case_() {  # database, from, way, pretend moment, recount
   $P -d $1 -v way=$3 -f $PAGE 2>&1 | grep -v '^$' | sed 's/^psql:[^ ]* //'
   s $L/check.sql | $P -d $1 -v stage=after -f - 2>/dev/null
   if [ "$5" = recount ]; then s $L/recount.sql | $P -d $1 -v resume="$4" -f - 2>/dev/null; fi
-  echo "--- the page again:"; $P -d $1 -v way=$3 -f $PAGE 2>&1 | grep -v '^$'
-  s $L/app.sql | $P -d $1 -v resume="$4" -f - 2>/dev/null | grep -v '^$'
+  echo "--- the page again:"; $P -d $1 -v way=$3 -f $PAGE 2>&1 | grep -v '^$' || true
+  # app.sql prints nothing when every member opens Today (its findings go to the log report.sql prints); grep then
+  # finds no line, which set -e would take for a failure.
+  s $L/app.sql | $P -d $1 -v resume="$4" -f - 2>/dev/null | grep -v '^$' || true
   s $L/run.sql $L/after.sql | $P -d $1 -v resume="$4" -f - >/dev/null 2>&1
   s $L/report.sql | $P -d $1 -v resume="$4" -f - 2>/dev/null
 }
