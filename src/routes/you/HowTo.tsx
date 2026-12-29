@@ -1,5 +1,5 @@
 import { SubHeader } from '../../components/ui';
-import { HowToSheet } from '../../components/HowToSheet';
+import { HowToSheet } from '../../components/HowTo';
 import { useHowToVideo } from '../../components/useHowToVideo';
 import { useSpace } from '../../app/space';
 import { howToFiles, howTosFor, type HowTo } from '../../lib/howto';
