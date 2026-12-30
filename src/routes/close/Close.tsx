@@ -1,9 +1,10 @@
 import { notLoaded } from '../../lib/loaded';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd, Tag } from '../../components/ui';
+import { LoadError, Button, ButtonLink, ScreenSkeleton, SegmentedControl, Sheet, SubHeader, Toggle, skyEnd, Tag } from '../../components/ui';
 import { useTick } from '../../lib/motion';
-import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
+import { LeaveNote } from '../../components/LeaveNote';
+import { VoiceRecorder, type Recording, type VoiceState } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { familyTitle } from '../../lib/families';
@@ -29,7 +30,7 @@ import s from './Close.module.css';
 
 /**
  * Close your day (D-04; 07 C4; canvas "Today › Close your day"): about a minute at the end of the
- * day. How was today, one thing you're grateful for, your reflection (typed or a 60-second voice
+ * day. How was today, one thing you're grateful for, your reflection (typed or a voice
  * note) with a rotating muhasabah prompt, tomorrow's first actions, and an optional share with
  * any of your family, buddy and mentor (D-18, Dec-40). Private by default, never seen by admins.
  * Works offline: it saves here and syncs when the connection is back. Your past entries are below
@@ -40,6 +41,8 @@ export function Component() {
   // JOURNAL-OWNER: a screen of its own for each member, so nothing typed by one is still here for the next.
   return <CloseDay key={userId} userId={userId} />;
 }
+
+const DAY_OVER = "This day can't be closed any more.";
 
 function CloseDay({ userId }: { userId: string | null }) {
   const space = useSpace();
@@ -57,11 +60,19 @@ function CloseDay({ userId }: { userId: string | null }) {
   const [mode, setMode] = useState<'write' | 'record'>('write');
   const [voiceId, setVoiceId] = useState<string | null>(null);
   // Bug 4: a note recorded but not sent yet is sent by Close my day, never dropped.
-  const [voiceState, setVoiceState] = useState<{ recording: boolean; unsent: Recording | null }>({ recording: false, unsent: null });
+  const [voiceState, setVoiceState] = useState<VoiceState>({ recording: false, unsent: null });
   /** The note on its way up, whichever button sent it: Close my day waits for it, and it never goes twice. */
   const uploading = useRef<{ blob: Blob; going: Promise<string> } | null>(null);
   const [sendingVoice, setSendingVoice] = useState(false);
   useWakeLock(sendingVoice);
+  /** Once opened, the recorder stays on the page, out of sight: going to Write it and back doesn't lose the note. */
+  const [recorder, setRecorder] = useState(false);
+  /** Closing in writing with a note that wasn't sent asks first. */
+  const [asking, setAsking] = useState(false);
+  /** The entry itself is on its way. */
+  const [saving, setSaving] = useState(false);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const [closing, setClosing] = useState(false);
   // UI-MOTION: Close my day shows its own progress, then a tick.
   const tick = useTick();
@@ -144,6 +155,8 @@ function CloseDay({ userId }: { userId: string | null }) {
     }
   }
 
+  const recorderShown = mode === 'record' && !voiceId;
+
   async function close() {
     if (!d || !userId) return;
     setError(null);
@@ -153,6 +166,7 @@ function CloseDay({ userId }: { userId: string | null }) {
         setError('Stop your recording first, then close your day.');
         return;
       }
+      // In writing, only a note they sent goes with it.
       const note = mode === 'record' && voiceState.unsent ? upload(voiceState.unsent) : uploading.current?.going;
       if (note) {
         try {
@@ -163,8 +177,10 @@ function CloseDay({ userId }: { userId: string | null }) {
         }
       }
     }
+    if (!here.current) return; // they left without it, and the day stays open
+    setSaving(true);
     queueEntry(userId, { space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share });
-    const result = await flushEntries(userId);
+    const result = await flushEntries(userId).catch((why: unknown) => { setSaving(false); throw why; });
     // Today's entry joins the past entries and the gratitude count on the thanks screen.
     await Promise.all(
       [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
@@ -172,9 +188,12 @@ function CloseDay({ userId }: { userId: string | null }) {
     // Closing earns XP, and that can earn a belt: Today shows both when the member goes back, not up to a minute later.
     if (!result.offline) for (const queryKey of [['my-day', space.id], ['my-belt', space.id]]) void queryClient.invalidateQueries({ queryKey });
     if (result.refused) {
+      setSaving(false);
+      // The file can't go with it, but the recorder still has the note: it comes back, to send or record again.
+      if (result.refusedReason === 'wrong_file') setVoiceId(null);
       setError(result.refusedReason === 'wrong_file'
         ? "Your voice note couldn't be attached. Record it again, or write it instead."
-        : "This day can't be closed any more.");
+        : DAY_OVER);
       return;
     }
     setClosed({ streak: result.streak, offline: result.offline });
@@ -204,9 +223,23 @@ function CloseDay({ userId }: { userId: string | null }) {
     );
   }
 
+  function closeNow() {
+    setClosing(true);
+    void close().then(() => tick.flash()).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
+  }
+
   return (
     <>
       <SubHeader title="Close your day" subline={`${dateLine} · Muhasabah`} backTo="/today" />
+      <LeaveNote when={Boolean(voiceState.inHand || voiceId)} busy={saving} onLeave={() => { here.current = false; }}>
+        Your voice note isn&apos;t saved with your day yet. If you leave now, it will be lost.
+      </LeaveNote>
+      {asking && (
+        <Sheet title="Close without your voice note?" onClose={() => { setAsking(false); setMode('record'); }} closeLabel="Go back to it"
+          instead={<Button variant="secondary" block onClick={() => { setAsking(false); closeNow(); }}>Close without it</Button>}>
+          <p>You recorded a voice note, but you haven&apos;t sent it. If you close your day in writing, it will be lost.</p>
+        </Sheet>
+      )}
       <div className={s.body}>
         <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label="Today so far">
           <div className={s.heroLabel}>TODAY</div>
@@ -251,8 +284,8 @@ function CloseDay({ userId }: { userId: string | null }) {
             </button>
           </div>
           <div className={s.modes}>
-            <SegmentedControl label="How to reflect" value={mode} onChange={setMode}
-              options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
+            <SegmentedControl label="How to reflect" value={mode} onChange={(to) => { setMode(to); if (to === 'record') setRecorder(true); }}
+              options={[{ id: 'record', name: 'Record it' }, { id: 'write', name: 'Write it' }]} />
           </div>
           {mode === 'write' ? (
             <textarea aria-label="Your reflection" placeholder="Write a few lines…" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
@@ -260,8 +293,12 @@ function CloseDay({ userId }: { userId: string | null }) {
             <p className={s.muted} role="status">
               Voice reflection saved. It goes with your entry.
             </p>
-          ) : (
-            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} onState={setVoiceState} />
+          ) : null}
+          {recorder && (
+            <div hidden={!recorderShown}>
+              <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} onSend={onVoice} sendError={error} onState={setVoiceState}
+                away={!recorderShown} sending={sendingVoice} />
+            </div>
           )}
         </div>
 
@@ -305,19 +342,18 @@ function CloseDay({ userId }: { userId: string | null }) {
         )}
 
         {/* Bug 4: errors show in both modes (a refused voice note was silent before). */}
-        {error && (mode === 'write' || !voiceState.unsent) && (
+        {error && !(recorderShown && voiceState.unsent) && (
           <p className={s.error} role="alert">
             {error}
           </p>
         )}
+        {error === DAY_OVER && <ButtonLink to="/today" variant="secondary" block>Back to Today</ButtonLink>}
         {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach.
             TH-01: the button comes before Past entries, as in the designs. */}
         <div className={s.actions}>
           {!answered && <p className={s.hint} id="close-hint">Answer at least one question to close your day.</p>}
-          <Button className={s.closeButton} block disabled={closing || !answered} aria-describedby={answered ? undefined : 'close-hint'} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
-            setClosing(true);
-            void close().then(() => tick.flash()).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
-          }}>
+          <Button className={s.closeButton} block disabled={closing || !answered} aria-describedby={answered ? undefined : 'close-hint'} progress={tick.done ? 'done' : closing ? 'busy' : undefined}
+            onClick={() => (mode === 'write' && (voiceState.recording || voiceState.unsent) && !voiceId && !sendingVoice ? setAsking(true) : closeNow())}>
             {closing ? 'Closing…' : 'Close my day'}
           </Button>
         </div>

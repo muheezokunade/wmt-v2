@@ -7,7 +7,7 @@ const screens: { path: string; open?: string }[] = [
   { path: '/dev/quran', open: 'Log pages read elsewhere' },
   { path: '/dev/today/close' },
   // Live bug (6 Dec): with a voice-note entry and real-world long content, in voice mode.
-  { path: '/dev/today/close?long', open: 'Record 60 seconds' },
+  { path: '/dev/today/close?long', open: 'Record it' },
   { path: '/dev/money' },
   { path: '/dev/learn' },
 ];
