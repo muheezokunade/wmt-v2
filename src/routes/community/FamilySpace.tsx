@@ -9,7 +9,7 @@ import { MicIcon, ShareIcon } from '../../components/ui/feedIcons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
-import { fileLink, uploadFile } from '../../lib/files';
+import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useSpaceRules } from '../../lib/onboarding';
 import { apartOn, reachedWord, usePrayersApartFrom } from '../../lib/prayersApartDay';
@@ -167,14 +167,6 @@ export function FamilyPanel() {
       throw err;
     }
   }
-  async function play(fileId: string) {
-    setChatError(null);
-    try {
-      await new Audio(await fileLink(fileId)).play();
-    } catch {
-      setChatError("That voice note won't play right now. Check your connection and try again.");
-    }
-  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -266,7 +258,7 @@ export function FamilyPanel() {
         {notLoaded(thread) && <LoadError what="the family chat" reads={[thread]} />}
         {thread.data?.length === 0 && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
         <FamilyMessages posts={thread.data ?? []} me={me} names={names} dayOf={(at) => dayIn(at, zone)} zone={zone}
-          canHide={space.role === 'owner' || space.role === 'admin'} onPlay={(id) => void play(id)} onReport={reportFamilyMessage}
+          canHide={space.role === 'owner' || space.role === 'admin'} onReport={reportFamilyMessage}
           onModerate={async (id, act) => {
             await moderate('moderate_message', { p_what: 'family', p_id: id, p_do: act });
             await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });

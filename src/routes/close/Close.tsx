@@ -8,6 +8,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { familyTitle } from '../../lib/families';
 import { uploadFile } from '../../lib/files';
+import { useWakeLock } from '../../lib/wakeLock';
 import {
   MOODS,
   draftShare,
@@ -57,6 +58,10 @@ function CloseDay({ userId }: { userId: string | null }) {
   const [voiceId, setVoiceId] = useState<string | null>(null);
   // Bug 4: a note recorded but not sent yet is sent by Close my day, never dropped.
   const [voiceState, setVoiceState] = useState<{ recording: boolean; unsent: Recording | null }>({ recording: false, unsent: null });
+  /** The note on its way up, whichever button sent it: Close my day waits for it, and it never goes twice. */
+  const uploading = useRef<{ blob: Blob; going: Promise<string> } | null>(null);
+  const [sendingVoice, setSendingVoice] = useState(false);
+  useWakeLock(sendingVoice);
   const [closing, setClosing] = useState(false);
   // UI-MOTION: Close my day shows its own progress, then a tick.
   const tick = useTick();
@@ -108,16 +113,31 @@ function CloseDay({ userId }: { userId: string | null }) {
   const now = new Date();
   const lock = clockIn(d.time_zone, new Date(d.lock_at));
   // M-12: an empty form closes nothing. One answer is enough, and a recording counts.
-  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
+  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || sendingVoice || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
   // M-12: closing saves the entry; the day itself stays open until its lock.
   const saved = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`)).replace(',', '');
 
+  /** The same note is sent once, whichever button asks. Another note is a new upload, and the last one asked for counts. */
+  function upload(recording: Recording): Promise<string> {
+    if (uploading.current?.blob === recording.blob) return uploading.current.going;
+    setSendingVoice(true);
+    const mine = { blob: recording.blob, going: uploadFile({ spaceId: space.id, kind: 'journal_note', blob: recording.blob, seconds: recording.seconds }).then((file) => file.id) };
+    uploading.current = mine;
+    const over = (id?: string) => {
+      if (uploading.current !== mine) return;
+      uploading.current = null;
+      setSendingVoice(false);
+      if (id) setVoiceId(id);
+    };
+    void mine.going.then(over, () => over());
+    return mine.going;
+  }
+
   async function onVoice(recording: Recording) {
     setError(null);
     try {
-      const file = await uploadFile({ spaceId: space.id, kind: 'journal_note', blob: recording.blob, seconds: recording.seconds });
-      setVoiceId(file.id);
+      await upload(recording);
     } catch (err) {
       setError("We couldn't upload your voice note. Write it instead, or try again with a connection.");
       throw err;
@@ -128,16 +148,15 @@ function CloseDay({ userId }: { userId: string | null }) {
     if (!d || !userId) return;
     setError(null);
     let voice = voiceId;
-    if (mode === 'record' && !voice) {
-      if (voiceState.recording) {
+    if (!voice) {
+      if (mode === 'record' && voiceState.recording) {
         setError('Stop your recording first, then close your day.');
         return;
       }
-      if (voiceState.unsent) {
+      const note = mode === 'record' && voiceState.unsent ? upload(voiceState.unsent) : uploading.current?.going;
+      if (note) {
         try {
-          const file = await uploadFile({ spaceId: space.id, kind: 'journal_note', blob: voiceState.unsent.blob, seconds: voiceState.unsent.seconds });
-          voice = file.id;
-          setVoiceId(file.id);
+          voice = await note;
         } catch {
           setError("We couldn't upload your voice note, so your day isn't closed yet. Try again, or write it instead.");
           return;

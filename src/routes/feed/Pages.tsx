@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote } from '../../components/ui';
+import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
 import { StillTaps } from '../../components/StillTaps';
 import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
@@ -26,7 +26,7 @@ import {
 } from '../../lib/community';
 import { PostMedia } from './PostMedia';
 import { HIDDEN_WORDS, useHiding } from './useHiding';
-import { fileLink } from '../../lib/files';
+import { VoiceNoteFile } from '../../components/VoiceNoteFile';
 import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
 import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/feedIcons';
@@ -496,7 +496,6 @@ export function ModerationView({
   posts,
   hidden = [],
   me,
-  play = async (id) => new Audio(await fileLink(id)).play(),
   write,
   base = '/community',
 }: {
@@ -505,13 +504,11 @@ export function ModerationView({
   hidden?: HiddenMessage[];
   /** Nobody decides on a report about their own. */
   me?: string;
-  play?: (fileId: string) => Promise<void>;
   write: CommunityWrite;
   base?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [playError, setPlayError] = useState<string | null>(null);
   async function decide(what: string, id: string, act: string) {
     setBusy(true);
     setError(false);
@@ -537,8 +534,7 @@ export function ModerationView({
               </strong>
               {post.what === 'family' && <small>In the {familyShortName(post.family ?? '')} family’s private chat</small>}
               {post.body && <p>{post.body}</p>}
-              {post.voice && <VoiceNote from={post.author} seconds={post.seconds ?? 30} onPlay={() => void play(post.voice!).catch(() => setPlayError(post.id))} />}
-              {playError === post.id && <p role="alert">That voice note won’t play right now. Try again.</p>}
+              {post.voice && <VoiceNoteFile id={post.voice} label={`${post.author}’s voice note`} seconds={post.seconds} />}
               {post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} />}
               {/* N-49: a person can report a post once, so each reason is one person. */}
               <div className={s.reported}>
