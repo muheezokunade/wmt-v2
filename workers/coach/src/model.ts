@@ -41,6 +41,9 @@ const NOTES: Record<string, string> = {
   questions: 'Your last reply asked too much at once. Ask one question.',
   excused: 'Your last reply touched on excused days. Leave that out completely.',
   shame: 'Your last reply judged how their past goals went. Don\'t praise, blame, compare or guess why. Use it only to choose a smaller action or a better time, and say so in plain words.',
+  sum: 'Your last reply changed one of WMT\'s sums, or made a new one. Say a sum exactly as it was given, or leave the numbers out.',
+  promise: 'Your last reply spoke of a sum as if it were sure. It\'s only an estimate: say "about" and "could", or leave it out.',
+  behind: 'Your last reply spoke as if they were behind or not doing enough. Never say that. Talk only of the next small step.',
   actions: 'Your last plan had the wrong number of actions. Send one to five.',
   built_in: 'Your last plan only repeated the daily prayers, and WMT already gives them those to tick. Plan what helps them pray instead, such as an earlier night, an alarm, wudu early or the masjid.',
 };
@@ -114,7 +117,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         try {
           raw = JSON.parse(written_);
         } catch { /* checked below: null isn't a reply */ }
-        const checked = check(raw, heard, Boolean(chat.past?.length));
+        const checked = check(raw, heard, Boolean(chat.past?.length), chat.sums ?? []);
         if (checked.ok) return done(checked.reply, i ? 'ok_second' : 'ok');
         result = `rule_${checked.why}`;
         if (options.keepRefused) refused.push(`${checked.why}: ${written_}`);

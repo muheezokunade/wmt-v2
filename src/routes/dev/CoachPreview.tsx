@@ -11,6 +11,7 @@ import type { CoachPlan, CoachReply } from '../../lib/coachPlan';
 import { useCoachPanel } from '../../lib/coachPanel';
 import { COACH_VERSION } from '../../lib/coachWords';
 import { pastLines } from '../../lib/coachPast';
+import type { Sums } from '../../lib/coachSums';
 import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 
@@ -55,6 +56,10 @@ const PAST = [
   { what: 'goal', title: 'Read every day', month: null, word: 'mostly' }, { what: 'part', better: 'morning' }, { what: 'weekday', day: 5 },
 ];
 
+/** GOAL-SIM 3: ?sums has the simulator's lines for the made-up goals (?sums=off: the switch, off). */
+const made = (goal: string, title: string, recorded: number, projected: number, unit: string, basis: 'own' | 'plan' = 'own'): Sums['sums'][number] => ({ goal, title, day: `${monthStart(new Date()).slice(0, 7)}-02`, until: '2027-12-31', recorded, projected, unit, activity: 'general', basis });
+const SUMS: Sums = { today: '2026-12-30', sums: [made('g1', 'Pray all five on time', 100, 1200, 'times'), made('g2', 'Walk every day', 440, 5400, 'minutes'), made('g3', 'Finish the Arabic course', 2, 120, 'lessons', 'plan')] };
+
 function goal(id: string, month: string, title: string, pillar: Goal['pillar'], actions: string[]): Goal {
   return { id, month, title, pillar, why: null, target_value: 30, target_unit: 'days', position: 0, dropped_from: null,
     actions: actions.map((a, i) => ({ id: `${id}${i}`, title: a, schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false })) };
@@ -62,6 +67,7 @@ function goal(id: string, month: string, title: string, pillar: Goal['pillar'], 
 
 /** Also for /dev/today?coach=<state>, where the button stands on a real page. */
 export function pretend(state: string): CoachApi {
+  const simulator = new URLSearchParams(window.location.search).get('sums');
   const reporting = new URLSearchParams(window.location.search).get('report');
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
   const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
@@ -70,9 +76,9 @@ export function pretend(state: string): CoachApi {
   // ?button=off: they've turned the round button off. The pretend account keeps it from one preview to the next.
   let off = (new URLSearchParams(window.location.search).get('button') ?? sessionStorage.getItem('dev.coach-button')) === 'off';
   return {
-    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(reporting === null ? {} : { report: true }), ...(state.startsWith('past') ? { past: state !== 'past0' } : {}) }),
+    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(reporting === null ? {} : { report: true }), ...(state.startsWith('past') ? { past: state !== 'past0', ...(simulator === null ? {} : { sums: simulator !== 'off' }) } : {}) }),
     report: async () => { await wait(300); if (reporting === 'offline') throw new ReportError('network'); return 'sent'; },
-    setPast: () => wait(300),
+    setPast: () => wait(300), setSums: () => wait(300), sums: async () => { await wait(300); return SUMS; },
     past: async () => {
       await wait(300);
       if (state === 'past2') throw new CoachError('network');

@@ -6,6 +6,7 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, FAILURES, ReportError, keepWords, keptWords, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachReport, type CoachState, type ReportFailure } from '../../lib/coach';
 import { PAST_VERSION } from '../../lib/coachPast';
+import { SUMS_VERSION, type Sums } from '../../lib/coachSums';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, MUHEEZ_PHONE, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
@@ -34,15 +35,16 @@ const api = {
   save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
   buttonOff: vi.fn<(user: string) => Promise<boolean | null>>(async () => false), setButtonOff: vi.fn<(user: string, off: boolean) => Promise<void>>(async () => undefined),
   setPast: vi.fn<(space: string, on: boolean, version: string) => Promise<undefined>>(async () => undefined), past: vi.fn<(space: string) => Promise<string[]>>(async () => []),
+  setSums: vi.fn<(space: string, on: boolean, version: string) => Promise<undefined>>(async () => undefined), sums: vi.fn<(space: string) => Promise<Sums>>(async () => ({ today: '2027-01-20', sums: [] })),
 };
-beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.past.mockResolvedValue([]); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.past.mockResolvedValue([]); api.sums.mockResolvedValue({ today: '2027-01-20', sums: [] }); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
-function show(state: CoachState, screenOf = <Coach />) {
+function show(state: CoachState, screenOf = <Coach />, goals: unknown[] = []) {
   api.state.mockResolvedValue(state);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(coachKey(USER.id), state);
   client.setQueryData(profileKey(USER.id), { id: USER.id, time_zone: 'Africa/Lagos' });
-  client.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(new Date())), []);
+  client.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(new Date())), goals);
   client.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(new Date())), []);
   render(
     <QueryClientProvider client={client}><AuthContext.Provider value={{ status: 'signed-in', user: USER }}><SpaceContext.Provider value={SPACE}><CoachApiContext.Provider value={api}>
@@ -567,6 +569,95 @@ it('past goals: turned off with one tap', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
   await waitFor(() => expect(api.setPast).toHaveBeenCalledWith('s1', false, PAST_VERSION));
   await waitFor(() => expect(screen.queryByLabelText('How your goals went')).toBeNull());
+});
+
+// GOAL-SIM 3: what the simulator worked out, on top of past goals, for the goals they tick and no others.
+const sum = (goal: string, title: string, more: Partial<Sums['sums'][number]> = {}): Sums['sums'][number] => ({ goal, title, day: '2027-01-02', until: '2027-12-31', recorded: 10, projected: 2300, unit: 'pages', activity: 'general', basis: 'own', ...more });
+const BOOKS = '"Read more": about 9 books by the end of the year. At the pace so far, worked out in your app on 2 January.';
+const SEWS = '"Learn to sew": about 38 hours by the end of the year. At the planned pace, worked out in your app on 2 January.';
+const TWO: Sums = { today: '2027-01-20', sums: [sum('a', 'Read more'), sum('b', 'Learn to sew', { unit: 'minutes', basis: 'plan' })] };
+const tick = (...titles: string[]) => {
+  fireEvent.click(screen.getByRole('button', { name: /Tell the coach what I already have|Goals I already have|goals? (?:is|are)? ?included/i }));
+  for (const title of titles) fireEvent.click(screen.getByRole('checkbox', { name: title }));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+};
+const mine = ['Read more', 'Learn to sew'].map((title, i) => ({ id: 'ab'[i]!, month: monthStart(new Date()), pillar: 'learning', title, why: null, target_value: 1, target_unit: 'pages', position: i, dropped_from: null, actions: [] }));
+
+it('the simulator: nothing about it when it isn’t offered, or while past goals is off', () => {
+  show({ ...open, past: true });
+  expect(screen.queryByText('Use what the simulator worked out')).toBeNull();
+  cleanup();
+  show({ ...open, past: false, sums: true });
+  expect(screen.queryByText('Use what the simulator worked out')).toBeNull();
+  expect(api.sums).not.toHaveBeenCalled();
+});
+
+it('the simulator: off until they agree on its own sheet, and nothing is asked for before that', async () => {
+  show({ ...open, past: true, sums: false });
+  fireEvent.click(screen.getByRole('button', { name: /Use what the simulator worked out/ }));
+  const sheet = within(screen.getByRole('dialog'));
+  const on = sheet.getByRole('button', { name: 'Turn it on' }) as HTMLButtonElement;
+  expect(on.disabled).toBe(true);
+  expect(api.sums).not.toHaveBeenCalled();
+  fireEvent.click(sheet.getByRole('checkbox'));
+  fireEvent.click(on);
+  await waitFor(() => expect(api.sums).toHaveBeenCalledWith('s1'));
+  expect(api.setSums).toHaveBeenCalledWith('s1', true, SUMS_VERSION);
+  expect(screen.getByText(/^Tick your goals under/)).toBeTruthy();
+});
+
+it('the simulator: only the goals they ticked, every line seen first, and one they left out isn’t sent', async () => {
+  api.sums.mockResolvedValue(TWO);
+  show({ ...open, past: true, sums: true }, undefined, mine);
+  await screen.findByText(/^Tick your goals under/);
+  expect(screen.queryByText(BOOKS)).toBeNull();
+  tick('Read more');
+  await screen.findByText(BOOKS);
+  expect(screen.queryByText(SEWS)).toBeNull();
+  tick('Learn to sew');
+  await screen.findByText(/^2 lines about your goals go with this/);
+  fireEvent.click(screen.getByRole('button', { name: `Leave out: ${SEWS}` }));
+  expect(screen.getByText(/^1 line about your goals goes with this/)).toBeTruthy();
+  say('I want to read');
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[0]![0]).toMatchObject({ goalIds: ['a', 'b'], sums: [BOOKS] });
+  expect(api.ask.mock.calls[0]![0].past).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'On the bus' }));
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(2));
+  expect(api.ask.mock.calls[1]![0].sums).toEqual([BOOKS]);
+});
+
+it('the simulator: a line that changed sends nothing and shows the new one', async () => {
+  api.sums.mockResolvedValueOnce(TWO).mockResolvedValue({ ...TWO, sums: [sum('a', 'Read more', { projected: 2900 })] });
+  show({ ...open, past: true, sums: true }, undefined, mine);
+  await waitFor(() => expect(api.sums).toHaveBeenCalled());
+  tick('Read more');
+  await screen.findByText(BOOKS);
+  api.ask.mockRejectedValueOnce(new CoachError('sums_changed'));
+  say('I want to read');
+  await screen.findByText(BOOKS.replace('9 books', '11 books'));
+  expect(screen.getByRole('alert').textContent).toContain('nothing was sent');
+});
+
+it('the simulator: they didn’t load, so none is sent, and the chat still works', async () => {
+  api.sums.mockRejectedValue(new CoachError('network'));
+  show({ ...open, past: true, sums: true }, undefined, mine);
+  tick('Read more');
+  await screen.findByText(/couldn’t load what the simulator worked out/);
+  say('I want to read');
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[0]![0].sums).toBeUndefined();
+});
+
+it('the simulator: past goals turned off takes it away too', async () => {
+  api.sums.mockResolvedValue(TWO);
+  show({ ...open, past: true, sums: true }, undefined, mine);
+  fireEvent.click(screen.getByRole('button', { name: /Use how my past goals went/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
+  await waitFor(() => expect(screen.queryByText('Use what the simulator worked out')).toBeNull());
+  say('I want to read');
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[0]![0].sums).toBeUndefined();
 });
 
 // The quiet line: words we leave to the model must still meet a person's number when the model isn't there.

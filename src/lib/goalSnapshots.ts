@@ -43,7 +43,7 @@ async function keep(spaceId: string, snapshots: Snapshot[]): Promise<number> {
     p_space: spaceId,
     p_rows: snapshots.map((s) => ({
       goal: s.goal, until: s.until, recorded: cents(s.recorded), from: s.from, projected: cents(s.projected), activity: s.activity, basis: s.basis, rate: cents(s.rate),
-      per_week: cents(s.perWeek), each: s.each, series: s.series, engine: s.engine,
+      per_week: cents(s.perWeek), each: s.each === null ? null : cents(s.each), series: s.series, engine: s.engine,
     })),
   });
   if (error) throw error;

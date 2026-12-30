@@ -7,7 +7,8 @@ import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
-import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, SUMS_BUILT, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
+import { linesOf, MOST_SUMS } from '../../lib/coachSums';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, withCommas, type Goal } from '../../lib/goals';
@@ -19,6 +20,7 @@ import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
 import { PastLines, PastRow } from './CoachPast';
+import { SumsLines, SumsRow } from './CoachSums';
 import { ReportAnswer } from './CoachReport';
 import { Bubble, CoachFrame, CoachIcon, Fact, Page, areaIcon } from './CoachParts';
 import g from './Goals.module.css';
@@ -40,6 +42,9 @@ export function Coach({ month: asked, plan: fromPlan = false }: { month?: string
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   // COACH-PAST: the lines that went with this chat's first message, until the app is opened afresh. Never kept: a chat opened again goes on without them.
   const [carried, setCarried] = useState<string[]>([]);
+  // GOAL-SIM 3: the simulator's lines, the same way.
+  const [carriedSums, setCarriedSums] = useState<string[]>([]);
+  const dropLines = () => { setCarried([]); setCarriedSums([]); };
   const change = (patch: Partial<CoachState>) =>
     queryClient.setQueryData<CoachState>(coachKey(userId ?? ''), (now) => (now ? { ...now, ...patch } : now));
   // Put away with nothing left to do: the next time they open it, it's new.
@@ -70,12 +75,13 @@ export function Coach({ month: asked, plan: fromPlan = false }: { month?: string
   }
   return (
     <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
-      past={state.past} onPast={(past) => change({ past })} carried={carried} onCarried={setCarried}
+      past={state.past} onPast={(past) => { change({ past, ...(past ? {} : { sums: undefined }) }); if (past && SUMS_BUILT) void coach.refetch(); }} carried={carried} onCarried={setCarried}
+      sums={state.past ? state.sums : undefined} onSums={(sums) => change({ sums })} carriedSums={carriedSums} onCarriedSums={setCarriedSums}
       onUnsure={() => setUnsure(true)}
-      onStop={() => { keepWords(userId, ''); setCarried([]); setStopped(true); change({ agreed: null, session: null }); }}
+      onStop={() => { keepWords(userId, ''); dropLines(); setStopped(true); change({ agreed: null, session: null }); }}
       onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
-      onSession={(session) => { if (!session) setCarried([]); change({ session }); }}
-      onSaved={(m, goal) => { setCarried([]); change({ session: null }); setSaved({ month: m, goal }); }} />
+      onSession={(session) => { if (!session) dropLines(); change({ session }); }}
+      onSaved={(m, goal) => { dropLines(); change({ session: null }); setSaved({ month: m, goal }); }} />
   );
 }
 const NAME = 'Plan with me';
@@ -135,7 +141,7 @@ function WhatIsSent() {
       <dt>You’ll be talking to an AI, not a person</dt>
       <dd>It can be wrong, so check what it says. It doesn’t give religious rulings, or medical, legal or money advice.</dd>
       <dt>What is sent</dt>
-      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.{PAST_BUILT && ' If you turn on “Use how my past goals went”, a few short lines about that too. You see each one first.'}</dd>
+      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.{PAST_BUILT && ' If you turn on “Use how my past goals went”, a few short lines about that too. You see each one first.'}{SUMS_BUILT && ' If you turn on “Use what the simulator worked out”, a line with its number for each goal you tick. You see those first too.'}</dd>
       <dt>Who gets it</dt>
       <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years.</dd>
       <dt>What WMT never adds</dt>
@@ -154,12 +160,14 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   server: 'The coach couldn’t answer that. What you typed is still here.',
   slow: 'That was a lot at once. Wait a minute, then send it again.',
   past_changed: 'How your goals went has changed since you saw it, so nothing was sent. Look at the lines, then send it again.',
+  sums_changed: 'What the simulator worked out has changed since you saw it, so nothing was sent. Look at the lines, then send it again.',
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ userId, spaceId, month, session, editor, report, past, onPast, carried, onCarried, onStop, onUnsure, onYoung, onSession, onSaved }: {
+function Chat({ userId, spaceId, month, session, editor, report, past, onPast, carried, onCarried, sums, onSums, carriedSums, onCarriedSums, onStop, onUnsure, onYoung, onSession, onSaved }: {
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string; report: boolean;
   past: boolean | undefined; onPast: (on: boolean) => void; carried: string[]; onCarried: (lines: string[]) => void;
+  sums: boolean | undefined; onSums: (on: boolean) => void; carriedSums: string[]; onCarriedSums: (lines: string[]) => void;
   onStop: () => void; onUnsure: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
@@ -188,6 +196,12 @@ function Chat({ userId, spaceId, month, session, editor, report, past, onPast, c
   const [left, setLeft] = useState<string[]>([]);
   const lines = went.isError ? null : went.data;
   const going = session ? carried : past ? (lines ?? []).filter((l) => !left.includes(l)) : [];
+  // GOAL-SIM 3: the same for the simulator's lines, of the goals they've ticked.
+  const worked = useQuery({ queryKey: ['coach-sums', userId, spaceId], enabled: sums === true && !session && shown, staleTime: 0, gcTime: 0, retry: false, queryFn: () => api.sums(spaceId) });
+  const [leftSums, setLeftSums] = useState<string[]>([]);
+  const sumsNow = worked.isError ? null : worked.data && linesOf(worked.data, included).slice(0, MOST_SUMS);
+  const goingSums = session ? carriedSums : sums ? (sumsNow ?? []).filter((l) => !leftSums.includes(l)) : [];
+  const goingAll = going.length + goingSums.length;
   const list = useRef<HTMLDivElement>(null);
   // Only the part that scrolls is moved: scrollIntoView moves the window round it too, and takes the header with it.
   const toLines = () => {
@@ -255,8 +269,8 @@ function Chat({ userId, spaceId, month, session, editor, report, past, onPast, c
     setSending(turn);
     setFailed(null);
     try {
-      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, ...(going.length ? { past: going } : {}), text: clean });
-      if (answer.session_id) onCarried(going);
+      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, ...(going.length ? { past: going } : {}), ...(goingSums.length ? { sums: goingSums } : {}), text: clean });
+      if (answer.session_id) { onCarried(going); onCarriedSums(goingSums); }
       again.current = null;
       if (!seen.current) answered();
       type('');
@@ -272,6 +286,7 @@ function Chat({ userId, spaceId, month, session, editor, report, past, onPast, c
       type(said);
       setFailed(error instanceof CoachError ? error.reason : 'server');
       if (error instanceof CoachError && error.reason === 'past_changed') void went.refetch().then(toLines);
+      if (error instanceof CoachError && error.reason === 'sums_changed') void worked.refetch().then(toLines);
     }
     setSending(null);
   }
@@ -331,7 +346,7 @@ function Chat({ userId, spaceId, month, session, editor, report, past, onPast, c
               </div>
             )}
             {/* The list can be out of sight, and they see every line before it's sent. */}
-            {first && going.length > 0 && <p className={s.going}>{going.length === 1 ? '1 line about your past goals goes' : `${going.length} lines about your past goals go`} with this. <button type="button" onClick={toLines}>See {going.length === 1 ? 'it' : 'them'}</button></p>}
+            {first && goingAll > 0 && <p className={s.going}>{goingAll === 1 ? `1 line about your ${goingSums.length ? '' : 'past '}goals goes` : `${goingAll} lines about your ${goingSums.length ? '' : 'past '}goals go`} with this. <button type="button" onClick={toLines}>See {goingAll === 1 ? 'it' : 'them'}</button></p>}
             <label className={s.hidden} htmlFor="coach-words">{first ? ASK_FIRST : 'Your answer'}</label>
             <div className={s.box}>
               <textarea ref={box} id="coach-words" rows={first ? 2 : 1} aria-invalid={tooLong > 0} aria-describedby={tooLong ? 'coach-too-long' : undefined} value={sending ? '' : text} disabled={Boolean(sending)}
@@ -349,10 +364,12 @@ function Chat({ userId, spaceId, month, session, editor, report, past, onPast, c
   return (
     <Page title={NAME} onBack={talking ? () => setTalking(false) : undefined} onAbout={onAbout} foot={foot} footRef={composer} footClass={s.composer}
       sky={first && <h2>What would you like to work on in {monthName(month)}?</h2>}>
-        {first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded}>
+        {first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} simulator={sums === true}>
           {past !== undefined && <PastRow spaceId={spaceId} on={past} onChange={onPast} />}
+          {past && sums !== undefined && <SumsRow spaceId={spaceId} on={sums} onChange={onSums} />}
         </Start>}
-        {first && past && <div ref={list}><PastLines lines={lines} left={left} onLeft={setLeft} /></div>}
+        {first && past && <div ref={list}><PastLines lines={lines} left={left} onLeft={setLeft} />
+          {sums && <SumsLines ticked={included.length} lines={sumsNow} left={leftSums} onLeft={setLeftSums} />}</div>}
         <ol className={s.turns} aria-label="Your chat with the coach">
           {turns.map((turn) => (
             <li key={turn.id}>
@@ -402,8 +419,8 @@ const replyWords = (reply: CoachReply): string => {
   return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
 };
 
-function Start({ areas, onAreas, goals, included, onIncluded, children }: {
-  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; children?: ReactNode;
+function Start({ areas, onAreas, goals, included, onIncluded, simulator, children }: {
+  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; simulator: boolean; children?: ReactNode;
 }) {
   const [telling, setTelling] = useState(false);
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -422,7 +439,7 @@ function Start({ areas, onAreas, goals, included, onIncluded, children }: {
       {children}
       {telling && (
         <Sheet title="Goals I already have" closeLabel="Done" closeRow onClose={() => setTelling(false)}><div className={s.look}>
-          <p className={s.text}>Only the titles you tick are sent. It helps the coach not to repeat them.</p>
+          <p className={s.text}>{simulator ? 'Only the goals you tick are sent: the title, and what the simulator worked out. You see those lines before you send.' : 'Only the titles you tick are sent. It helps the coach not to repeat them.'}</p>
           <div className={s.titles}>
             {goals.map((goal) => (
               <label key={goal.id} className={s.include}>

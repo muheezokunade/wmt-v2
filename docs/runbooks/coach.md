@@ -54,6 +54,19 @@ A second switch for each member, off until they turn it on. It has its own flag,
 
 **If its words change:** change them, raise `PAST_VERSION` (`src/lib/coachPast.ts`) and `private.coach_settings.past_version` together. It's then off for everyone until they agree again. The coach's own agreement isn't touched.
 
+## The simulator's sums: "Use what the simulator worked out"
+
+Built, and off everywhere (GOAL-SIM 3). It rests on past goals and on the Goal Simulator's third part: turning past goals off turns it off, and turning past goals on again needs a new yes for this one. For each goal the member ticks, one line goes with the first message: its name, about how much by the end of the year, and the day their app worked that out. Never how often they keep it, a day, a pause, a prayer, money or weight. The model may repeat a sum, never change it, promise it, or make an action of it (`changesSums` in `src/lib/coachSums.ts`).
+
+**Opening it (Muheez's yes, and the wording on its sheet is Muheez's too):** each step works alone, and nothing is sent until the last.
+
+1. Its database update, `20270223032000`, after past goals' (`20270222998000`) and the goal history's (`20270223031000`). It stops with a clear message if either is missing.
+2. The Worker, with `COACH_SIMULATOR = "true"` in `workers/coach/wrangler.toml` for that environment. Until then the Worker drops the lines quietly, so this goes live before the app.
+3. The app, built with `VITE_COACH_SUMS=true` beside `VITE_COACH_PAST` and the three simulator switches. The Privacy page then says so by itself.
+4. `coach-sums-on.sql`. Until then nobody sees it.
+
+**To stop it:** `coach-sums-off.sql`, or `COACH_SIMULATOR = "false"`. **To take it back altogether:** `coach-sums-off.sql`, then a build without `VITE_COACH_SUMS`, then `coach-sums-undo.sql`. **If its words change:** raise `SUMS_VERSION` and `private.coach_settings.sums_version` together.
+
 ## Stop it
 - **Emergency stop, production:** **Go live** → `oneoff` → `coach-close.sql`. It does both of the lines below at once and writes it down in the audit log. Use this, not the lines by hand.
 - **Only the calls:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.

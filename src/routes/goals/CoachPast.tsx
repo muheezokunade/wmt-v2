@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { Button, Sheet } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
-import { CoachApiContext } from '../../lib/coach';
+import { CoachApiContext, SUMS_BUILT } from '../../lib/coach';
 import { PAST_VERSION } from '../../lib/coachPast';
 import { CoachIcon } from './CoachParts';
 import g from './Goals.module.css';
@@ -42,7 +42,7 @@ function PastSheet({ spaceId, on, onClose, onDone }: { spaceId: string; on: bool
     <Sheet title={on ? 'How your goals went' : 'Let the coach see how your goals went?'} closeLabel={on ? 'Close' : 'Not now'} closeRow onClose={onClose}><div className={`${s.look} ${s.stack}`}>
       <p className={s.text}>We send Anthropic a few short lines, such as “Read every day” went well in November. They have the goal’s name, and words like went well, about half the time or was hard. Sometimes they say which part of the day goes better, or which weekday is harder.</p>
       <p className={s.text}>You see every line first, and you can leave any of them out.</p>
-      <p className={s.text}>We never send numbers or exact dates, excused days, pauses, the prayers you tick, penalties, payments, or anything you wrote in a rant or a reflection.</p>
+      <p className={s.text}>{SUMS_BUILT ? 'These lines never have' : 'We never send'} numbers or exact dates, excused days, pauses, the prayers you tick, penalties, payments, or anything you wrote in a rant or a reflection.</p>
       {!on && (
         <label className={s.agree}>
           <input type="checkbox" checked={yes} onChange={(e) => setYes(e.target.checked)} />
@@ -55,14 +55,19 @@ function PastSheet({ spaceId, on, onClose, onDone }: { spaceId: string; on: bool
   );
 }
 
+const WENT = {
+  name: 'How your goals went', getting: 'Getting how your goals went…', failed: 'We couldn’t load how your goals went, so nothing about them is sent.',
+  none: 'There isn’t enough to go on yet, so nothing is sent.', go: 'These go with your first message:',
+};
+
 /** Above the message box: exactly what goes with their first message. `lines` is undefined while we ask, null when we couldn't. */
-export function PastLines({ lines, left, onLeft }: { lines: string[] | null | undefined; left: string[]; onLeft: (left: string[]) => void }) {
-  if (lines === undefined) return <p className={s.pastNote} role="status">Getting how your goals went…</p>;
-  if (lines === null) return <p className={s.pastNote} role="status">We couldn’t load how your goals went, so nothing about them is sent.</p>;
-  if (!lines.length) return <p className={s.pastNote}>There isn’t enough to go on yet, so nothing is sent.</p>;
+export function PastLines({ lines, left, onLeft, says = WENT }: { lines: string[] | null | undefined; left: string[]; onLeft: (left: string[]) => void; says?: typeof WENT }) {
+  if (lines === undefined) return <p className={s.pastNote} role="status">{says.getting}</p>;
+  if (lines === null) return <p className={s.pastNote} role="status">{says.failed}</p>;
+  if (!lines.length) return <p className={s.pastNote}>{says.none}</p>;
   return (
-    <section className={s.past} aria-label="How your goals went">
-      <p className={s.pastNote}>These go with your first message:</p>
+    <section className={s.past} aria-label={says.name}>
+      <p className={s.pastNote}>{says.go}</p>
       <ul>
         {lines.map((line) => {
           const out = left.includes(line);

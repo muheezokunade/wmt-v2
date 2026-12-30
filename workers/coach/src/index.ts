@@ -1,7 +1,7 @@
 /**
  * The coach Worker (COACH): "Plan with me".
  *
- *   POST /v1/turn    { space, session, turn, month, areas, goals, past, text }  -> 200 { session_id, said, reply, turns_left } or { error }
+ *   POST /v1/turn    { space, session, turn, month, areas, goals, past, sums, text }  -> 200 { session_id, said, reply, turns_left } or { error }
  *   POST /v1/report  { space, turn, reason, line, answer, version }          -> 200 { result } or { error }  (COACH-REPORT)
  *   GET  /v1/health                                                       -> 200, true or false only
  *
@@ -10,7 +10,8 @@
  *      Then our list for a member who says they're under 18.
  *   2. Emails, numbers, links and anything about excused days come out. If nothing is left, nothing is kept or sent.
  *   3. Who they are, from their own sign-in. If they let us say how past goals went (COACH-PAST), the lines are made again here,
- *      with that same sign-in: only a line they saw, left in, and that is still true goes on.
+ *      with that same sign-in: only a line they saw, left in, and that is still true goes on. The simulator's sums (GOAL-SIM 3) the
+ *      same way, and only while COACH_SIMULATOR is on.
  *   4. The database says yes or no, and sets aside the most the call could cost (coach_turn_begin).
  *   5. The model answers, and our own rules check it (model.ts, check.ts).
  *   6. The real cost and the reply are kept (coach_turn_end).
@@ -19,6 +20,7 @@
 import { AREAS as FOCUS, LONGEST, type CoachReply } from '../../../src/lib/coachShape';
 import { LINE_LONGEST, REPORT_REASONS, reportText } from '../../../src/lib/coachReport';
 import { MOST_LINES, pastLines } from '../../../src/lib/coachPast';
+import { linesOf, MOST_SUMS, readSums, type Sums } from '../../../src/lib/coachSums';
 import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { COACH_VERSION } from '../../../src/lib/coachWords';
 import { isSpaceOrigin } from '../../shared/spaceHost';
@@ -32,6 +34,8 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   /** A name in PRICES, or "pretend" (never in production). */
   COACH_MODEL?: string;
+  /** GOAL-SIM 3: 'true' lets the simulator's sums go to the model. Anything else: they're never asked for, and never sent. */
+  COACH_SIMULATOR?: string;
   ALLOWED_ORIGINS: string;
   ALLOW_PREVIEW_ORIGINS?: string;
   ALLOW_SPACE_ORIGINS?: string;
@@ -88,15 +92,24 @@ async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Pr
 
 /** COACH-PAST: the lines as they are now, asked for as the member. Null when the database can't be reached. */
 async function pastOf(env: Env, token: string, space: string): Promise<string[] | null> {
-  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/my_coach_past`, {
+  const rows = await asMember(env, token, 'my_coach_past', space);
+  return rows && pastLines(rows.answer);
+}
+/** GOAL-SIM 3: the simulator's sums as they are now, the same way. */
+async function sumsOf(env: Env, token: string, space: string): Promise<Sums | null> {
+  const rows = await asMember(env, token, 'my_coach_sums', space);
+  return rows && readSums(rows.answer);
+}
+async function asMember(env: Env, token: string, name: string, space: string): Promise<{ answer: unknown } | null> {
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ p_space: space }), signal: AbortSignal.timeout(DB_MS),
   }).catch(() => null);
   if (!response?.ok) {
-    note('coach_database', `my_coach_past ${response?.status ?? 'unreachable'}`);
+    note('coach_database', `${name} ${response?.status ?? 'unreachable'}`);
     return null;
   }
-  return pastLines(await response.json().catch(() => null));
+  return { answer: await response.json().catch(() => null) };
 }
 
 /** The model to use, or null when this Worker isn't set up to answer. */
@@ -106,7 +119,7 @@ export function modelFor(env: Env): Model | null {
   return env.COACH_MODEL && env.COACH_MODEL in PRICES && env.ANTHROPIC_API_KEY ? realModel(env.COACH_MODEL, env.ANTHROPIC_API_KEY) : null;
 }
 
-type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; past: string[]; text: string };
+type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; past: string[]; sums: string[]; text: string };
 function read(body: unknown): Asked | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
@@ -115,9 +128,10 @@ function read(body: unknown): Asked | null {
   const areas = list(b.areas, 10);
   const goals = list(b.goals, 20);
   const past = b.past === undefined ? [] : list(b.past, MOST_LINES);
+  const sums = b.sums === undefined ? [] : list(b.sums, MOST_SUMS);
   if (!id(b.space) || !id(b.turn) || !(b.session === null || id(b.session)) || typeof b.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(b.month)) return null;
-  if (!areas || !past || !goals?.every(id) || typeof b.text !== 'string' || !b.text.trim() || b.text.length > LONGEST) return null;
-  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, past, text: b.text };
+  if (!areas || !past || !sums || !goals?.every(id) || typeof b.text !== 'string' || !b.text.trim() || b.text.length > LONGEST) return null;
+  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, past, sums, text: b.text };
 }
 
 type Begun = { error?: string; again?: boolean; session_id: string; said: string; reply: CoachReply; turns_left: number; actions: number; call: string; areas: string[]; goals: string[]; before: Before };
@@ -151,17 +165,23 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
   if (!token) return json(401, { error: 'not_signed_in' }, origin);
   const model = pick(env);
   if (!model) return json(503, { error: 'closed' }, origin);
-  const [user, lines] = await Promise.all([memberOf(env, token), asked.past.length ? pastOf(env, token, asked.space) : Promise.resolve<string[]>([])]);
+  const simulator = env.COACH_SIMULATOR === 'true' && asked.sums.length > 0;
+  const [user, lines, worked] = await Promise.all([memberOf(env, token), asked.past.length ? pastOf(env, token, asked.space) : Promise.resolve<string[]>([]),
+    simulator ? sumsOf(env, token, asked.space) : Promise.resolve<Sums>({ today: '', sums: [] })]);
   if (user === 'down') return json(502, { error: 'server' }, origin);
   if (!user) return json(401, { error: 'not_signed_in' }, origin);
 
-  if (!lines) return json(502, { error: 'server' }, origin);
+  if (!lines || !worked) return json(502, { error: 'server' }, origin);
   // On the first message they've just read them: if one has changed since, nothing goes and the app shows the new ones. Later on, one that has changed is left out.
   if (!asked.session && asked.past.some((l) => !lines.includes(l))) return json(409, { error: 'past_changed' }, origin);
   const past = lines.filter((l) => asked.past.includes(l));
+  // The first message goes with the sums of the goals they ticked for it, and no others.
+  const own = simulator ? linesOf(worked, asked.session ? worked.sums.map((s) => s.goal) : asked.goals) : [];
+  if (simulator && !asked.session && asked.sums.some((l) => !own.includes(l))) return json(409, { error: 'sums_changed' }, origin);
+  const sums = own.filter((l) => asked.sums.includes(l));
 
   // The most a chat of this length could ever need: eight full messages and replies, twenty titles.
-  const most = model.worst({ areas: [...AREAS.values()], goals: Array<string>(20).fill('ẹ'.repeat(130)), said: words.text, left: 0, most: 3, past,
+  const most = model.worst({ areas: [...AREAS.values()], goals: Array<string>(20).fill('ẹ'.repeat(130)), said: words.text, left: 0, most: 3, past, sums,
     before: asked.session ? Array<Before[number]>(7).fill({ said: 'ẹ'.repeat(LONGEST), reply: { kind: 'ask', say: 'x'.repeat(3000), choices: [] } }) : [] });
   const begun = await rpc<Begun>(env, 'coach_turn_begin', {
     p_user: user, p_space: asked.space, p_session: asked.session, p_turn: asked.turn, p_month: asked.month, p_areas: asked.areas,
@@ -177,7 +197,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
     out = await model.answer({
       areas: begun.areas.map((a) => AREAS.get(a) ?? '').filter(Boolean),
       goals: begun.goals.map((g) => cleaned(g).text).filter((g) => g && !distressed(g)),
-      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions), ...(past.length ? { past } : {}),
+      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions), ...(past.length ? { past } : {}), ...(sums.length ? { sums } : {}),
     }, started + TURN_MS - DB_MS);
   } catch {
     out = { reply: null, result: 'failed', cost: null, usage: { input: 0, output: 0, cached: 0 } };

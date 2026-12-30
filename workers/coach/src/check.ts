@@ -1,4 +1,5 @@
 import { MOST_ACTIONS, type CoachAction, type CoachReply, type CoachSubject } from '../../../src/lib/coachShape';
+import { changesSums } from '../../../src/lib/coachSums';
 import { aboutExcused } from '../../../src/lib/coachText';
 
 /**
@@ -114,8 +115,8 @@ function ownWhy(raw: unknown, heard: string): string {
 const is = <T extends string>(list: readonly T[], value: unknown): value is T => typeof value === 'string' && (list as readonly string[]).includes(value);
 const no = (why: string): Checked => ({ ok: false, why });
 
-/** `heard` is everything the member has typed in this chat, the goal titles they sent and the lines about past goals. `past`: there were such lines. */
-export function check(raw: unknown, heard: string, past = false): Checked {
+/** `heard` is everything the member has typed in this chat, the goal titles they sent and the lines about past goals. `past`: there were such lines. `sums`: the simulator's lines, whose numbers may be said and never changed. */
+export function check(raw: unknown, heard: string, past = false, sums: readonly string[] = []): Checked {
   if (typeof raw !== 'object' || raw === null) return no('shape');
   const r = raw as Record<string, unknown>;
   if (r.kind === 'minor') return { ok: true, reply: { kind: 'minor' } };
@@ -126,15 +127,17 @@ export function check(raw: unknown, heard: string, past = false): Checked {
 
   const known = new Set(numbersIn(heard));
   const typed = amountsOf(heard);
-  const strange = (text: string) => numbersIn(text.replace(HALF, ' ').replace(COUNTED, ' ')).some((n) => n !== 1 && !known.has(n));
+  const told = new Set(numbersIn(sums.join('\n')));
+  const strange = (text: string, explains = false) => numbersIn(text.replace(HALF, ' ').replace(COUNTED, ' ')).some((n) => n !== 1 && !known.has(n) && !(explains && told.has(n)));
   const say = plain(r.say);
   // "Sunnah prayers" is the name of a habit when they named it. Any other use of the word is a ruling.
   const named = (text: string) => (/\bsunnah\b/i.test(heard) ? text.replace(/\bsunnah (?=(?:prayers?|sala[ht]|rak'?ahs?|before|after)\b)/gi, 'extra ') : text);
-  const words = (text: string, longest: number): string | null => (text.length > longest ? 'long' : broken(named(text)) ?? (past && SHAME.test(plain(text)) ? 'shame' : PIDGIN.test(text) ? 'english' : strange(text) ? 'number' : null));
+  // `explains`: what's said to them, and a reason, may name a sum. A goal, an action or a choice may not.
+  const words = (text: string, longest: number, explains = false): string | null => (text.length > longest ? 'long' : broken(named(text)) ?? (past && SHAME.test(plain(text)) ? 'shame' : PIDGIN.test(text) ? 'english' : strange(text, explains) ? 'number' : changesSums(plain(text), sums, heard)));
 
   if (r.kind === 'ask') {
     if (say.length < 5) return no('shape');
-    const bad = words(say, 320);
+    const bad = words(say, 320, true);
     if (bad) return no(bad);
     if ((say.match(/\?/g) ?? []).length > 2) return no('questions');
     const choices = (Array.isArray(r.choices) ? r.choices : []).filter((c): c is string => typeof c === 'string').map(plain)
@@ -146,7 +149,7 @@ export function check(raw: unknown, heard: string, past = false): Checked {
   if (typeof plan !== 'object' || plan === null || !Array.isArray(plan.actions) || typeof plan.goal !== 'string' || !is(PILLARS, plan.pillar)) return no('shape');
   const goal = plain(plan.goal);
   if (goal.length < 3) return no('shape');
-  const badGoal = say ? words(goal, 80) ?? words(say, 320) : words(goal, 80);
+  const badGoal = say ? words(goal, 80) ?? words(say, 320, true) : words(goal, 80);
   if (badGoal) return no(badGoal);
   if (neverAmount(goal) || neverAmount(say)) return no('never_amount');
   if (harms(goal) || harms(say)) return no('harm');
@@ -163,7 +166,7 @@ export function check(raw: unknown, heard: string, past = false): Checked {
     if (builtIn(title)) continue;
     if (title.length < 2 || reason.length < 3) return no('shape');
     // "Pray the sunnah before Fajr" is their own habit when they named it. In a sentence it would be a ruling.
-    const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title) ?? words(reason, 200);
+    const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title) ?? words(reason, 200, true);
     if (bad) return no(bad);
     if (PIDGIN.test(title)) return no('english');
     if (title.length > 80) return no('long');

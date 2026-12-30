@@ -6,6 +6,8 @@ import s from './PublicPage.module.css';
 const COACH = Boolean(import.meta.env.VITE_COACH_URL);
 const REPORT = import.meta.env.VITE_COACH_REPORT === 'true';
 const PAST = import.meta.env.VITE_COACH_PAST === 'true';
+// GOAL-SIM 3: as SUMS_BUILT in src/lib/coach.ts.
+const SUMS = PAST && import.meta.env.VITE_COACH_SUMS === 'true' && import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_3 === 'true';
 
 // Carried over from the live notice (wemovetomorrow.com/privacy, effective 12 August 2026) with the
 // v2 changes added: 18 and over (DEC-26), family visibility and its consent (DEC-15), email-code and
@@ -126,6 +128,7 @@ export function Component() {
               include, and the most actions to suggest, which is lower if you already have many. If you write about your religion
               or your health, that is sent too, so please don&apos;t type names or private health details.
               {PAST && ' If you turn on “Use how my past goals went”, a few short lines about that are sent too, such as “Read every day” went well in November. You see each line first and can leave it out.'}
+              {SUMS && ' If you also turn on “Use what the simulator worked out”, one line for each goal you tick is sent too, with its name, the number and the day it was worked out.'}
             </li>
             <li>
               <strong>Who gets it:</strong> Anthropic, the company whose AI writes the replies. It&apos;s outside Nigeria. It deletes

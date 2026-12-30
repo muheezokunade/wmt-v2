@@ -23,6 +23,8 @@ SENTRY_ENVIRONMENT = "staging"
 SENTRY_TEST_ROUTE = "true"
 # "pretend" answers from a script and costs nothing. It becomes a real model once the test key is saved.
 COACH_MODEL = "pretend"
+# GOAL-SIM 3: "true" lets the simulator's sums go to the model. Off here and in production until Muheez says.
+COACH_SIMULATOR = "false"
 
 [env.production]
 name = "wmt-coach-production"
@@ -31,3 +33,4 @@ name = "wmt-coach-production"
 ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
 SENTRY_ENVIRONMENT = "production"
 COACH_MODEL = "claude-sonnet-5-6"
+COACH_SIMULATOR = "false"

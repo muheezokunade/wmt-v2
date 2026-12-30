@@ -21,6 +21,8 @@ interface ImportMetaEnv {
   readonly VITE_QURAN_PLAN?: string;
   /** GOAL-SIM 3: history, the month review's comparison, the coach's sums and the share card. Needs the other two; off. */
   readonly VITE_GOAL_SIMULATOR_3?: string;
+  /** GOAL-SIM 3: the coach may be told what the simulator worked out. Needs the three above and VITE_COACH_PAST; off. */
+  readonly VITE_COACH_SUMS?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
   readonly VITE_WMT_BUILD?: string;
