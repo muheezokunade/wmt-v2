@@ -145,6 +145,7 @@
 .playBig { width: var(--tap); height: var(--tap); flex: none; border: none; border-radius: var(--radius-pill); display: grid; place-items: center; padding: 0; background: var(--accent); color: #ffffff; cursor: pointer; }
 .playBig:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* In a narrow bubble the wave gives way, never the time. */
+.player .time { flex: none; white-space: nowrap; }
 .player .wave { min-width: 0; overflow: hidden; }
 .player .wave > span { flex: none; opacity: 0.45; }
 .player .wave > .barOn { opacity: 1; }
