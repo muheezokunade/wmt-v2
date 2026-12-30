@@ -233,7 +233,8 @@ function CloseDay({ userId }: { userId: string | null }) {
   return (
     <>
       <SubHeader title="Close your day" subline={`${dateLine} · Muhasabah`} backTo="/today" />
-      <LeaveNote when={Boolean(voiceState.inHand || voiceId)} busy={saving} onLeave={() => { here.current = false; }}>
+      {/* Once the day can't be closed any more, asking about its note helps nobody. */}
+      <LeaveNote when={Boolean(voiceState.inHand || voiceId) && error !== DAY_OVER} busy={saving} onLeave={() => { here.current = false; }}>
         Your voice note isn&apos;t saved with your day yet. If you leave now, it will be lost.
       </LeaveNote>
       {asking && (
