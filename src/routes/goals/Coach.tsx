@@ -1,13 +1,13 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, LoadError, Row, Sheet, TextButton } from '../../components/ui';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
-import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, REPORT_BUILT, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, withCommas, type Goal } from '../../lib/goals';
@@ -18,6 +18,7 @@ import { FOCUS } from '../../lib/starterPlan';
 import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
+import { PastLines, PastRow } from './CoachPast';
 import { ReportAnswer } from './CoachReport';
 import { Bubble, CoachFrame, CoachIcon, Fact, Page, areaIcon } from './CoachParts';
 import g from './Goals.module.css';
@@ -37,6 +38,8 @@ export function Coach({ month: asked, plan: fromPlan = false }: { month?: string
   const [unsure, setUnsure] = useState(false);
   const [saved, setSaved] = useState<{ month: string; goal: string } | null>(null);
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
+  // COACH-PAST: the lines that went with this chat's first message, until the app is opened afresh. Never kept: a chat opened again goes on without them.
+  const [carried, setCarried] = useState<string[]>([]);
   const change = (patch: Partial<CoachState>) =>
     queryClient.setQueryData<CoachState>(coachKey(userId ?? ''), (now) => (now ? { ...now, ...patch } : now));
   // Put away with nothing left to do: the next time they open it, it's new.
@@ -63,15 +66,16 @@ export function Coach({ month: asked, plan: fromPlan = false }: { month?: string
   if (state.agreed !== COACH_VERSION) {
     return state.full
       ? <Ended title="The coach is full for now" editor={editor}>We’re trying it with a small number of members first. We’ll open it to more soon.</Ended>
-      : <Agreement editor={editor} onAgreed={() => change({ agreed: COACH_VERSION })} />;
+      : <Agreement editor={editor} onAgreed={() => { change({ agreed: COACH_VERSION }); if (PAST_BUILT) void coach.refetch(); }} />;
   }
   return (
     <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
+      past={state.past} onPast={(past) => change({ past })} carried={carried} onCarried={setCarried}
       onUnsure={() => setUnsure(true)}
-      onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
+      onStop={() => { keepWords(userId, ''); setCarried([]); setStopped(true); change({ agreed: null, session: null }); }}
       onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
-      onSession={(session) => change({ session })}
-      onSaved={(m, goal) => { change({ session: null }); setSaved({ month: m, goal }); }} />
+      onSession={(session) => { if (!session) setCarried([]); change({ session }); }}
+      onSaved={(m, goal) => { setCarried([]); change({ session: null }); setSaved({ month: m, goal }); }} />
   );
 }
 const NAME = 'Plan with me';
@@ -131,11 +135,11 @@ function WhatIsSent() {
       <dt>You’ll be talking to an AI, not a person</dt>
       <dd>It can be wrong, so check what it says. It doesn’t give religious rulings, or medical, legal or money advice.</dd>
       <dt>What is sent</dt>
-      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.</dd>
+      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.{PAST_BUILT && ' If you turn on “Use how my past goals went”, a few short lines about that too. You see each one first.'}</dd>
       <dt>Who gets it</dt>
       <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years.</dd>
       <dt>What WMT never adds</dt>
-      <dd>Your name, email or phone number, your family or buddy, payments, missed or excused days, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers and links we recognise. A name you type is sent. Please don’t type names or private health details.</dd>
+      <dd>Your name, email or phone number, your family or buddy, payments, {PAST_BUILT ? 'excused days, which days you missed' : 'missed or excused days'}, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers and links we recognise. A name you type is sent. Please don’t type names or private health details.</dd>
       <dt>Who can read it in WMT</dt>
       <dd>Only you see it in WMT. Your group’s owner and admins can’t open it in the app. We delete each chat after 30 days.{REPORT_BUILT && ' If you tap “This answer isn’t right”, only your group’s owner can read what you send there, without your name. We delete that after 30 days too, or when you stop.'}</dd>
       <dt>How to stop</dt>
@@ -149,11 +153,13 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   network: 'We couldn’t reach the coach. What you typed is still here.',
   server: 'The coach couldn’t answer that. What you typed is still here.',
   slow: 'That was a lot at once. Wait a minute, then send it again.',
+  past_changed: 'How your goals went has changed since you saw it, so nothing was sent. Look at the lines, then send it again.',
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsure, onYoung, onSession, onSaved }: {
+function Chat({ userId, spaceId, month, session, editor, report, past, onPast, carried, onCarried, onStop, onUnsure, onYoung, onSession, onSaved }: {
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string; report: boolean;
+  past: boolean | undefined; onPast: (on: boolean) => void; carried: string[]; onCarried: (lines: string[]) => void;
   onStop: () => void; onUnsure: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
@@ -176,6 +182,14 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
   const goals = useGoals(spaceId, userId, monthStart(new Date()));
   const nextGoals = useGoals(spaceId, userId, month, month !== monthStart(new Date()));
   const mine = month === monthStart(new Date()) ? goals.data ?? [] : [...(nextGoals.data ?? []), ...(goals.data ?? []).filter((a) => !nextGoals.data?.some((b) => b.title === a.title))];
+
+  // COACH-PAST: asked only here, before the first message, while the coach is in front of them, and only once they've turned it on.
+  const went = useQuery({ queryKey: ['coach-past', userId, spaceId], enabled: past === true && !session && shown, staleTime: 0, gcTime: 0, retry: false, queryFn: () => api.past(spaceId) });
+  const [left, setLeft] = useState<string[]>([]);
+  const lines = went.isError ? null : went.data;
+  const going = session ? carried : past ? (lines ?? []).filter((l) => !left.includes(l)) : [];
+  const list = useRef<HTMLDivElement>(null);
+  const toLines = () => list.current?.scrollIntoView?.({ block: 'center' });
 
   const turns = session?.turns ?? [];
   const last = turns[turns.length - 1]?.reply;
@@ -237,7 +251,8 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
     setSending(turn);
     setFailed(null);
     try {
-      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, text: clean });
+      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, ...(going.length ? { past: going } : {}), text: clean });
+      if (answer.session_id) onCarried(going);
       again.current = null;
       if (!seen.current) answered();
       type('');
@@ -252,6 +267,7 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
     } catch (error) {
       type(said);
       setFailed(error instanceof CoachError ? error.reason : 'server');
+      if (error instanceof CoachError && error.reason === 'past_changed') void went.refetch().then(toLines);
     }
     setSending(null);
   }
@@ -310,6 +326,8 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
                 <Link to={editor} className={g.textLink}>Write the goal myself</Link>
               </div>
             )}
+            {/* The list can be out of sight, and they see every line before it's sent. */}
+            {first && going.length > 0 && <p className={s.going}>{going.length === 1 ? '1 line about your past goals goes' : `${going.length} lines about your past goals go`} with this. <button type="button" onClick={toLines}>See {going.length === 1 ? 'it' : 'them'}</button></p>}
             <label className={s.hidden} htmlFor="coach-words">{first ? ASK_FIRST : 'Your answer'}</label>
             <div className={s.box}>
               <textarea ref={box} id="coach-words" rows={first ? 2 : 1} aria-invalid={tooLong > 0} aria-describedby={tooLong ? 'coach-too-long' : undefined} value={sending ? '' : text} disabled={Boolean(sending)}
@@ -327,7 +345,10 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
   return (
     <Page title={NAME} onBack={talking ? () => setTalking(false) : undefined} onAbout={onAbout} foot={foot} footRef={composer} footClass={s.composer}
       sky={first && <h2>What would you like to work on in {monthName(month)}?</h2>}>
-        {first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} />}
+        {first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded}>
+          {past !== undefined && <PastRow spaceId={spaceId} on={past} onChange={onPast} />}
+        </Start>}
+        {first && past && <div ref={list}><PastLines lines={lines} left={left} onLeft={setLeft} /></div>}
         <ol className={s.turns} aria-label="Your chat with the coach">
           {turns.map((turn) => (
             <li key={turn.id}>
@@ -377,8 +398,8 @@ const replyWords = (reply: CoachReply): string => {
   return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
 };
 
-function Start({ areas, onAreas, goals, included, onIncluded }: {
-  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void;
+function Start({ areas, onAreas, goals, included, onIncluded, children }: {
+  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; children?: ReactNode;
 }) {
   const [telling, setTelling] = useState(false);
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -394,6 +415,7 @@ function Start({ areas, onAreas, goals, included, onIncluded }: {
           <ChevronIcon size={18} />
         </button>
       )}
+      {children}
       {telling && (
         <Sheet title="Goals I already have" closeLabel="Done" closeRow onClose={() => setTelling(false)}><div className={s.look}>
           <p className={s.text}>Only the titles you tick are sent. It helps the coach not to repeat them.</p>

@@ -165,3 +165,14 @@ describe('COACH: the five daily prayers are in WMT already', () => {
   it('nothing else in the plan: the coach is told, and tries once more', () => expect(titles(['Pray Fajr', 'Pray Isha'])).toBe('built_in'));
   it('the goal may still be about the prayer', () => expect(why(plan([action({ title: 'Set an alarm for Fajr' })], { goal: 'Pray Fajr every day', pillar: 'faith' }))).toBe('ok'));
 });
+
+describe('COACH-PAST: how somebody’s month went', () => {
+  const ask = (say: string) => ({ kind: 'ask', about: null, say, choices: [], plan: null });
+  it.each(['You were lazy in November.', 'You failed at reading.', 'You are not the worst.', 'You did better than most.', 'That was a disappointing month.', 'It went well 80% of the time.', 'No excuses this time.'])('refused: %s', (say) => {
+    expect(check(ask(say), 'Plan my mornings 80', true)).toEqual({ ok: false, why: 'shame' });
+  });
+  it.each(['A hard month is normal. What got in the way?', 'You didn’t fail. What usually gets in the way?', 'What is the best time of day for you?'])('fine: %s', (say) => {
+    expect(check(ask(say), 'Plan my mornings', true).ok).toBe(true);
+  });
+  it('without past goals nothing is judged differently', () => expect(check(ask('Being lazy on Sunday is fine. When are you free?'), 'x').ok).toBe(true));
+});

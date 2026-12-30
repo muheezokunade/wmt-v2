@@ -4,6 +4,7 @@ import { accessToken, freshAccessToken } from './auth';
 import { saveGoal, type GoalDraft } from './goals';
 import { readKept, writeKept } from './goalDrafts';
 import { supabase } from './supabase';
+import { pastLines } from './coachPast';
 import { timeLimit } from './timeLimit';
 import { appVersion } from './problems';
 import type { CoachReply } from './coachPlan';
@@ -22,15 +23,17 @@ export type CoachState = {
   shut?: boolean;
   /** COACH-REPORT: whether they can tell the owner that an answer isn't right. Not there when it isn't offered. */
   report?: boolean;
+  /** COACH-PAST: whether they let us say how past goals went. Not there when it isn't offered. */
+  past?: boolean;
   session: CoachSession | null;
 };
-export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; text: string };
+export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
 /** `said` is their message as we kept it: emails, numbers, links and anything about excused days are taken out first. */
 export type CoachAnswer = { session_id: string | null; said: string; reply: CoachReply; /** Null when nothing was kept, so nothing changed. */ turns_left: number | null };
 
-/** Every way a message can go unanswered: `today` is the member's limit, `slow` the minute's, `resting` the whole coach's budget.
+/** Every way a message can go unanswered: `past_changed`: a line about past goals isn't what they saw any more, so nothing was sent. `today` is the member's limit, `slow` the minute's, `resting` the whole coach's budget.
  * Each one's screen has the quiet line with the contact, and coach.test.tsx goes through this list to check. */
-export const FAILURES = ['network', 'server', 'not_signed_in', 'slow', 'today', 'resting', 'closed', 'not_agreed', 'ended'] as const;
+export const FAILURES = ['network', 'server', 'not_signed_in', 'slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'past_changed'] as const;
 export type CoachFailure = (typeof FAILURES)[number];
 export class CoachError extends Error {
   readonly reason: CoachFailure;
@@ -57,9 +60,11 @@ export class ReportError extends Error {
 const coachUrl = import.meta.env.VITE_COACH_URL;
 /** COACH-REPORT: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_REPORT_OFF). The database has its own switch. */
 export const REPORT_BUILT = import.meta.env.VITE_COACH_REPORT === 'true';
+/** COACH-PAST: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_PAST_OFF). The database has its own switch. */
+export const PAST_BUILT = import.meta.env.VITE_COACH_PAST === 'true';
 /** A little longer than the Worker's own 20 seconds, so its answer wins over ours. */
 const WAIT_MS = 25_000;
-const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in'];
+const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in', 'past_changed'];
 
 /** To the Worker with their sign-in, and once more with a fresh one. */
 async function post(path: string, message: unknown): Promise<Response> {
@@ -113,6 +118,9 @@ const live = {
   stop: (young = false) => call<boolean>('coach_stop', { p_young: young }),
   /** This chat is over: put away, or its plan saved as this goal. */
   finish: (session: string, saved: boolean) => call<void>('coach_finish', { p_session: session, p_saved: saved }),
+  /** COACH-PAST: turn it on or off, and the lines as they are now. */
+  setPast: (spaceId: string, on: boolean, version: string) => call<void>('coach_past_set', { p_space: spaceId, p_on: on, p_version: version }),
+  past: async (spaceId: string) => pastLines(await call<unknown>('my_coach_past', { p_space: spaceId })),
   ask,
   report,
   save: (spaceId: string, draft: GoalDraft) => saveGoal(spaceId, draft),
@@ -141,7 +149,7 @@ export function useCoach(userId: string | null) {
   const built = api !== live || Boolean(coachUrl);
   return useQuery({
     queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
-    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined }),
+    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined, past: PAST_BUILT || api !== live ? state.past : undefined }),
   });
 }
 
