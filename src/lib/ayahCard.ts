@@ -2,6 +2,7 @@ import {
   CARD, SKIES, baseline, drawBackdrop, drawTopBar, font, loadCardFonts, loadImage, newCanvas, spacedText, toPng, white, wrapText,
   type Backdrop, type CardPerson, type Ctx,
 } from './cardCanvas';
+import { loadHafs, quranText } from './quranFont';
 import { surahName } from './surahNames';
 import type { AyahWord } from './quranAyah';
 
@@ -35,16 +36,6 @@ export type AyahCardResult = { blob: Blob } | { tooLong: true };
 
 const ARABIC_FONT = "'Quran Foundation Hafs', 'Amiri', serif";
 const M = CARD.side;
-const HAFS_URL = 'https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2';
-
-/** The reader's Hafs font, loaded for the canvas wherever the card is made. */
-let hafs: Promise<unknown> | undefined;
-function loadHafs() {
-  if (typeof FontFace === 'undefined') return Promise.resolve();
-  hafs ??= new FontFace('Quran Foundation Hafs', `url(${HAFS_URL}) format('woff2')`).load()
-    .then((font) => { document.fonts.add(font); }, () => { hafs = undefined; });
-  return hafs;
-}
 
 const arabicDigits = (n: string) => n.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
 /** The ayah number as printed at its end: ﴿٦﴾. */
@@ -118,19 +109,20 @@ function wordLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
     : null;
   if (room < 0 || (card.translation && !full)) return null;
   const layout = words.map((word) => {
+    const text = quranText(word.arabic);
     const arabic = [58, 52, MIN_ARABIC].find((px) => {
       ctx.font = `${px}px ${ARABIC_FONT}`;
-      return ctx.measureText(word.arabic).width <= width - 16;
+      return ctx.measureText(text).width <= width - 16;
     });
     const meaning = fit(ctx, word.meaning!, (px) => font(600, px), [26, 24, 22, 19], width - 16, 49, 1.25);
-    return { word, arabic, meaning };
+    return { text, arabic, meaning };
   });
   if (layout.some(({ arabic, meaning }) => !arabic || !meaning)) return null;
   const height = 40 + 24 + grid + (full ? 40 + full.rows.length * full.px * 1.4 : 0);
   const top = topFor(height, end, Boolean(card.photo));
   return { top, draw: () => {
     const gridTop = top + 64;
-    layout.forEach(({ word, arabic, meaning }, index) => {
+    layout.forEach(({ text, arabic, meaning }, index) => {
       const x = W - M - width * (index % cols + 0.5);
       const y = gridTop + Math.floor(index / cols) * CELL;
       ctx.textBaseline = 'middle';
@@ -138,7 +130,7 @@ function wordLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
       ctx.direction = 'rtl';
       ctx.fillStyle = CARD.white;
       ctx.font = `${arabic}px ${ARABIC_FONT}`;
-      ctx.fillText(word.arabic, x, y + 28);
+      ctx.fillText(text, x, y + 28);
       ctx.direction = 'ltr';
       ctx.fillStyle = SOFT;
       ctx.font = font(600, meaning!.px);
@@ -161,7 +153,7 @@ function drawRows(ctx: Ctx, rows: string[], px: number, leading: number, y: numb
 
 /** The ayah, then its translation, as large as both can be. */
 function ayahLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
-  const arabic = arabicWithAyahNumber(card.arabic, card.key);
+  const arabic = quranText(arabicWithAyahNumber(card.arabic, card.key));
   const translation = card.translation ? `“${card.translation.replace(/^[“"]|[”"]$/g, '')}”` : '';
   const end = footerTop(H) - 44 - 38 - 44;
   const room = end - TOP - 94;
