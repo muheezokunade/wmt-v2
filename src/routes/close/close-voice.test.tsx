@@ -10,10 +10,10 @@ import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 // Bug 4 (6 Dec): a note recorded but not sent with the recorder's own Send was dropped by Close my day.
 const state = vi.hoisted(() => ({ value: { recording: false, unsent: null as null | { blob: Blob; seconds: number } } }));
 vi.mock('../../components/VoiceRecorder', () => ({
-  VoiceRecorder: ({ onState, sendError }: { onState?: (s: typeof state.value) => void; sendError?: string | null }) => {
+  VoiceRecorder: ({ onState, sendError, maxSeconds }: { onState?: (s: typeof state.value) => void; sendError?: string | null; maxSeconds?: number }) => {
     useEffect(() => { onState?.(state.value); }, [onState]);
     // Like the real recorder: its error shows only with a recorded note.
-    return <div>{sendError && state.value.unsent && <p role="alert">{sendError}</p>}</div>;
+    return <div data-max={maxSeconds}>{sendError && state.value.unsent && <p role="alert">{sendError}</p>}</div>;
   },
 }));
 vi.mock('../../lib/files', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/files')>()), uploadFile: vi.fn() }));
@@ -68,4 +68,13 @@ it('while still recording, it asks to stop first', async () => {
   await user.click(await screen.findByRole('radio', { name: /Speak it|Record/ }));
   await user.click(screen.getByRole('button', { name: 'Close my day' }));
   expect((await screen.findByRole('alert')).textContent).toBe('Stop your recording first, then close your day.');
+});
+
+// Muheez, 30 Dec: "Can the VN be 5 minutes too?"
+it('a voice reflection can be 5 minutes', async () => {
+  const user = userEvent.setup();
+  state.value = { recording: false, unsent: null };
+  open();
+  await user.click(await screen.findByRole('radio', { name: 'Record it' }));
+  expect(document.querySelector('[data-max]')?.getAttribute('data-max')).toBe('300');
 });

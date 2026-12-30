@@ -28,7 +28,7 @@ import s from './Close.module.css';
 
 /**
  * Close your day (D-04; 07 C4; canvas "Today › Close your day"): about a minute at the end of the
- * day. How was today, one thing you're grateful for, your reflection (typed or a 60-second voice
+ * day. How was today, one thing you're grateful for, your reflection (typed or a voice
  * note) with a rotating muhasabah prompt, tomorrow's first actions, and an optional share with
  * any of your family, buddy and mentor (D-18, Dec-40). Private by default, never seen by admins.
  * Works offline: it saves here and syncs when the connection is back. Your past entries are below
@@ -233,7 +233,7 @@ function CloseDay({ userId }: { userId: string | null }) {
           </div>
           <div className={s.modes}>
             <SegmentedControl label="How to reflect" value={mode} onChange={setMode}
-              options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
+              options={[{ id: 'record', name: 'Record it' }, { id: 'write', name: 'Write it' }]} />
           </div>
           {mode === 'write' ? (
             <textarea aria-label="Your reflection" placeholder="Write a few lines…" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
@@ -242,7 +242,7 @@ function CloseDay({ userId }: { userId: string | null }) {
               Voice reflection saved. It goes with your entry.
             </p>
           ) : (
-            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} onState={setVoiceState} />
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} onSend={onVoice} sendError={error} onState={setVoiceState} />
           )}
         </div>
 

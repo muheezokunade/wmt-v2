@@ -150,7 +150,7 @@ export function FamilyPanel() {
     }
   }
 
-  // D-13 follow-up: a voice note to the family (up to 2 minutes), sent as its own post.
+  // D-13 follow-up: a voice note to the family (up to 5 minutes), sent as its own post.
   async function sendVoice(note: Recording) {
     setVoiceError(null);
     try {
@@ -264,7 +264,7 @@ export function FamilyPanel() {
         {chatError && <p role="alert" className={s.error}>{chatError}</p>}
         {recording ? (
           <div className={s.recorder}>
-            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={120} onSend={sendVoice} sendError={voiceError} />
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} onSend={sendVoice} sendError={voiceError} />
             <Button variant="secondary" block onClick={() => setRecording(false)}>
               Cancel voice note
             </Button>
