@@ -68,7 +68,7 @@ create temp table c3 as select pg_temp.claim() as ref;
 select is(public.apply_payment_success((select ref from c3), jsonb_build_object('status', 'success', 'amount', 500000, 'currency', 'NGN',
   'channel', 'card', 'paid_at', '2027-03-13T10:31:00Z', 'id', 4400000001)), 'applied', 'day 3: the charge goes through (the verified webhook applies it)');
 select results_eq($$ select status::text, failed_attempts::int, grace_ends_at, current_period_end from public.subscriptions where id = 'f4000000-0000-4000-8000-0000000000f1' $$,
-  $$ values ('active', 0, null::timestamptz, '2027-04-13 10:31+00'::timestamptz) $$, 'active again for a month, grace cleared');
+  $$ values ('active', 0, null::timestamptz, '2027-04-10 10:00+00'::timestamptz) $$, 'active again for a month from the date it was due (SAME-DATE), grace cleared');
 
 -- The transfer payer doesn't pay: from day 5 ticking is blocked, and the status follows.
 select is((select count(*)::int from private.overdue_items('f4000000-0000-4000-8000-0000000000a1', 'f4000000-0000-4000-8000-0000000000e2', '2027-03-15 22:00+00')), 0,

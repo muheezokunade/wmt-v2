@@ -10,7 +10,7 @@ import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_COUNT, PRAYERS_TOO_ADMIN, addDays, adminCreatePause, adminEndPause, adminPauseRequestsKey, useEndPreview, useMemberTicks, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
+  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_COUNT, PRAYERS_TOO_ADMIN, addDays, adminCreatePause, adminEndPause, adminPauseRequestsKey, useEndPreview, useMemberTicks, decidePauseRequest, pauseDates, pauseLength, pauseMessage, pauseMovesFee,
   useAdminPauseRequests, waitingPauseRequestsKey, type AdminPauseRequest,
 } from '../../lib/pauseRequests';
 import {
@@ -232,7 +232,7 @@ function PauseAMember() {
   return (
     <section className={s.detail} style={{ marginTop: 12 }} aria-labelledby="pause-member-title">
       <p className={s.detailTitle} id="pause-member-title">Pause a member</p>
-      <p className={s.detailLine}>For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee. {PRAYERS_TOO_ADMIN}</p>
+      <p className={s.detailLine}>For an emergency raised another way, like on WhatsApp. It pauses all their actions{pauseMovesFee() && ' and moves their fee'}. {PRAYERS_TOO_ADMIN}</p>
       <label className={s.label} htmlFor="pause-member">Member</label>
       <select id="pause-member" className={s.input} value={member} onChange={(e) => setMember(e.target.value)}>
         <option value="">Choose a member</option>
@@ -258,7 +258,7 @@ function PauseAMember() {
       {confirming && chosen && (
         <ConfirmPauseSheet name={chosen.first_name} label={memberOption(chosen, members.data ?? [])} gender={chosen.gender} start={start} end={end}
           details={memberDetails(chosen)} similar={similarLine(chosen, members.data ?? [], familyName)} already={alreadyPaused}
-          feeDate={chosen.subscription_status === 'active' ? chosen.current_period_end?.slice(0, 10) ?? null : null}
+          feeDate={chosen.subscription_status === 'active' && pauseMovesFee() ? chosen.current_period_end?.slice(0, 10) ?? null : null}
           ticks={ticks.data ?? null} busy={busy} error={error} onPause={() => void create()}
           // "Choose someone else": back to the list with the dates and reason kept, and no member chosen.
           onChooseAgain={() => { if (!busy) { setConfirming(false); setMember(''); setError(null); } }} />
