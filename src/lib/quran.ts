@@ -27,6 +27,13 @@ export const juzAt = (page: number) => juzStarts.filter((start) => start <= page
 export const quranDay = (date: string, offset: number) =>
   new Date(Date.parse(date + 'T00:00:00Z') + offset * 86_400_000).toISOString().slice(0, 10);
 
+/**
+ * How many days until a portion comes back, by how many firm revisions in a row it has had (then every 30 days).
+ * One list for the app and the Goal simulator (REVISION-AHEAD, Reviewer #830 29 Dec 02:55): nobody writes it twice.
+ */
+export const REVISION_INTERVALS = [1, 3, 7, 14, 30] as const;
+export const revisionInterval = (solid: number) => REVISION_INTERVALS[Math.min(solid, REVISION_INTERVALS.length - 1)]!;
+
 export function revisionBank(logs: HifdhLog[], today: string) {
   const recent = quranDay(today, -7);
   const reviews = new Map<string, HifdhLog[]>();
@@ -36,7 +43,6 @@ export function revisionBank(logs: HifdhLog[], today: string) {
     history.push(log);
     reviews.set(log.revises, history);
   }
-  const intervals = [1, 3, 7, 14, 30];
   const portions = logs.filter((log) => !log.revises).map((log) => {
     const history = reviews.get(log.id) ?? [];
     history.sort((a, b) => b.day.localeCompare(a.day));
@@ -49,7 +55,7 @@ export function revisionBank(logs: HifdhLog[], today: string) {
       solid++;
       lastCounted = revision.day;
     }
-    return { ...log, lastDay: last.day, lastFirmness: last.firmness, due: quranDay(last.day, intervals[Math.min(solid, 4)]!) };
+    return { ...log, lastDay: last.day, lastFirmness: last.firmness, solid, due: quranDay(last.day, revisionInterval(solid)) };
   }).sort((a, b) => a.due.localeCompare(b.due));
   return {
     recent: portions.filter((log) => log.lastDay >= recent),
