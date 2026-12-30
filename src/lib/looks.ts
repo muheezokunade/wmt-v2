@@ -108,6 +108,7 @@ const skyRoutes: Record<string, string> = {
   '/you/grace': 'page', '/you/membership': 'page', '/you/history': 'page', '/you/shop': 'page', '/you/invite': 'page',
   '/goals/plan': 'page', '/goals/review/*': 'page', '/community/seasons/*': 'page',
   '/today/missed/*': 'page', '/admin/missed-days/day': 'page',
+  ...(import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true' ? { '/goals/future': 'page' } : {}), // GOAL-SIM 2
   ...(devOnly ? devSkyRoutes() : {}),
 };
 /** The same skies for the /dev sample pages, in previews only. */
@@ -119,7 +120,7 @@ function devSkyRoutes(): Record<string, string> {
     '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
     '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto', '/dev/new-space': 'new-group',
     '/dev/you/grace': 'page', '/dev/you/membership': 'page', '/dev/you/history': 'page', '/dev/you/shop': 'page', '/dev/you/invite': 'page',
-    '/dev/goals/plan': 'page', '/dev/today/missed/*': 'page', '/dev/you/missed-days/day': 'page',
+    '/dev/goals/plan': 'page', '/dev/goals/future': 'page', '/dev/today/missed/*': 'page', '/dev/you/missed-days/day': 'page',
   };
 }
 

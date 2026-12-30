@@ -3,7 +3,7 @@
  * simulation, and the core never imports it. Reading, memorising, revising, listening and understanding are never added
  * together. No reward is counted or mentioned. Pages follow the 604-page Mushaf the reader uses (quranIndex.ts).
  */
-import { addMonths, finishDate, type SimSchedule, type SimSpan } from './core';
+import { finishDate, type SimSchedule, type SimSpan } from './core';
 
 export const MUSHAF_PAGES = 604;
 
@@ -99,9 +99,4 @@ export function readingsFromWords(r: ReturnType<typeof readingsFrom>): string {
   return `That finishes this reading${r.more ? ` and ${r.more.toLocaleString('en-GB')} more` : ''}${r.next ? `, and ${pages(r.next)} of the next` : ''}.`;
 }
 
-/** "18 May", with the year when it's more than 11 months after `from`. */
-export function aboutDate(day: string, from: string): string {
-  const d = new Date(`${day}T12:00:00Z`);
-  const far = day > addMonths(from, 11);
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(d);
-}
+export { aboutDate } from './words';

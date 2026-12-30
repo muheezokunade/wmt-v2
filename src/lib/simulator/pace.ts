@@ -6,7 +6,7 @@
  * same way and without a reason. The rate that comes out is held to the nearest twentieth below, so it promises no more
  * than they did, and no count of days ever leaves this file.
  */
-import { daysBetween, type SimSchedule } from './core';
+import { addDays, daysBetween, type SimSchedule } from './core';
 
 /** One version of an action, for the days it ran. */
 export type ActionVersion = { series: string; amount: number; schedule: Exclude<SimSchedule, { kind: 'perWeek' }>; from: string; to: string | null };
@@ -63,6 +63,33 @@ export function ownRate(input: {
     const all = lately.reduce((n, d) => n + d.amount, 0);
     const did = lately.reduce((n, d) => (d.done ? n + d.amount : n), 0);
     return all > 0 && did > 0 ? heldRate(did / all) : null;
+  }
+  return null;
+}
+
+/**
+ * GOAL-SIM 2: the page tracker's own pace, pages a day. A day with nothing logged counts as nothing, unless it's a day that
+ * didn't count: that one is left out, whatever the reason, so a stretch of them never reads as slowing down. A day with
+ * pages on it is always in. The same 14 days as everywhere, looking back 30 days, or 90 when too few of those count. With no
+ * days left out it's paceFrom's own answer. Null before there's enough, and never a nought.
+ */
+export function trackerPace(records: ReadonlyArray<{ day: string; pages: number }>, first: string | null, today: string, leftOut: (day: string) => boolean): number | null {
+  if (!first) return null;
+  const pages = new Map<string, number>();
+  for (const r of records) pages.set(r.day, (pages.get(r.day) ?? 0) + Math.max(0, r.pages));
+  const end = pages.has(today) ? today : addDays(today, -1);
+  for (const window of PACE_WINDOWS) {
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < window; i++) {
+      const day = addDays(end, -i);
+      if (day < first) break;
+      const read = pages.get(day) ?? 0;
+      if (read === 0 && leftOut(day)) continue;
+      sum += read;
+      n++;
+    }
+    if (n >= PACE_DAYS) return sum > 0 ? sum / n : null;
   }
   return null;
 }

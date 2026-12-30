@@ -9,6 +9,7 @@ import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { EXCUSED_HELP } from '../../lib/excused';
+import type { Simulated } from '../../lib/simulator/handover';
 import { SimulatorLine } from './SimulatorLine';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, sameGoal } from '../../lib/goalDrafts';
 import { useProfile } from '../../lib/you';
@@ -113,9 +114,13 @@ export function Component() {
     return { month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', actions: [{ ...NEW_ACTION }] };
   };
   // KEEP-GOAL: what they typed and didn't save is here when they come back.
-  const keepAs = auth.user ? goalDraftKey(auth.user.id, space.id, id ?? (template ? `new:${template.key}` : 'new')) : null;
-  const [before] = useState(() => (id || !keepAs ? null : keptNewGoal(keepAs, month)));
-  const [restored, setRestored] = useState(before !== null);
+  // GOAL-SIM 2: a goal worked out in the simulator is kept apart from one they were typing, so neither replaces the other.
+  const keepAs = auth.user ? goalDraftKey(auth.user.id, space.id, id ?? (template ? `new:${template.key}` : from === 'simulator' ? 'new:simulator' : 'new')) : null;
+  const location = useLocation();
+  const simulated = (location.state as { simulated?: Simulated } | null)?.simulated;
+  const [worked] = useState(() => (id ? undefined : simulated?.goal));
+  const [before] = useState(() => (id || !keepAs ? null : worked ? { ...worked, month } : keptNewGoal(keepAs, month)));
+  const [restored, setRestored] = useState(before !== null && !worked);
   const [written, setDraft] = useState<GoalDraft | null>(() => (id ? null : before ?? blank()));
   // Their time zone can arrive after the page opens, and midnight can pass while it's open.
   if (!id && written && written.month !== month) setDraft({ ...written, month });
@@ -142,10 +147,14 @@ export function Component() {
   const motion = useMotion();
   const tick = useTick();
   // GOAL-SIM (Claude 4's read, 1): "Apply to my goal" opens this with the simulated amount filled in. Nothing saves until Save.
-  const location = useLocation();
-  const simulated = (location.state as { simulated?: { actionId?: string; amount?: number } } | null)?.simulated;
   const simApplied = useRef(false);
   const [fromSim, setFromSim] = useState<number | null>(null);
+  // GOAL-SIM 2: used once, as an amount is: a reload, or coming back here, mustn't fill it in again over what they changed.
+  useEffect(() => {
+    if (worked && keepAs && written) keepGoalDraft(keepAs, written);
+    if (worked) navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
+  }, []);
 
   useEffect(() => {
     if (!existing || written) return;
@@ -156,7 +165,7 @@ export function Component() {
     const at = simulated && !simApplied.current ? start.actions.findIndex((a) => a.id === simulated.actionId) : -1;
     if (at >= 0 && typeof simulated?.amount === 'number') {
       simApplied.current = true;
-      start.actions[at] = { ...start.actions[at]!, amount: simulated.amount };
+      start.actions[at] = { ...start.actions[at]!, amount: simulated.amount, ...(simulated.schedule ? { schedule: simulated.schedule, days: simulated.days ?? null } : {}) };
       changed.current = true;
       setOpenAction(at);
       setFromSim(simulated.amount);
@@ -397,6 +406,7 @@ export function Component() {
             <button type="button" onClick={startAgain}>Start again</button>
           </div>
         )}
+        {worked && !restored && <p className={`${s.planNote} ${s.keptNote}`} role="status">From the simulator. Change anything you like. Nothing is saved until you tap Save.</p>}
         {fromSim !== null && (
           <p className={`${s.planNote} ${s.keptNote}`} role="status">From the simulator: {withCommas(fromSim)} each time. Nothing changes until you tap Save.</p>
         )}

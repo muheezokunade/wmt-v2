@@ -66,6 +66,12 @@ const pages: RouteObject[] = [
       // GOAL-SIM: the simulator, loaded on its own (behind VITE_GOAL_SIMULATOR; it draws nothing when off).
       ...(import.meta.env.VITE_GOAL_SIMULATOR === 'true'
         ? [{ handle: { title: "Simulate my future" }, path: '/goals/simulate', lazy: () => import('../routes/goals/Simulator') }] : []),
+      // GOAL-SIM 2: a switch of its own, and it needs the first one too.
+      ...(import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true'
+        ? [
+            { handle: { title: "Work back from a target" }, path: '/goals/simulate/target', lazy: () => import('../routes/goals/WorkBack') },
+            { handle: { title: "Your Future Self" }, path: '/goals/future', lazy: () => import('../routes/goals/FutureSelf') },
+          ] : []),
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },

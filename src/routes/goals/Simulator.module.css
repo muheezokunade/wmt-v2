@@ -10,3 +10,5 @@
 /* The five quick choices always on one line, as the app's chips look (Reviewer #830 06:10). */
 .simKeeps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 .simKeep { justify-content: center; padding: 0 4px; white-space: nowrap; }
+/* GOAL-SIM 2: their own pace, on a line of its own above the five. */
+.simOwn { width: 100%; justify-content: center; margin-top: 4px; }
