@@ -235,7 +235,7 @@ export function FamilyPanel() {
                   </span>
                   {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
                     : mustLeft ? <span className={`${s.status} ${s.bad}`}>{st?.pct}% · {mustLeft}</span>
-                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : status === 'onTrack' && apart ? `Reached ${standard ?? 80}%` : wordFor(status)}</span>}
+                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : status === 'onTrack' && apart ? `Reached ${standard ?? 80}%` : status === 'none' && apart ? 'No actions ticked yet' : wordFor(status)}</span>}
                 </div>
                 {missed ? (
                   <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>
@@ -243,7 +243,7 @@ export function FamilyPanel() {
                   <Button disabled={busy} aria-label={`Nudge ${name}`} onClick={() => void nudge(m.userId)}>Nudge</Button>
                 ) : status === 'quiet' ? (
                   <Button disabled={busy} aria-label={`Check in with ${name}`} onClick={() => void nudge(m.userId)}>Check in</Button>
-                ) : typeof st?.pct === 'number' && status !== 'paused' && (
+                ) : typeof st?.pct === 'number' && status !== 'paused' && status !== 'none' && (
                   <span className={status === 'onTrack' ? `${s.pct} ${s.good}` : s.pct}>{st.pct}%</span>
                 )}
               </li>
