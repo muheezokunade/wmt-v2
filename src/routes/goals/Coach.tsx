@@ -189,7 +189,11 @@ function Chat({ userId, spaceId, month, session, editor, report, past, onPast, c
   const lines = went.isError ? null : went.data;
   const going = session ? carried : past ? (lines ?? []).filter((l) => !left.includes(l)) : [];
   const list = useRef<HTMLDivElement>(null);
-  const toLines = () => list.current?.scrollIntoView?.({ block: 'center' });
+  // Only the part that scrolls is moved: scrollIntoView moves the window round it too, and takes the header with it.
+  const toLines = () => {
+    const at = list.current, view = at?.closest<HTMLElement>(`.${s.scroll}`);
+    if (at && view) view.scrollTop += at.getBoundingClientRect().top - view.getBoundingClientRect().top - 76;
+  };
 
   const turns = session?.turns ?? [];
   const last = turns[turns.length - 1]?.reply;

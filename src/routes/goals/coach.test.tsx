@@ -544,6 +544,23 @@ it('past goals: “Start again” drops the lines of the chat before it', async 
   expect(api.ask.mock.calls[1]![0]).toMatchObject({ sessionId: null, past: [WALK] });
 });
 
+it('past goals: “See them” moves the list, and never the window round it', async () => {
+  const jump = vi.fn();
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { value: jump, configurable: true });
+  api.past.mockResolvedValue([READ]);
+  show({ ...open, past: true });
+  const see = await screen.findByRole('button', { name: 'See it' });
+  const box = screen.getByLabelText('How your goals went').parentElement!;
+  vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({ top: 700 } as DOMRect);
+  fireEvent.click(see);
+  const moved = [...document.querySelectorAll('*')].filter((el) => el.scrollTop > 0);
+  expect(moved.map((el) => el.scrollTop)).toEqual([624]);
+  expect(moved[0]!.contains(box)).toBe(true);
+  expect(moved[0]!.querySelector('header')).toBeNull();
+  expect(jump).not.toHaveBeenCalled();
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+});
+
 it('past goals: turned off with one tap', async () => {
   show({ ...open, past: true });
   fireEvent.click(screen.getByRole('button', { name: /Use how my past goals went/ }));
