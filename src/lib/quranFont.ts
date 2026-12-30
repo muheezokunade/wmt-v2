@@ -31,9 +31,12 @@ const tell = () => { for (const changed of watching) changed(); };
 
 function watch(changed: () => void) {
   watching.add(changed);
-  // `loaded` settles for each font by itself. The page's own "loadingdone" waits for every font being fetched.
+  // `loaded` settles for each font by itself. The page's own "loadingdone" waits for every font being fetched, but comes again
+  // when a new stylesheet has made the browser count a font it had as new for an instant.
   for (const face of hafsFaces()) if (face.status !== 'loaded') face.loaded.then(tell, () => undefined);
-  return () => { watching.delete(changed); };
+  const { fonts } = document;
+  fonts?.addEventListener?.('loadingdone', changed);
+  return () => { watching.delete(changed); fonts?.removeEventListener?.('loadingdone', changed); };
 }
 
 /** `quranText` on a page: drawn again when the Mushaf's font arrives. */
