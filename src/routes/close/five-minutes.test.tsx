@@ -307,7 +307,8 @@ describe('Family chat', () => {
     await act(async () => { await router.navigate('/community?tab=all'); });
     await user.click(await screen.findByRole('button', { name: 'Leave without it' }));
     await uploads[1]!.land('f2');
-    expect(router.state.location.pathname).toBe('/community');
+    // The Community page is loaded as they go, so it can take a moment on a slow machine.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/community'));
     expect(familySpace.postFamilyVoice).toHaveBeenCalledTimes(1);
   });
 
