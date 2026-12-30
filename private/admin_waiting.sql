@@ -4,6 +4,7 @@
 --   20270222790000_admin_waiting.sql
 --   20270222890000_first_day.sql
 --   20270222920000_solo.sql
+--   20270222997000_coach_reports.sql
 
 CREATE OR REPLACE FUNCTION private.admin_waiting(p_space uuid, p_user uuid)
  RETURNS jsonb
@@ -48,7 +49,9 @@ AS $function$
     'no_buddy', (select pair from buddies),
     'no_buddy_paused', (select paused from buddies),
     'no_buddy_alone', (select alone from buddies),
-    'problems', (select count(*) from public.problem_reports r where r.space_id = p_space and r.handled_at is null),
+    'problems', (select count(*) from public.problem_reports r where r.space_id = p_space and r.handled_at is null)
+              + case when (select owner from who) and public.feature_enabled('coach_report', p_space)
+                     then (select count(*) from public.coach_reports c where c.space_id = p_space and c.handled_at is null) else 0 end,
     'shop', case when public.feature_enabled('coin_shop', p_space) then
               (select count(*) from public.shop_redemptions r where r.space_id = p_space and r.status = 'requested') end
   )

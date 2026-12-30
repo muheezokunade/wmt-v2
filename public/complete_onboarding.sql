@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20261213090000_onboarding.sql
 --   20270221125000_a02_family_space.sql
+--   20270222997550_rules_version.sql
 
 CREATE OR REPLACE FUNCTION public.complete_onboarding(p_space uuid)
  RETURNS timestamp with time zone
@@ -21,7 +22,7 @@ begin
   if p.gender is null then raise exception 'gender_needed' using errcode = 'P0001'; end if;
   if p.adult_confirmed_at is null then raise exception 'adult_needed' using errcode = 'P0001'; end if;
   if not exists (select 1 from public.covenant_acceptances
-                  where space_id = p_space and user_id = v_user and version = private.covenant_version()) then
+                  where space_id = p_space and user_id = v_user) then   -- PRAYERS-APART: any version of these rules
     raise exception 'covenant_needed' using errcode = 'P0001';
   end if;
   if not exists (select 1 from public.memberships where space_id = p_space and user_id = v_user and status = 'active' and family_visibility_at is not null) then raise exception 'consent_needed' using errcode = 'P0001'; end if;

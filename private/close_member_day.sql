@@ -10,6 +10,7 @@
 --   20270222167000_rules_first.sql
 --   20270222610000_paused_days_add_nothing.sql
 --   20270222898000_first_prayers.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION private.close_member_day(p_space uuid, p_user uuid, p_day date)
  RETURNS day_status
@@ -27,6 +28,8 @@ declare
   v_old public.day_results;
   v_buddy uuid;
   v_blocked boolean := false;
+  v_apart boolean := false;   -- PRAYERS-APART
+  pa record;
 begin
   if private.rules_now() < private.lock_at(p_space, p_user, p_day) then
     return null;
@@ -66,8 +69,20 @@ begin
     end if;
   end if;
 
+  -- PRAYERS-APART: from the start date the five prayers stand apart (private.prayers_apart_judge).
+  v_apart := private.prayers_apart_on(p_space, p_day) and v_status not in ('free', 'paused', 'leave')
+             and private.counts_on(p_space, p_user, p_day);
+  if v_apart then
+    select * into pa from private.prayers_apart_judge(p_space, p_user, p_day, v_blocked);
+    v_status := pa.status::public.day_status;
+    v_total := pa.total;
+    v_done := pa.done;
+    v_pct := pa.pct;
+    v_must_missed := pa.must_missed;
+  end if;
+
   -- FIRST-PRAYERS: on the first day the prayers count, unticked prayers can't make the day a missed one.
-  if v_status in ('missed', 'met') and not v_blocked and v_total > 0 and private.is_first_prayer_day(p_space, p_user, p_day) then
+  if not v_apart and v_status in ('missed', 'met') and not v_blocked and v_total > 0 and private.is_first_prayer_day(p_space, p_user, p_day) then
     select j.status::public.day_status, j.total, j.done, j.pct, j.must_missed into v_status, v_total, v_done, v_pct, v_must_missed
       from private.first_prayers_judge(p_space, p_user, p_day) j;
   end if;
@@ -98,6 +113,17 @@ begin
     values (p_space, null, 'day.corrected', 'day_results', p_user,
             jsonb_build_object('day', p_day, 'from', v_old.status, 'to', v_status,
                                'done', v_done, 'total', v_total));
+  end if;
+
+  -- PRAYERS-APART: the prayers' numbers, for the member alone.
+  if v_apart then
+    insert into private.day_prayers (space_id, user_id, day, due, done, left_prayers, compulsory)
+    values (p_space, p_user, p_day, pa.due, pa.prayers_done, pa.prayers_left, pa.compulsory)
+    on conflict (space_id, user_id, day) do update
+      set due = excluded.due, done = excluded.done, left_prayers = excluded.left_prayers,
+          compulsory = excluded.compulsory, closed_at = now();
+  else
+    delete from private.day_prayers where space_id = p_space and user_id = p_user and day = p_day;
   end if;
 
   -- Coins and XP for the day (+1 / +3 coins; XP from reward_rules; never both).

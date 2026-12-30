@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222920000_solo.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION private.buddy_card(p_space uuid, p_user uuid, p_family_has_day boolean DEFAULT false)
  RETURNS jsonb
@@ -28,7 +29,8 @@ begin
     select case when count(*) = 0 then null else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
       into v_pct
       from private.tasks_on(p_space, v_buddy, v_day) t
-      left join public.task_days d on d.task_id = t.id and d.day = v_day;
+      left join public.task_days d on d.task_id = t.id and d.day = v_day
+     where t.builtin is null or not private.prayers_apart_on(p_space, v_day);   -- PRAYERS-APART
     v_must := private.family_must_left(p_space, v_buddy);
   end if;
   return (select jsonb_build_object(

@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221440000_d21_slept_off.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION public.slept_off_day(p_space uuid, p_day date)
  RETURNS jsonb
@@ -32,6 +33,7 @@ begin
     'day', p_day, 'open_until', v_use.open_until, 'open', private.rules_now() < v_use.open_until,
     'status', v_result.status, 'pct', coalesce(v_result.pct, 0),
     'standard_pct', coalesce((select daily_standard_pct from public.space_settings where space_id = p_space), 80),
-    'tasks', v_tasks);
+    'tasks', v_tasks,
+    'prayers', private.prayers_apart_block(p_space, v_user, p_day));   -- PRAYERS-APART
 end;
 $function$;

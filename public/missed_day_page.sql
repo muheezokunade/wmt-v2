@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270222660000_why_missed.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION public.missed_day_page(p_space uuid, p_day date, p_member uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -25,6 +26,8 @@ declare
   v_must_left boolean;
   v_reason text;
   v_page jsonb;
+  v_apart boolean;            -- PRAYERS-APART
+  v_dp private.day_prayers;
 begin
   -- Who is asking, before anything is read.
   if v_me is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
@@ -51,22 +54,30 @@ begin
   -- The actions as they were that day, never from the ticks: an action set aside after it was ticked still has its tick.
   -- For an admin: excused days that began or ended after the close change what is set aside, so if the number of actions
   -- isn't what the close counted, none that excused days could have set aside are shown.
-  select count(*) into v_rows from private.tasks_on(p_space, v_user, p_day);
+  -- PRAYERS-APART: on those days the prayers are counted apart, and only the member sees them here.
+  v_apart := private.prayers_apart_on(p_space, p_day);
+  select * into v_dp from private.day_prayers x where x.space_id = p_space and x.user_id = v_user and x.day = p_day;
+  select count(*) into v_rows from private.tasks_on(p_space, v_user, p_day) k where k.builtin is null or not v_apart;
   with t as (
     select k.id, k.title, k.must, k.anchor, k.at_time, k.builtin, d.ticked_at, d.synced_at, coalesce(d.done, false) as done,
            -- Saved, but after ticking had closed and with no I slept off open.
-           coalesce(d.done, false) and d.ticked_at >= v_lock as after_close
+           coalesce(d.done, false) and d.ticked_at >= v_lock as after_close,
+           coalesce(v_apart and k.builtin is not null, false) as apart_prayer
       from private.tasks_on(p_space, v_user, p_day) k
       left join public.task_days d on d.task_id = k.id and d.day = p_day
-     where v_own or v_rows = r.tasks_total or not k.excused
+     where (v_own or v_rows = r.tasks_total or not k.excused)
+       and (v_own or not coalesce(v_apart and k.builtin is not null, false))   -- PRAYERS-APART: never to an admin
   ), c as (
     -- It didn't count only if the close counted fewer than are ticked.
-    select t.*, t.after_close and (select count(*) from t x where x.done) > r.tasks_done as late from t
+    select t.*, t.after_close and case when t.apart_prayer then (select count(*) from t x where x.done and x.apart_prayer) > coalesce(v_dp.done, 0)
+                                       else (select count(*) from t x where x.done and not x.apart_prayer) > r.tasks_done end as late from t
   )
-  select count(*), count(*) filter (where c.done and not c.late),
-         coalesce(bool_or(c.must and (c.late or not c.done)), false),
+  select count(*) filter (where not c.apart_prayer), count(*) filter (where c.done and not c.late and not c.apart_prayer),
+         coalesce(bool_or(c.must and (c.late or not c.done) and not c.apart_prayer), false),
          coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-           'title', c.title, 'must', c.must, 'anchor', c.anchor, 'at_time', to_char(c.at_time, 'HH24:MI'), 'builtin', c.builtin,
+           'title', c.title,
+           'must', c.must or (v_own and c.apart_prayer and (c.late or not c.done) and coalesce(v_dp.compulsory, false)),   -- PRAYERS-APART: for yesterday's app
+           'anchor', c.anchor, 'at_time', to_char(c.at_time, 'HH24:MI'), 'builtin', c.builtin,
            'state', case when c.late then 'late' when c.done then 'done' else 'left' end,
            'ticked_at', case when c.done then c.ticked_at end,
            'saved_at', case when c.done and c.synced_at > c.ticked_at + interval '5 minutes' then c.synced_at end))
@@ -82,6 +93,9 @@ begin
   v_was.blocked := v_was.blocked or exists (
     select 1 from public.missed_day_undos m where m.space_id = p_space and m.user_id = v_user and m.day = p_day and m.followed);
   v_reason := private.missed_reason(v_was);
+  if v_own and v_reason is distinct from 'overdue' and v_dp.compulsory and cardinality(v_dp.left_prayers) > 0 then
+    v_reason := 'prayer';   -- PRAYERS-APART: the member alone
+  end if;
   -- An admin is never told of a reason the rows don't show.
   if not v_own and (v_total, v_done) is distinct from (r.tasks_total::integer, r.tasks_done::integer) and v_reason <> 'overdue'
      and not (v_reason = 'must' and v_must_left) then
@@ -119,6 +133,8 @@ begin
   if v_own then
     -- Only ever in the member's own answer: what was set aside and why, excused days, and what they still owe.
     return v_page || jsonb_build_object(
+      'prayers', case when v_dp.day is not null then jsonb_build_object('due', v_dp.due, 'done', v_dp.done,
+                   'left', to_jsonb(v_dp.left_prayers), 'compulsory', v_dp.compulsory) end,   -- PRAYERS-APART
       'undone', exists (select 1 from public.missed_day_undos m where m.space_id = p_space and m.user_id = v_user and m.day = p_day),
       'excused', private.is_excused(v_user, p_day),
       'set_aside', (select coalesce(jsonb_agg(jsonb_build_object('title', a ->> 'title', 'why', a ->> 'why')), '[]'::jsonb)

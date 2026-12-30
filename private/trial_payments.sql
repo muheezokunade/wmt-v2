@@ -10,6 +10,7 @@
 --   20270222730000_notices_wait.sql
 --   20270222940000_fee_deadline.sql
 --   20270222950000_fee_words.sql
+--   20270222996000_pause_keeps_fee_date.sql
 
 CREATE OR REPLACE FUNCTION private.trial_payments()
  RETURNS integer
@@ -83,6 +84,8 @@ begin
                 else ' If not, ticking pauses from '
                      || case when (s.grace_ends_at at time zone s.tz)::date = (v_now at time zone s.tz)::date then 'tomorrow' else 'the day after' end
                      || case when not private.counts_on(s.space_id, s.user_id, (s.grace_ends_at at time zone s.tz)::date + 1)
+                               or exists (select 1 from public.pauses z where z.space_id = s.space_id and z.user_id = s.user_id   -- PAUSE-FEE
+                                            and z.cancelled_at is null and (s.grace_ends_at at time zone s.tz)::date + 1 between z.start_day and z.end_day)
                              then ' until you pay.' else ', and each day until you pay is missed.' end end,
       '/you/membership', 'grace-last:' || s.id || ':' || s.grace_ends_at::date, true);
   end loop;

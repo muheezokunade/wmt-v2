@@ -8,6 +8,7 @@
 --   20270221454000_aud01_backdated_ticks.sql
 --   20270222895000_sync_later.sql
 --   20270222918000_sync_later_b.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION public.set_task_done(p_task uuid, p_day date, p_done boolean, p_mutation uuid, p_ticked_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_phone_now timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS jsonb
@@ -104,7 +105,8 @@ begin
 
   select count(*), count(*) filter (where d.done) into v_total, v_done
     from private.tasks_on(v_task.space_id, v_user, p_day) t
-    left join public.task_days d on d.task_id = t.id and d.day = p_day;
+    left join public.task_days d on d.task_id = t.id and d.day = p_day
+   where t.builtin is null or not private.prayers_apart_on(v_task.space_id, p_day);   -- PRAYERS-APART
   -- SYNC-LATER part B: and the day as it now stands, once it has closed, for the phone to say "The day counts now".
   return jsonb_build_object('day', p_day, 'done', v_done, 'total', v_total,
                             'pct', case when v_total = 0 then 0 else floor(v_done * 100.0 / v_total) end,

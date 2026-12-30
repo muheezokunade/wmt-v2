@@ -12,6 +12,7 @@
 --   20270222540000_late_payment_arrived.sql
 --   20270222930000_no_fee.sql
 --   20270222940000_fee_deadline.sql
+--   20270222996500_same_date.sql
 
 CREATE OR REPLACE FUNCTION public.apply_payment_success(p_reference text, p_verified jsonb)
  RETURNS text
@@ -32,6 +33,8 @@ declare
   v_cancelled public.subscriptions;
   v_first public.payments;
   v_months integer;
+  v_end timestamptz;    -- SAME-DATE
+  v_from timestamptz;   -- SAME-DATE
 begin
   -- MONEY-AFTER-STOPPING: the same turn as request_account_deletion, taken before the payment's own row.
   perform private.leaving_for_good((select user_id from public.payments where reference = p_reference));
@@ -147,11 +150,11 @@ begin
     elsif v_sub.id is not null then
       -- PLANS-01: the months the payment's own plan gives. A payment with no plan (none since this migration) buys one.
       v_months := case when p.plan_id is not null then coalesce(v_plan.interval_months, 1) else 1 end;
-      v_start := greatest(v_paid_at, v_sub.current_period_end, private.trial_end(v_sub));   -- FREE-DAYS
+      select x.o_start, x.o_end, x.o_from into v_start, v_end, v_from from private.same_date_period(v_sub, v_paid_at, v_months) x;   -- FREE-DAYS, SAME-DATE
       update public.subscriptions
-         set status = 'active', current_period_start = v_start,
-             current_period_end = v_start + make_interval(months => v_months),
-             next_charge_at = v_start + make_interval(months => v_months),
+         set status = 'active', current_period_start = v_start, same_date_from = v_from,
+             current_period_end = v_end,
+             next_charge_at = v_end,
              failed_attempts = 0, grace_ends_at = null, unpaid_since = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_paid_at then v_start else free_until end,
              payment_method_id = coalesce(v_method, payment_method_id),
              -- PLANS-01: from this payment she is on the plan it paid for; a move it carried out is done.
@@ -159,10 +162,10 @@ begin
              next_plan_id = case when p.plan_id is not null and next_plan_id = p.plan_id then null else next_plan_id end
        where id = v_sub.id;
       -- PAY-LATE: it took long enough that they've left the page.
-      perform private.say_late_payment(p, v_start + make_interval(months => v_months));
+      perform private.say_late_payment(p, v_end);
       if v_sub.failed_attempts > 0 and private.rules_now() - p.created_at <= interval '30 minutes' then
         perform private.queue_notification(p.space_id, p.user_id, 'system', 'Your payment arrived',
-          'You''re paid up to ' || to_char((v_start + make_interval(months => v_months)) at time zone private.member_time_zone(p.space_id, p.user_id)
+          'You''re paid up to ' || to_char((v_end) at time zone private.member_time_zone(p.space_id, p.user_id)
                                         - interval '1 day', 'FMDD FMMonth') || '.',
           '/you/membership', 'payment-late:' || p.id);
       end if;
@@ -170,7 +173,7 @@ begin
         -- F18-09: record the period this payment bought on its invoice, whether or not the invoice
         -- already named the subscription (checkout during a trial, card renewals).
         update public.invoices set subscription_id = v_sub.id, period_start = v_start,
-               period_end = v_start + make_interval(months => v_months)
+               period_end = v_end
          where id = p.invoice_id and period_start is null;
       end if;
     end if;

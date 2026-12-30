@@ -6,6 +6,7 @@
 --   20270222800000_owner_only.sql
 --   20270222920000_solo.sql
 --   20270222940000_fee_deadline.sql
+--   20270222996000_pause_keeps_fee_date.sql
 
 CREATE OR REPLACE FUNCTION public.reactivate_member(p_space uuid, p_user uuid, p_family uuid DEFAULT NULL::uuid)
  RETURNS void
@@ -58,6 +59,9 @@ begin
   -- Leave they had booked in those days is given back; a pause they already had keeps its own days (and its fee).
   update public.leave_days set status = 'cancelled', cancelled_at = v_now
    where space_id = p_space and user_id = p_user and status = 'booked' and day between x.from_day and v_until;
+  -- PAUSE-FEE: a pause doesn't move the fee date any more, but every day away still does.
+  perform private.away_days_keep_fee(p_space, p_user, x.from_day, v_until, x.id);
+  perform set_config('wmt.days_away', 'on', true);
   insert into public.pauses (space_id, user_id, start_day, end_day)
   select p_space, p_user, min(day), max(day)
     from (select day, run, (row_number() over (partition by run order by day) - 1) / 30 as part    -- 30 days a pause at most
@@ -66,6 +70,7 @@ begin
                    where not exists (select 1 from public.pauses p where p.space_id = p_space and p.user_id = p_user
                                        and p.cancelled_at is null and d::date between p.start_day and p.end_day)) g) h
    group by run, part;
+  perform set_config('wmt.days_away', '', true);
   insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked)
   select p_space, p_user, d::date,
          case when exists (select 1 from public.free_days f where f.space_id = p_space and f.day = d::date) then 'free' else 'paused' end::public.day_status,

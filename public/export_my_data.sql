@@ -22,6 +22,8 @@
 --   20270222166000_deactivate_member.sql
 --   20270222893000_coach.sql
 --   20270222897500_whatsapp_numbers.sql
+--   20270222997000_coach_reports.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION public.export_my_data()
  RETURNS jsonb
@@ -115,6 +117,7 @@ begin
       ('coach_consents',        'user_id = $1'),           -- COACH: what they agreed to, and when
       ('coach_sessions',        'user_id = $1'),
       ('coach_turns',           'user_id = $1'),
+      ('coach_reports',         'user_id = $1'),           -- COACH-REPORT
       ('problem_reports',       'user_id = $1')            -- Dec-58: Report a problem
     ) as t(tbl, own)
   loop
@@ -127,6 +130,10 @@ begin
   v_out := v_out || jsonb_build_object('moved_whatsapp', (
     select coalesce(jsonb_agg(jsonb_build_object('phone', w.phone, 'source', w.source, 'moved_at', w.moved_at)), '[]'::jsonb)
       from private.moved_whatsapp w where w.user_id = v_user));
+  v_out := v_out || jsonb_build_object('day_prayers', (   -- PRAYERS-APART
+    select coalesce(jsonb_agg(jsonb_build_object('space_id', x.space_id, 'day', x.day, 'due', x.due, 'done', x.done,
+                                                 'left', x.left_prayers) order by x.day), '[]'::jsonb)
+      from private.day_prayers x where x.user_id = v_user));
   v_out := v_out || jsonb_build_object('missed_day_undos', (
     select coalesce(jsonb_agg(jsonb_build_object('day', u.day, 'undone_at', u.undone_at) order by u.day), '[]'::jsonb)
       from public.missed_day_undos u where u.user_id = v_user));

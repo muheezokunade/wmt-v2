@@ -6,6 +6,8 @@
 --   20270221880000_family_pct.sql
 --   20270221900000_pause_requests.sql
 --   20270222170000_family_must_left.sql
+--   20270222997500_prayers_apart.sql
+--   20270222997560_story_apart.sql
 
 CREATE OR REPLACE FUNCTION public.family_space(p_space uuid)
  RETURNS jsonb
@@ -30,6 +32,7 @@ begin
                     join public.buddy_family_members fm on fm.user_id = r.user_id and fm.family_id = f.id
                    where r.space_id = p_space and r.day >= v_day - (extract(isodow from v_day)::int - 1) and r.day < v_day
                      and r.status in ('perfect', 'met', 'missed')
+                     and not private.compulsory_left(r)   -- PRAYERS-APART
                      and (fm.left_on is null or fm.left_on > v_day)
                      and (r.user_id = v_user or private.family_sees_day(r.user_id, p_space))),
       'members', coalesce((
@@ -41,7 +44,8 @@ begin
                           select case when count(*) = 0 then null
                                       else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
                             from private.tasks_on(p_space, fm.user_id, private.member_date(p_space, fm.user_id)) t
-                            left join public.task_days d on d.task_id = t.id and d.day = private.member_date(p_space, fm.user_id)) end,
+                            left join public.task_days d on d.task_id = t.id and d.day = private.member_date(p_space, fm.user_id)
+                           where t.builtin is null or not private.prayers_apart_on(p_space, private.member_date(p_space, fm.user_id))) end,   -- PRAYERS-APART
                  'paused', exists (select 1 from public.pauses pz
                                 where pz.space_id = p_space and pz.user_id = fm.user_id and pz.cancelled_at is null
                                   and private.member_date(p_space, fm.user_id) between pz.start_day and pz.end_day),

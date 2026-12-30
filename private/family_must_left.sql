@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270222170000_family_must_left.sql
 --   20270222891000_free_days_from_first_day.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION private.family_must_left(p_space uuid, p_user uuid)
  RETURNS integer
@@ -42,7 +43,8 @@ begin
   select count(*), count(*) filter (where d.done), count(*) filter (where t.must and not coalesce(d.done, false))
     into v_total, v_done, v_open
     from private.tasks_on(p_space, p_user, v_day) t
-    left join public.task_days d on d.task_id = t.id and d.day = v_day;
+    left join public.task_days d on d.task_id = t.id and d.day = v_day
+   where t.builtin is null or not private.prayers_apart_on(p_space, v_day);   -- PRAYERS-APART
   if v_total = 0 or v_open = 0 or floor(v_done * 100.0 / v_total) < greatest(80, coalesce(s.daily_standard_pct, 80)) then
     return null;
   end if;

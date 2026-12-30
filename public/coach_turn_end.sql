@@ -2,6 +2,7 @@
 -- Can run it: service_role
 -- Migrations that create or patch it:
 --   20270222893000_coach.sql
+--   20270222997000_coach_reports.sql
 
 CREATE OR REPLACE FUNCTION public.coach_turn_end(p_call uuid, p_turn uuid, p_reply jsonb, p_cost bigint, p_result text, p_input integer DEFAULT NULL::integer, p_output integer DEFAULT NULL::integer, p_cached integer DEFAULT NULL::integer, p_ms integer DEFAULT NULL::integer)
  RETURNS jsonb
@@ -29,6 +30,7 @@ begin
   if p_reply ->> 'kind' = 'minor' then
     select * into v_turn from public.coach_turns where id = p_turn and reply is null;
     if not found then return jsonb_build_object('error', 'ended'); end if;
+    delete from public.coach_reports where user_id = v_turn.user_id;
     delete from public.coach_sessions where user_id = v_turn.user_id;
     update public.coach_consents set stopped_at = now(), young = true where user_id = v_turn.user_id and stopped_at is null;
     return jsonb_build_object('session_id', v_turn.session_id, 'turns_left', 0);

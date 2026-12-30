@@ -15,6 +15,7 @@
 --   20270222890000_first_day.sql
 --   20270222898000_first_prayers.sql
 --   20270222920000_solo.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION public.my_day(p_space uuid)
  RETURNS jsonb
@@ -33,6 +34,7 @@ declare
   v_tasks jsonb;
   v_stats jsonb;
   v_family jsonb;
+  v_prayers jsonb;   -- PRAYERS-APART
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
@@ -45,10 +47,12 @@ begin
   v_lock := private.lock_at(p_space, v_user, v_day);
   v_standard := coalesce((select daily_standard_pct from public.space_settings where space_id = p_space), 80);
   v_next := (date_trunc('month', v_day) + interval '1 month')::date;
+  v_prayers := private.prayers_apart_block(p_space, v_user, v_day);   -- PRAYERS-APART
 
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', t.id, 'title', t.title, 'anchor', t.anchor, 'at_time', to_char(t.at_time, 'HH24:MI'),
-           'must', t.must, 'goal_id', t.goal_id, 'pillar', coalesce(g.pillar, 'faith'), 'builtin', t.builtin,
+           'must', t.must or (t.builtin is not null and coalesce((v_prayers ->> 'compulsory')::boolean, false)),   -- PRAYERS-APART
+           'goal_id', t.goal_id, 'pillar', coalesce(g.pillar, 'faith'), 'builtin', t.builtin,
            'done', coalesce(d.done, false))
            order by t.title), '[]'::jsonb)
     into v_tasks
@@ -78,7 +82,8 @@ begin
                                select case when count(*) = 0 then null
                                            else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
                                  from private.tasks_on(p_space, fm.user_id, v_day) t
-                                 left join public.task_days d on d.task_id = t.id and d.day = v_day)
+                                 left join public.task_days d on d.task_id = t.id and d.day = v_day
+                                where t.builtin is null or not private.prayers_apart_on(p_space, v_day))   -- PRAYERS-APART
                              end)
                       order by fm.user_id <> v_user, p.first_name)
                from public.buddy_family_members fm
@@ -99,7 +104,7 @@ begin
     'standard_pct', v_standard,
     'tasks', v_tasks,
     -- MISS-REASON: why the close made it a missed day (null if it isn't one).
-    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.missed_reason(r)) from public.day_results r
+    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.my_missed_reason(r)) from public.day_results r
                 where r.space_id = p_space and r.user_id = v_user and r.day = v_day),
     'yesterday', (select jsonb_build_object('status', r.status, 'pct', r.pct) from public.day_results r
                    where r.space_id = p_space and r.user_id = v_user and r.day = v_day - 1),
@@ -117,6 +122,7 @@ begin
     'rules_first', not private.shows_on(p_space, v_user, v_day + 1),
     'first_day', private.first_counted_day(p_space, v_user),   -- NEWCOMERS
     'prayers_first', private.is_first_prayer_day(p_space, v_user, v_day),   -- FIRST-PRAYERS
+    'prayers', v_prayers,   -- PRAYERS-APART
     -- EXCUSED-2: her excused period, and the actions it sets aside today.
     'excused', private.excused_state(v_user, v_day),
     'set_aside', private.set_aside_on(p_space, v_user, v_day),

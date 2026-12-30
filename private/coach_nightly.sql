@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222893000_coach.sql
+--   20270222997000_coach_reports.sql
 
 CREATE OR REPLACE FUNCTION private.coach_nightly()
  RETURNS void
@@ -21,6 +22,7 @@ begin
   get diagnostics v_gone = row_count;
   delete from public.coach_turns where reply is null and created_at < now() - interval '1 day';
   delete from private.coach_calls where started_at < now() - interval '13 months';
+  delete from public.coach_reports where created_at < now() - interval '30 days';
   perform public.record_job_run('wmt-coach-cleanup', v_started, true, null, v_gone);
 exception when others then
   perform public.record_job_run('wmt-coach-cleanup', v_started, false, sqlstate, null);

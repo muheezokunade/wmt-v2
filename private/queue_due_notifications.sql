@@ -13,6 +13,7 @@
 --   20270222898000_first_prayers.sql
 --   20270222899000_end_pause.sql
 --   20270222940000_fee_deadline.sql
+--   20270222997500_prayers_apart.sql
 
 CREATE OR REPLACE FUNCTION private.queue_due_notifications()
  RETURNS integer
@@ -40,6 +41,11 @@ declare
   v_started timestamptz := clock_timestamp();
   v_turn integer;
   v_failed integer := 0;
+  v_pleft text[] := '{}';   -- PRAYERS-APART
+  v_pa_kind text;           -- PRAYERS-APART: 'start' or 'back', who is told the prayers stand apart this morning
+  v_merge boolean := false; -- PRAYERS-APART: that notice, or a new member's "start today", carries the morning plan
+  v_plan text;
+  v_own integer;
 begin
   for m in
     select ms.space_id, ms.user_id from public.memberships ms join private.producer_page('recurring') page on page.source_id = ms.id
@@ -65,6 +71,38 @@ begin
        -- D-14 (reviewer, #27): a paused day (D-06) gets no reminders either.
        and not exists (select 1 from public.pauses where space_id = m.space_id and user_id = m.user_id and cancelled_at is null
                         and v_day between start_day and end_day) then
+      -- PRAYERS-APART (Reviewer, c702): 'start' on the start date, 'back' on the first morning back (90 days, not told yet),
+      -- only for members whose first day is before the start date. Merged with the plan, except on excused days or while
+      -- ticking is paused, when both stay as they are.
+      v_pa_kind := null; v_merge := false;
+      if v_local::time >= time '05:30' and v_local::time < time '09:00' and private.prayers_apart_on(m.space_id, v_day) then
+        if private.prayers_apart_before(m.space_id, m.user_id, v_tz) then
+          if (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
+            v_pa_kind := 'start';
+          elsif v_day <= (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) + 90
+                and not exists (select 1 from private.prayers_apart_told t where t.space_id = m.space_id and t.user_id = m.user_id) then
+            v_pa_kind := 'back';
+          end if;
+        end if;
+        v_merge := v_paused is null and not private.is_excused(m.user_id, v_day)
+                   and (v_pa_kind is not null or private.is_first_prayer_day(m.space_id, m.user_id, v_day));
+        if v_merge then
+          select t.title into v_first from private.tasks_on(m.space_id, m.user_id, v_day) t
+           order by coalesce(t.at_time, case t.anchor when 'after_fajr' then time '05:40' when 'morning' then time '07:00'
+                                           when 'after_zuhr' then time '13:15' when 'after_asr' then time '16:30'
+                                           when 'after_maghrib' then time '18:45' when 'after_isha' then time '20:15'
+                                           when 'evening' then time '21:00' else time '14:00' end), t.title
+           limit 1;
+          -- Reviewer, c707: a notice holds 200 characters and a title 120, so the title is shortened with "…" to leave room
+          -- for the longest opening ("Tick all five. Your 80% is your own actions only. ", 51), and the sentence still ends.
+          v_plan := format('%s today. First up: ', private.morning_count_words(m.space_id, m.user_id, v_day, v_total));
+          v_first := case when length(v_first) > 200 - 51 - length(v_plan) - 1
+                          then left(v_first, 200 - 51 - length(v_plan) - 2) || '…' else v_first end;
+          v_plan := v_plan || v_first || '.';
+          select count(*) filter (where t.builtin is null or t.builtin not in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha')) into v_own
+            from private.tasks_on(m.space_id, m.user_id, v_day) t;
+        end if;
+      end if;
       -- Morning plan: 5:30 to 9am. Wording from the 03 Copy Deck (Notifications).
       if v_paused is not null then
         -- FEE-DEADLINE (A): "Ticking is paused" first and once, from 5:30am to 9pm; "still paused" only on later days.
@@ -87,7 +125,7 @@ begin
             v_paused_url, 'paused:' || v_day);
           v_queued := v_queued + 1;
         end if;
-      elsif v_local::time >= time '05:30' and v_local::time < time '09:00' then
+      elsif v_local::time >= time '05:30' and v_local::time < time '09:00' and not v_merge then   -- PRAYERS-APART: else it's in that notice
         select t.title into v_first from private.tasks_on(m.space_id, m.user_id, v_day) t
          order by coalesce(t.at_time, case t.anchor when 'after_fajr' then time '05:40' when 'morning' then time '07:00'
                                          when 'after_zuhr' then time '13:15' when 'after_asr' then time '16:30'
@@ -95,15 +133,18 @@ begin
                                          when 'evening' then time '21:00' else time '14:00' end), t.title
          limit 1;
         perform private.queue_notification(m.space_id, m.user_id, 'morning', 'Your day is ready',
-          left(format('%s action%s today. First up: %s.', v_total, case when v_total = 1 then '' else 's' end, v_first), 200),
+          left(format('%s today. First up: %s.', private.morning_count_words(m.space_id, m.user_id, v_day, v_total), v_first), 200),   -- PRAYERS-APART
           '/today', 'morning:' || v_day);
         v_queued := v_queued + 1;
       end if;
       -- FIRST-PRAYERS: the morning the five prayers first count.
       if v_local::time >= time '05:30' and v_local::time < time '09:00'
-         and private.is_first_prayer_day(m.space_id, m.user_id, v_day) then
-        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five daily prayers count from today',
-          'Tick each one after you pray it.', '/today', 'prayers-first:' || v_day);
+         and private.is_first_prayer_day(m.space_id, m.user_id, v_day)
+         and v_pa_kind is null then   -- PRAYERS-APART: the start date's own notice says it
+        perform private.queue_notification(m.space_id, m.user_id, 'system',
+          case when private.prayers_apart_on(m.space_id, v_day) then 'Your five daily prayers start today'   -- PRAYERS-APART
+               else 'Your five daily prayers count from today' end,
+          case when v_merge then 'Tick each one after you pray it. ' || v_plan else 'Tick each one after you pray it.' end, '/today', 'prayers-first:' || v_day);
         v_queued := v_queued + 1;
       end if;
       -- FIRST-PRAYERS (Reviewer, c602): on the prayers' first day the evening notices count only their own actions,
@@ -114,6 +155,30 @@ begin
           left join public.task_days d on d.task_id = t.id and d.day = v_day;
         v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
       end if;
+      -- PRAYERS-APART: from the start date the nudge and the last call count own actions only, and the last call names
+      -- the due prayers still unticked (none on excused days or on the prayers' first day).
+      -- Worked out only inside the 8pm and last-hour windows (Reviewer, c672: this runs for everyone every few minutes).
+      v_pleft := '{}';
+      if ((v_local::time >= time '20:00' and v_local::time < time '21:00') or v_now >= v_lock - interval '1 hour')
+         and private.prayers_apart_on(m.space_id, v_day) then
+        select c.own_total, c.own_done, case when c.compulsory then c.prayers_left else '{}'::text[] end
+          into v_total, v_done, v_pleft
+          from private.prayers_apart_counts(m.space_id, m.user_id, v_day) c;
+        v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
+      end if;
+      -- PRAYERS-APART (Claude 4's words, #988): the morning of the start date, 5:30 to 9am, once; and (Reviewer, c695) a
+      -- member from before it who wasn't told that morning (paused, on leave, a free day), once, on the first morning back,
+      -- for 90 days. Reviewer, c702: only members whose first day is before the start date, and the notice carries the
+      -- morning plan (no "Your day is ready") and is urgent, except on excused days or while ticking is paused.
+      if v_pa_kind is not null then
+        perform private.queue_notification(m.space_id, m.user_id, 'system',
+          case v_pa_kind when 'start' then 'Your five prayers stand on their own from today' else 'Your five prayers stand on their own now' end,
+          case when v_merge then 'Tick all five. ' || case when v_own > 0 then 'Your 80% is your own actions only. ' else '' end || v_plan
+               else 'Tick all five. Your 80% is your own actions only.' end,
+          '/today', 'prayers-apart-day:' || v_day, v_merge);
+        insert into private.prayers_apart_told (space_id, user_id, told_on) values (m.space_id, m.user_id, v_day) on conflict do nothing;
+        v_queued := v_queued + 1;
+      end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.
       if v_paused is null and v_local::time >= time '20:00' and v_local::time < time '21:00' and v_done * 100 < 50 * v_total
          and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
@@ -123,10 +188,11 @@ begin
         v_queued := v_queued + 1;
       end if;
       -- The lock warning: in the last hour, if under the standard. Urgent.
-      if v_paused is null and v_now >= v_lock - interval '1 hour' and v_done * 100 < v_standard * v_total
+      if v_paused is null and v_now >= v_lock - interval '1 hour'
+         and (v_done * 100 < v_standard * v_total or cardinality(v_pleft) > 0)   -- PRAYERS-APART
          and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
         perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
-          format('%s more and today counts.', v_need), '/today', 'lastcall:' || v_day, true);
+          private.last_call_words(v_pleft, v_done * 100 < v_standard * v_total, v_need, v_day), '/today', 'lastcall:' || v_day, true);
         v_queued := v_queued + 1;
       end if;
     end if;

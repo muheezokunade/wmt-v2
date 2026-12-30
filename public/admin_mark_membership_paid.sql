@@ -6,6 +6,7 @@
 --   20270222255000_free_days.sql
 --   20270222285000_money_after_stopping.sql
 --   20270222940000_fee_deadline.sql
+--   20270222996500_same_date.sql
 
 CREATE OR REPLACE FUNCTION public.admin_mark_membership_paid(p_space uuid, p_user uuid, p_reference text, p_expected_kobo bigint DEFAULT NULL::bigint)
  RETURNS void
@@ -22,6 +23,7 @@ declare
   v_invoice uuid;
   v_start timestamptz;
   v_end timestamptz;
+  v_from timestamptz;   -- SAME-DATE
 begin
   if not private.has_role(p_space, '{owner}') then raise exception 'owner_required' using errcode = '42501'; end if;
   if v_reference is null or v_reference !~ '^[A-Za-z0-9][A-Za-z0-9._:/-]{5,99}$' then
@@ -53,8 +55,7 @@ begin
     insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, free_waits)
     select p_space, p_user, v_plan.id, 'active', f, f is not null from private.newcomer_free_until(p_space, p_user) f returning * into v_sub;
   end if;
-  v_start := greatest(v_now, v_sub.current_period_end, private.trial_end(v_sub));   -- FREE-DAYS
-  v_end := v_start + make_interval(months => v_plan.interval_months);
+  select x.o_start, x.o_end, x.o_from into v_start, v_end, v_from from private.same_date_period(v_sub, v_now, v_plan.interval_months) x;   -- FREE-DAYS, SAME-DATE
   insert into public.invoices (space_id, user_id, subscription_id, amount_kobo, currency, period_start, period_end, status, due_at, paid_at, plan_id)
     values (p_space, p_user, v_sub.id, v_plan.amount_kobo, v_plan.currency, v_start, v_end, 'paid', v_now, v_now, v_plan.id)
     returning id into v_invoice;
@@ -62,7 +63,7 @@ begin
     paid_at, verified_at, recorded_manually, plan_id)
     values (p_space, p_user, v_invoice, v_reference, v_plan.amount_kobo, v_plan.currency, 'success', 'other', v_now, v_now, true, v_plan.id)
     returning * into v_payment;
-  update public.subscriptions set status = 'active', current_period_start = v_start, current_period_end = v_end,
+  update public.subscriptions set status = 'active', current_period_start = v_start, same_date_from = v_from, current_period_end = v_end,
     next_charge_at = v_end, failed_attempts = 0, grace_ends_at = null, unpaid_since = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_now then v_start else free_until end,
     plan_id = v_plan.id, next_plan_id = case when next_plan_id = v_plan.id then null else next_plan_id end where id = v_sub.id;
 

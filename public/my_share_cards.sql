@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221785000_card02_share_cards.sql
+--   20270222997560_story_apart.sql
 
 CREATE OR REPLACE FUNCTION public.my_share_cards(p_space uuid)
  RETURNS jsonb
@@ -63,15 +64,18 @@ begin
         from people p
         join public.day_results r on r.space_id = p_space and r.user_id = p.user_id
        where r.day between v_sunday - 6 and v_sunday and r.status in ('perfect', 'met', 'missed')
+         and not private.compulsory_left(r)   -- PRAYERS-APART
     )
-    select jsonb_build_object('name', f.name, 'from', v_sunday - 6, 'to', v_sunday, 'target', 80,
+    select jsonb_build_object('name', f.name, 'from', v_sunday - 6, 'to', v_sunday,
+             'target', case when private.prayers_apart_on(p_space, v_sunday) then coalesce(v_settings.daily_standard_pct, 80) else 80 end,
              'pct', t.pct, 'people', t.people,
              'names', (select jsonb_agg(n.name order by n.user_id <> u, n.name)
                          from (select distinct user_id, name from counted where name <> '') n))
       into v_family_card
       from public.buddy_families f,
            (select floor(avg(pct))::integer as pct, count(distinct user_id)::integer as people from counted) t
-     where f.id = v_family and t.people >= 2 and t.pct >= 80;
+     where f.id = v_family and t.people >= 2
+       and t.pct >= case when private.prayers_apart_on(p_space, v_sunday) then coalesce(v_settings.daily_standard_pct, 80) else 80 end;
   end if;
 
   if coalesce(v_settings.module_money, false) then
