@@ -28,24 +28,26 @@ insert into kinds values
 insert into kinds select n, 'ordinary_' || n, 'Africa/Lagos' from generate_series(16, 40) n;
 insert into kinds values (41, 'pause_ends_thursday', 'Africa/Lagos'), (42, 'pause_ends_friday', 'Africa/Lagos'), (43, 'no_goals', 'Africa/Lagos'),
   (44, 'december_dropped', 'Africa/Lagos'), (45, 'planned_none', 'Africa/Lagos'), (46, 'january_only', 'Africa/Lagos'),
-  (47, 'not_started', 'Africa/Lagos');
+  (47, 'not_started', 'Africa/Lagos'), (48, 'first_day_friday', 'Africa/Lagos');
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('fc000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.who(p text) returns uuid language sql as $$ select pg_temp.u(n) from kinds where k = p $$;
 create temp table w as select id as s from public.spaces where slug = 'wmt';
 insert into auth.users (id, email) select pg_temp.u(n), 'first-close-' || n || '@example.test' from kinds;
 update public.profiles p set first_name = 'Member', time_zone = k.tz from kinds k where p.id = pg_temp.u(k.n);
 insert into public.memberships (space_id, user_id, created_at, role)
-select (select s from w), pg_temp.u(n), case when k = 'joins_friday' then timestamptz '2027-01-01 08:00+00' else '2026-12-01 09:00+00' end,
+select (select s from w), pg_temp.u(n), case when k = 'joins_friday' then timestamptz '2027-01-01 08:00+00'
+                                                 when k = 'first_day_friday' then '2026-12-30 09:00+00' else '2026-12-01 09:00+00' end,
        (case when k in ('admin', 'owner') then k else 'member' end)::public.space_role
   from kinds;
 update public.tasks set effective_from = case when owner_id = pg_temp.who('prayers_first_day') then date '2027-01-01'
-                                              when owner_id = pg_temp.who('joins_friday') then date '2027-01-01' else date '2026-12-02' end
+                                              when owner_id = pg_temp.who('joins_friday') then date '2027-01-01'
+                                              when owner_id = pg_temp.who('first_day_friday') then date '2026-12-31' else date '2026-12-02' end
  where space_id = (select s from w) and builtin is not null;
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
 select gen_random_uuid(), (select s from w), pg_temp.u(n), m::date, 'faith'::public.pillar, 'Goal', 30, 'days'
   from kinds cross join (values ('2026-12-01'), ('2027-01-01')) mm(m) where k not in ('admin', 'owner', 'no_goals')
     -- December's only, so the app itself has to carry them into January. Two have January's only: they had nothing to carry.
-    and (m = '2027-01-01') = (k in ('joins_friday', 'january_only'));
+    and (m = '2027-01-01') = (k in ('joins_friday', 'january_only', 'first_day_friday'));
 insert into public.tasks (space_id, owner_id, goal_id, title, effective_from)
 -- One of each member's own actions names a prayer, in the member's own words, as real ones do.
 select g.space_id, g.owner_id, g.id, case x when 1 then 'Two pages after Fajr' else 'Action ' || x end, greatest(g.month, date '2026-12-02')
@@ -55,13 +57,17 @@ update public.tasks set effective_to = '2026-12-19' where owner_id = pg_temp.who
 insert into private.month_plans (space_id, user_id, month, planned_at) values ((select s from w), pg_temp.who('planned_none'), '2027-01-01', '2026-12-28 09:00+00');
 -- Someone who hasn't accepted the rules yet: their days don't count.
 insert into private.rules_first (space_id, user_id, since) values ((select s from w), pg_temp.who('not_started'), '2026-12-01');
+-- A newcomer whose practice ends on Thursday: their first day that counts is Friday, so they're told on Thursday evening that
+-- "Tomorrow counts ... from Fajr" (NEWCOMERS).
+insert into private.rules_first (space_id, user_id, since, first_day, counts_from)
+values ((select s from w), pg_temp.who('first_day_friday'), '2026-12-30', '2026-12-31', '2027-01-01');
 -- Their December, every day met up to Tuesday 29. Wednesday is still open, as it is in the copy taken on Wednesday
 -- afternoon.
 insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked)
 select (select s from w), pg_temp.u(n), d::date, 'met', 8, 7, 87, false, false
-  from kinds cross join generate_series(date '2026-12-02', date '2026-12-30', interval '1 day') d where k <> 'joins_friday'
+  from kinds cross join generate_series(date '2026-12-02', date '2026-12-30', interval '1 day') d where k not in ('joins_friday', 'first_day_friday')
     and d::date < case when k = 'prayers_first_day' then date '2027-01-01' else date '2026-12-30' end;
-select private.refresh_streak((select s from w), pg_temp.u(n)) is null from kinds where k <> 'joins_friday';
+select private.refresh_streak((select s from w), pg_temp.u(n)) is null from kinds where k not in ('joins_friday', 'first_day_friday');
 -- A family of two, buddies.
 insert into public.buddy_families (id, space_id, name) values ('fc000000-0000-4000-8000-0000000000f1', (select s from w), 'The Fajr family');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
@@ -100,7 +106,7 @@ CONNQ="${CONNQ%&}"
 
 drop_all() { for l in green $labels; do psql "${args[@]}" -Xq -d postgres -c "drop database if exists fc_walk_$l" >/dev/null 2>&1; done; }
 trap 'drop_all; rm -rf "$out"' EXIT
-labels='paused_missed names_prayer admin_sees new_rule_early no_result not_carried carried_late told_twice paused_told back_not_told friday_blocked'
+labels='paused_missed names_prayer admin_sees new_rule_early no_result not_carried carried_late told_twice paused_told back_not_told friday_blocked buddy_told other_title'
 drop_all
 # One made-up WMT, copied for each walk.
 psql "${args[@]}" -Xq -d postgres -c "create database fc_walk_green template $template" >/dev/null && seed "${args[@]}" -d fc_walk_green ||
@@ -143,6 +149,18 @@ break_it told_twice "
           values (new.space_id, new.user_id, new.kind, new.title, new.body, new.url, new.dedupe_key || ':again', new.urgent); return null; end \$\$;
   create trigger walk_test_break after insert on public.notifications for each row
     when (new.dedupe_key = 'prayers-apart-day:2027-01-01') execute function public.walk_test_break();"
+# A notice to a buddy names a prayer; and one with the newcomers' key that says something else. Both sent when the newcomer's is.
+break_it buddy_told "
+  create function public.walk_test_break() returns trigger language plpgsql as \$\$
+    begin insert into public.notifications (space_id, user_id, kind, title, body, url, dedupe_key, urgent)
+          values (new.space_id, 'fc000000-0000-4000-8000-000000000013', 'system', 'About your buddy', 'Asr is still open today.', '/buddy', 'walk-test:1', false); return null; end \$\$;
+  create trigger walk_test_break after insert on public.notifications for each row
+    when (new.dedupe_key = 'firstday:2027-01-01') execute function public.walk_test_break();"
+break_it other_title "
+  create function public.walk_test_break() returns trigger language plpgsql as \$\$
+    begin new.title := 'A new notice'; return new; end \$\$;
+  create trigger walk_test_break before insert on public.notifications for each row
+    when (new.dedupe_key = 'firstday:2027-01-01') execute function public.walk_test_break();"
 # Nobody can tick on Friday: every answer can still be yes, but Friday was hardly tested.
 break_it friday_blocked "
   create function public.walk_test_break() returns trigger language plpgsql as \$\$
@@ -170,6 +188,8 @@ grep -q 'Every kind of day reached Friday.s close: yes' "$out/green.md"; ok $? '
 grep -q 'BEGIN CMS' "$out/green.md"; ok $? 'the details are there, encrypted'
 grep -Eiq '[0-9]+ (active )?members?\b' <(sed '/BEGIN CMS/,/END CMS/d' "$out/green.md"); [ $? = 1 ]; ok $? 'no number of members outside the encrypted part'
 
+grep -q '^system | - | Tomorrow counts | 1$' <(sed 's/^ *//; s/  */ /g' "$out/green.txt"); ok $? 'the newcomer was told their first day is tomorrow, and question 6 is still yes'
+
 # 2. Red, one thing broken each time.
 red() {   # <label> <question> <what>
   [ "$(cat "$out/$1.rc")" = 1 ]; ok $? "$3: the walk is red"
@@ -183,6 +203,10 @@ red no_result 7 'no result for one member on Thursday'
 red not_carried 8 'one member'"'"'s goals not carried'
 red carried_late 8 'goals carried only on Friday afternoon'
 red told_twice 9 'the Friday notice sent twice'
+red buddy_told 6 'a notice to a buddy names a prayer'
+grep -q '| system | - | About your buddy$' <(sed 's/^ *//; s/  */ /g' "$out/buddy_told.txt"); ok $? 'a notice to a buddy names a prayer: the details give its title'
+grep -Eq 'Asr is still open' "$out/buddy_told.txt"; [ $? = 1 ]; ok $? 'a notice to a buddy names a prayer: the details never give its words'
+red other_title 6 'the newcomers'"'"' key on a notice with another title'
 red paused_told 9 'the evening notice sent to someone paused on Friday'
 red back_not_told 9 'the evening notice missing for someone back on Friday'
 [ "$(cat "$out/friday_blocked.rc")" = 1 ]; ok $? 'nobody could tick on Friday: the walk is red'
