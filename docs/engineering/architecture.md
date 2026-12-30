@@ -5,6 +5,7 @@ together, where each rule lives, and what we know is weak. It points at code and
 copying them. The rules themselves are in **07 App Spec Part C** and the **Decisions tab** of the tracker;
 a decision overrides this page. `scripts/engineering/architecture-check.mjs` fails CI when a Worker,
 a workflow or an app area exists that this page doesn't name, or when a section below is missing.
+Who owns what: [ownership.md](ownership.md).
 
 ## System
 
