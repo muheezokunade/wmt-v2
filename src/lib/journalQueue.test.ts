@@ -178,12 +178,44 @@ describe('a phone with no room left (NO-LIMITS)', () => {
     expect(pendingEntries('amina')).toEqual([]);
   });
 
-  it('an old draft that did fit is put back when the entry can’t be kept', async () => {
+  const onPhone = () => (raw('wmt.journal-drafts.v2') as Record<string, { reflection: string }> | null)?.amina?.reflection;
+
+  it('the older draft that did fit stays on the phone until the entry goes, and the form shows the latest words', async () => {
     saveDraft('amina', { day: DAY, reflection: 'short' });
     room(400);
+    saveDraft('amina', { day: DAY, reflection: long });
+    rpc.mockRejectedValueOnce(new Error('offline'));
     queueEntry('amina', entry(long));
-    expect(loadDraft('amina', DAY)?.reflection).toBe('short');
     await flushEntries('amina');
+    expect(onPhone()).toBe('short');
+    expect(loadDraft('amina', DAY)?.reflection).toBe(long);
+    // #1064's way in: once the full entry has gone, a shorter draft mustn't be there to be closed over it.
+    await flushEntries('amina');
+    expect(onPhone()).toBeUndefined();
+    expect(loadDraft('amina', DAY)).toBeNull();
+  });
+
+  it('a retry sends the same words again, never fewer', async () => {
+    saveDraft('amina', { day: DAY, reflection: 'short' });
+    room(400);
+    rpc.mockRejectedValueOnce(new Error('offline'));
+    queueEntry('amina', entry(long));
+    await flushEntries('amina');
+    queueEntry('amina', entry(loadDraft('amina', DAY)?.reflection ?? ''));
+    await flushEntries('amina');
+    expect(sent()).toEqual([long, long]);
+    expect(pendingEntries('amina')).toEqual([]);
+  });
+
+  it('what was typed after it was held isn’t thrown away when the held one goes', async () => {
+    room(200);
+    rpc.mockRejectedValueOnce(new Error('offline'));
+    queueEntry('amina', entry(long));
+    await flushEntries('amina');
+    saveDraft('amina', { day: DAY, mood: 4, gratitude: '', reflection: long + ' and more' });
+    await flushEntries('amina');
+    expect(loadDraft('amina', DAY)?.reflection).toBe(long + ' and more');
+    clearDraft('amina');
   });
 });
 

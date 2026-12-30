@@ -54,6 +54,13 @@ const writeQueue = (list: Queued[]) => {
 };
 const readDrafts = () => read<Record<string, Draft>>(DRAFTS, {});
 const writeDrafts = (drafts: Record<string, Draft>) => write(DRAFTS, Object.keys(drafts).length ? drafts : null);
+/**
+ * FULL-PHONE: each member's latest words when the phone had no room for them. While one is here, the draft on the phone is an
+ * older, shorter one, so it's never the one shown again: closed a second time, it would go over the fuller entry.
+ */
+const newer = new Map<string, Draft>();
+const sameWords = (a: Draft, b: Draft) => a.day === b.day && (a.mood ?? null) === (b.mood ?? null)
+  && (a.gratitude ?? '').trim() === (b.gratitude ?? '').trim() && (a.reflection ?? '').trim() === (b.reflection ?? '').trim();
 
 const newId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -94,17 +101,19 @@ function settleOld(userId: string): void {
 /** This member's draft for a day, kept as they type. */
 export function loadDraft(userId: string, day: string): Draft | null {
   settleOld(userId);
-  const draft = readDrafts()[userId];
+  const draft = newer.get(userId) ?? readDrafts()[userId];
   return draft?.day === day ? draft : null;
 }
 /** Drafts for days gone by, anyone's, go at the same time: Close only ever opens the day in hand. */
 export function saveDraft(userId: string, draft: Draft): void {
   const yesterday = draft.day ? new Date(Date.parse(`${draft.day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10) : '';
   const current = Object.entries(readDrafts()).filter(([, d]) => (d.day ?? '') >= yesterday);
-  writeDrafts({ ...Object.fromEntries(current), [userId]: draft });
+  if (writeDrafts({ ...Object.fromEntries(current), [userId]: draft })) newer.delete(userId);
+  else newer.set(userId, draft);
 }
 export function clearDraft(userId: string): void {
   settleOld(userId);
+  newer.delete(userId);
   const rest = readDrafts();
   delete rest[userId];
   writeDrafts(rest);
@@ -112,8 +121,8 @@ export function clearDraft(userId: string): void {
 
 /**
  * Queues the entry (this member's latest per group and day wins, keeping its client id) and clears their draft. The draft holds
- * the same words, so on a full phone it makes room first. If that isn't enough the draft goes back, the entry is held while the
- * app is open, and flushEntries says it isn't on the phone.
+ * the same words, so on a full phone it makes room first. If that isn't enough the draft goes back, in case the app is closed
+ * before the entry goes; the entry is held while the app is open, and flushEntries says it isn't on the phone.
  */
 export function queueEntry(userId: string, entry: Omit<JournalEntry, 'client_id'> & { client_id?: string }): JournalEntry {
   settleOld(userId);
@@ -125,7 +134,10 @@ export function queueEntry(userId: string, entry: Omit<JournalEntry, 'client_id'
   else {
     const drafts = readDrafts();
     clearDraft(userId);
-    if (!writeQueue(next)) writeDrafts(drafts);
+    if (!writeQueue(next)) {
+      writeDrafts(drafts);
+      newer.set(userId, full);
+    }
   }
   return full;
 }
@@ -180,6 +192,12 @@ async function send(userId: string): Promise<FlushedEntries> {
     } else {
       result.sent += 1;
       result.streak = typeof data === 'number' ? data : result.streak;
+      // Sent from memory: the older draft on the phone goes, and so do these words, unless more was typed since.
+      const typed = newer.get(userId);
+      if (typed?.day === entry.day) {
+        clearDraft(userId);
+        if (!sameWords(typed, entry)) newer.set(userId, typed);
+      }
     }
     // Only this version of it: one written again meanwhile still has to go.
     const done = JSON.stringify(entry);
