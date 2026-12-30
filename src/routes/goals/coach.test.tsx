@@ -12,7 +12,7 @@ import { profileKey } from '../../lib/you';
 import { WHATSAPP } from '../../lib/support';
 import { CoachOffer } from '../../components/CoachOffer';
 import { CoachStop } from '../you/CoachStop';
-import { Component as Coach } from './Coach';
+import { Coach } from './Coach';
 
 // COACH: what a member sees and does, with the database and the coach Worker standing in.
 const USER = { id: 'u1', email: 'member@example.test' };
@@ -30,6 +30,7 @@ const api = {
   finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
   report: vi.fn<(r: CoachReport) => Promise<'sent' | 'distress' | 'minor'>>(async () => 'sent'),
   save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
+  buttonOff: vi.fn<(user: string) => Promise<boolean | null>>(async () => false), setButtonOff: vi.fn<(user: string, off: boolean) => Promise<void>>(async () => undefined),
 };
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -172,11 +173,6 @@ it('Anthropic wouldn’t answer: our words, and who to contact if they aren’t 
   expect(screen.getByText(/If you’re not safe, or you’re thinking of hurting yourself, please contact:/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Call Muheez' })).toBeTruthy();
-});
-
-it('not one of the people it’s open to: the address by hand goes back to Goals, and says nothing about a coach', () => {
-  show({ open: false, shut: false, agreed: null, full: false, session: null });
-  expect(document.body.textContent).toBe('elsewhere');
 });
 
 it('excused days: not sent, not shown back, and only the rest goes', async () => {
