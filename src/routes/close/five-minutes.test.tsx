@@ -177,13 +177,16 @@ describe('Close your day', () => {
   it('a day that cannot be closed any more says so, with the way back', async () => {
     const user = userEvent.setup();
     vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 0, streak: null, offline: false, refused: 1, refusedReason: 'day_out_of_range' });
-    await openClose(user);
+    const { router } = await openClose(user);
     await record(user);
     await user.click(button('Close my day'));
     await uploads[0]!.land('v1');
     expect((await screen.findByRole('alert')).textContent).toBe("This day can't be closed any more.");
     expect(screen.getByRole('link', { name: 'Back to Today' })).toBeTruthy();
     expect(flash).not.toHaveBeenCalled(); // no "done" tick on a day that didn't close
+    await user.click(screen.getByRole('link', { name: 'Back to Today' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/today'));
+    expect(screen.queryByRole('dialog')).toBeNull(); // the day is over: no question about its note
   });
 
   it('no connection and a full phone: it says so, and leaving the page does not say the note is lost, as it still goes', async () => {
@@ -195,6 +198,10 @@ describe('Close your day', () => {
     await uploads[0]!.land('v1');
     expect((await screen.findByRole('alert')).textContent).toMatch(/^We couldn't send this, and your phone has no room/);
     expect(saved()).toEqual([['v1', '']]);
+    expect(flash).not.toHaveBeenCalled();
+    const closing = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(closing);
+    expect(closing.defaultPrevented).toBe(true); // closing the app would lose it
     await act(async () => { await router.navigate('/you'); });
     await waitFor(() => expect(router.state.location.pathname).toBe('/you'));
     expect(screen.queryByRole('dialog')).toBeNull();

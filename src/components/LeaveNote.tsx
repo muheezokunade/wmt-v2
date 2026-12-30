@@ -7,8 +7,10 @@ import { Button, Sheet } from './ui';
  * it's gone, even half sent. (A closed tab asks in the browser's own words;
  * iPhones don't.)
  */
-export function LeaveNote({ when, busy = false, onLeave, children }: {
+export function LeaveNote({ when, held = false, busy = false, onLeave, children }: {
   when: boolean;
+  /** Waiting in memory only (a full phone): another page is safe, closing the app isn't. */
+  held?: boolean;
   /** It's being saved this moment: too late to leave without it, and too soon to say it's safe. */
   busy?: boolean;
   /** At the tap, not when the page closes: the next page can take a moment, and a send could land in it. */
@@ -17,11 +19,11 @@ export function LeaveNote({ when, busy = false, onLeave, children }: {
 }) {
   const blocker = useBlocker(({ currentLocation: a, nextLocation: b }) => when && (a.pathname !== b.pathname || a.search !== b.search));
   useEffect(() => {
-    if (!when) return undefined;
+    if (!when && !held) return undefined;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
-  }, [when]);
+  }, [when, held]);
   // It was sent while they were being asked: nothing to lose, so they go where they were going.
   useEffect(() => { if (!when && blocker.state === 'blocked') blocker.proceed(); }, [when, blocker]);
   if (!when || blocker.state !== 'blocked') return null;

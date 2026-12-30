@@ -206,7 +206,7 @@ function CloseDay({ userId }: { userId: string | null }) {
       setWaiting(voice);
       // FULL-PHONE: not sent, and not on the phone either, so the words stay in the boxes and nothing says "Saved".
       setError("We couldn't send this, and your phone has no room to keep it. Your words are still here: keep this page open, and try again when you have a connection.");
-      return;
+      return false;
     }
     setClosed({ streak: result.streak, offline: result.offline });
     return true;
@@ -244,7 +244,9 @@ function CloseDay({ userId }: { userId: string | null }) {
   return (
     <>
       <SubHeader title="Close your day" subline={`${dateLine} · Muhasabah`} backTo="/today" />
-      <LeaveNote when={voiceId ? voiceId !== waiting : Boolean(voiceState.inHand)} busy={saving} onLeave={() => { here.current = false; }}>
+      {/* Once the day can't be closed any more, asking about its note helps nobody. */}
+      <LeaveNote when={(voiceId ? voiceId !== waiting : Boolean(voiceState.inHand)) && error !== DAY_OVER} held={Boolean(voiceId) && voiceId === waiting}
+        busy={saving} onLeave={() => { here.current = false; }}>
         Your voice note isn&apos;t saved with your day yet. If you leave now, it will be lost.
       </LeaveNote>
       {asking && (
