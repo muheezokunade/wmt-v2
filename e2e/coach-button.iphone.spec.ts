@@ -7,6 +7,9 @@ import { expect, test, type Page } from './helpers/test';
  */
 const BUTTON = '[data-coach-button]';
 
+/** A phone's own size: once on a phone and once on the iPhone's engine is enough. */
+const phonesOnly = (size: string) => test.skip(size !== '' && size !== 'as it is' && ['820', '1440'].includes(test.info().project.name), 'a phone’s size');
+
 /** A place the page can stop at: the button has come to rest again. */
 const stopAt = async (page: Page, y: number) => {
   await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
@@ -28,18 +31,21 @@ const covered = (page: Page) => page.evaluate((selector) => {
   }).map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40));
 }, BUTTON);
 
-const open = async (page: Page, path: string, small: boolean, big: boolean) => {
+const open = async (page: Page, path: string, small: boolean, big: boolean, short = false) => {
   if (small) await page.setViewportSize({ width: 320, height: 640 });
+  if (short) await page.setViewportSize({ width: 390, height: 664 });
   await page.goto(path);
   if (big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await expect(page.locator(BUTTON)).toBeVisible();
 };
 
-for (const [where, path] of [['Today', '/dev/today?moved&at=12:00&coach=chat'], ['Community', '/dev/community?coach=chat'], ['Qur’an', '/dev/looks/grow/quran?coach=chat']] as const) {
-  for (const size of ['as it is', 'at 320 px', 'with text at 200%'] as const) {
+for (const [where, path] of [['Today', '/dev/today?moved&at=12:00&coach=chat'], ['Today with the prayers apart', '/dev/today?apart&moved&at=12:00&coach=chat'], ['Today with the prayers done and folded', '/dev/today?apart&prayers=5&moved&at=12:00&coach=chat'], ['Community', '/dev/community?coach=chat'], ['Qur’an', '/dev/looks/grow/quran?coach=chat']] as const) {
+  for (const size of ['as it is', 'at 320 px', 'on a short iPhone', 'with text at 200%'] as const) {
     test(`${where}, ${size}: nothing they’d tap is under the coach’s button`, async ({ page }) => {
+      phonesOnly(size);
       test.setTimeout(90_000);
-      await open(page, path, size === 'at 320 px', size === 'with text at 200%');
+      await open(page, path, size === 'at 320 px', size === 'with text at 200%', size === 'on a short iPhone');
+      if (where.endsWith('folded')) await expect(page.getByRole('button', { name: '5 prayers done' })).toBeVisible();
       if (where === 'Today') await page.getByRole('button', { name: /^\d+ done/ }).click();   // all 13 in the list
       await page.waitForTimeout(700);
       const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
@@ -58,16 +64,17 @@ for (const [where, path] of [['Today', '/dev/today?moved&at=12:00&coach=chat'], 
       }
       expect(seen, 'and it’s there to tap').toBeGreaterThan(0);
       expect(places.size, 'one corner for the page').toBe(1);
-      expect([...places][0]).toContain(where === 'Today' ? 'left' : 'right');
+      expect([...places][0]).toContain(where.startsWith('Today') ? 'left' : 'right');
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   }
 }
 
-for (const small of [false, true]) {
-  test(`every circle on Today ticks its own action with the coach’s button there${small ? ', at 320 px' : ''}`, async ({ page }) => {
+for (const [day, path] of [['Today', '/dev/today?moved&at=12:00&coach=chat'], ['Today with the prayers apart', '/dev/today?apart&moved&at=12:00&coach=chat']] as const) for (const size of ['', ', at 320 px', ', on a short iPhone']) {
+  test(`every circle on ${day} ticks its own action with the coach’s button there${size}`, async ({ page }) => {
+    phonesOnly(size);
     test.setTimeout(120_000);
-    await open(page, '/dev/today?moved&at=12:00&coach=chat', small, false);
+    await open(page, path, size === ', at 320 px', false, size === ', on a short iPhone');
     const undone = page.getByRole('checkbox', { checked: false });
     const names = await undone.evaluateAll((all) => all.map((el) => el.getAttribute('aria-label')!));
     expect(names.length).toBeGreaterThan(9);
@@ -77,10 +84,13 @@ for (const small of [false, true]) {
       const tall = await page.evaluate(() => document.querySelector('[data-tab-bar]')?.getBoundingClientRect().height ?? 0);
       const y = await row.evaluate((el, bar) => window.scrollY + el.getBoundingClientRect().bottom - (window.innerHeight - bar - 30), tall);
       await stopAt(page, Math.max(0, y));
-      const circle = (await row.locator('span').last().boundingBox())!;
+      // A prayer apart is a tile, all of it to tap. In a row it's the whole 44 px round the circle.
+      const whole = (await row.boundingBox())!;
+      const tile = whole.width < 120;
+      const circle = tile ? whole : (await row.locator('span').last().boundingBox())!;
       const at = { x: circle.x + circle.width / 2, y: circle.y + circle.height / 2 };
-      // The whole 44 px round the circle is the row's own.
-      for (const [dx, dy] of [[0, 0], [-21, 0], [0, -21], [0, 21], [21, 0]]) {
+      const [w, h] = tile ? [whole.width / 2 - 3, whole.height / 2 - 3] : [21, 21];
+      for (const [dx, dy] of [[0, 0], [-w, 0], [0, -h], [0, h], [w, 0]] as const) {
         const own = await row.evaluate((el, [px, py]) => { const hit = document.elementFromPoint(px, py); return !hit?.closest('[data-coach-button]') && !!el; }, [at.x + dx, at.y + dy]);
         expect(own, `${name}: ${dx}, ${dy} from its circle`).toBe(true);
       }
@@ -93,3 +103,29 @@ for (const small of [false, true]) {
     }
   });
 }
+
+test('turned off in Settings it’s gone from Today and Goals, where the coach still opens; on again, it’s back', async ({ page }) => {
+  test.setTimeout(90_000);
+  const settings = async () => { await page.goto('/dev/you/settings?coach=chat'); return page.getByRole('switch', { name: 'Show the coach button' }); };
+  const pages = [['/dev/today?moved&at=12:00&coach=chat', 'main'], ['/dev/goals?coach=chat', 'main']] as const;
+  let toggle = await settings();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator(BUTTON)).toHaveCount(1);
+  await toggle.click();
+  await expect(page.locator(BUTTON)).toHaveCount(0);
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  for (const [path, there] of pages) {
+    await page.goto(path);
+    await expect(page.locator(there).first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page.locator(BUTTON), path).toHaveCount(0);
+  }
+  await page.locator('main').getByRole('button', { name: /Plan with me|Carry on with the coach/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Plan with me' })).toBeVisible();
+  toggle = await settings();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeEnabled();
+  for (const [path] of pages) { await page.goto(path); await expect(page.locator(BUTTON), path).toBeVisible(); }
+});

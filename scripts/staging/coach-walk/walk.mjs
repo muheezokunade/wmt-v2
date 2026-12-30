@@ -229,6 +229,8 @@ async function walk(browser, who, width, member) {
       await tell('It wasn’t kind', false);
       must(kept().length === 1 && kept()[0].answer === null && kept()[0].reason === 'unkind', 'the answer went without the tick');
       await page.reload();
+      // A phone's page comes back as it was. A laptop's window is put away by a reload, with the chat kept: they tap the button.
+      if (width >= 700) await page.locator('[data-coach-button]').click({ timeout: 30_000 });
       await plan.waitFor({ timeout: 20_000 });
       const shown = await tell('It’s wrong', true);
       must(kept().length === 1 && kept()[0].answer === shown && kept()[0].reason === 'wrong', 'what was kept is not what the sheet showed');
