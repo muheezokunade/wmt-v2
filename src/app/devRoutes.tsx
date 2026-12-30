@@ -52,6 +52,8 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: 'simulate', lazy: () => import('../routes/goals/Simulator') }, // GOAL-SIM
+      { path: 'simulate/target', lazy: () => import('../routes/goals/WorkBack') }, // GOAL-SIM 2
+      { path: 'future', lazy: () => import('../routes/goals/FutureSelf') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { path: ':goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') }, // CHANGE-REQUEST
       { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },

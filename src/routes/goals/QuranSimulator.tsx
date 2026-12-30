@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Chip, ChipGroup } from '../../components/ui';
 import { project } from '../../lib/simulator/core';
 import { shown } from '../../lib/simulator/general';
@@ -15,6 +15,9 @@ import sim from './Simulator.module.css';
  * - **A plan** (no records yet, or they changed the number): how often they'd read, with the slider.
  * It never says memorised, never counts a reward, never says "behind". Loaded only with a Qur'an simulation.
  */
+/** GOAL-SIM 2: left out of the build while either switch is off. */
+const FinishBy = import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true'
+  ? lazy(() => import('./QuranFinishBy').then((m) => ({ default: m.QuranFinishBy }))) : null;
 type Span = '30' | '90' | '365';
 const SPANS: ReadonlyArray<{ id: Span; name: string }> = [{ id: '30', name: '30 days' }, { id: '90', name: '3 months' }, { id: '365', name: 'A year' }];
 const KEEPS = [5, 6, 8, 9, 10];
@@ -48,11 +51,11 @@ export function QuranSimulator({ start, place: logged, pace: real, unread = fals
         <p className={sim.simLine}>This reading would finish</p>
         <p className={sim.simBig}>{finish ? `About ${aboutDate(finish, start)}` : 'Not at this pace'}</p>
         {pace.kind === 'own'
-          ? <p className={sim.simLine}>at your pace in the last 30 days, {shown(pace.perDay)} pages a day.</p>
+          ? <p className={sim.simLine}>{FinishBy ? 'at your own pace' : 'at your pace in the last 30 days'}, {shown(pace.perDay)} pages a day.</p>
           : <p className={sim.simLine}>if you read {readWords(keep / 10)}.{finishAll && keep < 10 ? ` ${aboutDate(finishAll, start)} if you read every day.` : ''}</p>}
         <p className={sim.simNote}>{unread ? 'Your reading couldn’t be read just now, so this is from the start of a reading. Type the pages a day you’d read.'
           : place > 0 ? `From page ${shown(place)} of ${MUSHAF_PAGES}, what you’ve logged.` : 'From the start of a new reading.'}</p>
-        <p className={sim.simNote}>{PAUSES_NOTE}</p>
+        <p className={sim.simNote}>{FinishBy ? 'An estimate, not a promise.' : PAUSES_NOTE}</p>
       </section>
 
       {pace.kind === 'plan' && (
@@ -84,6 +87,7 @@ export function QuranSimulator({ start, place: logged, pace: real, unread = fals
           {spanWords}: about {shown(split.pages)} {split.pages === 1 ? 'page' : 'pages'}. {readingsFromWords(split)}
         </p>
       </section>
+      {FinishBy && <Suspense fallback={null}><FinishBy start={start} place={place} /></Suspense>}
     </>
   );
 }

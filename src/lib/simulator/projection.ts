@@ -5,7 +5,7 @@
  * Plain data, safe as JSON. No network, no database, no clock: the member's day is passed in. Nothing in it says how many
  * days were left out of a pace, or why: a pace is one rate, held to the nearest twentieth below.
  */
-import { addDays, daysBetween, keepRate, opportunities, project, type SimSchedule, type SimSpan } from './core';
+import { addDays, keepRate, opportunities, project, type SimSchedule, type SimSpan } from './core';
 
 /** Raised when a field changes its meaning, so a stored projection is never read as something else. */
 export const PROJECTION_VERSION = 1;
@@ -112,7 +112,7 @@ function allBy(line: SimLine, asOf: string, date: string): number {
 /** What the days after `asOf` add by `date`, before `most`. */
 function addedBy(line: SimLine, rate: number | null, asOf: string, date: string): number {
   if (date <= asOf) return 0;
-  return rate === null ? (line.ownPerDay ?? 0) * (daysBetween(asOf, date) - 1) : allBy(line, asOf, date) * rate;
+  return rate === null ? (line.ownPerDay ?? 0) * opportunities({ kind: 'daily' }, addDays(asOf, 1), date, line.off ?? []) : allBy(line, asOf, date) * rate;
 }
 
 /** One line, looked at from `asOf` to `date`. A date that has passed adds nothing. */

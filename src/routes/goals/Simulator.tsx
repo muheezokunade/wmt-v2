@@ -5,15 +5,23 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useProfile } from '../../lib/you';
 import { goalWindow, monthStart, useGoals, WEEKDAYS } from '../../lib/goals';
-import { project, todayFor, type SimPeriod, type SimSchedule } from '../../lib/simulator/core';
+import { project, todayFor, type SimPeriod, type SimSchedule, type SimSpan } from '../../lib/simulator/core';
 import { outcome, shown, BOOK_PAGES } from '../../lib/simulator/general';
 import { applyLeadsTo, savableAmount, simulable } from '../../lib/simulator/simulable';
-import { PAUSES_NOTE } from '../../lib/simulator/words';
-import { everyWords, keepWords } from '../../lib/simulator/words';
+import { BOOKED_NOTE, PAUSES_NOTE } from '../../lib/simulator/words';
+import { aboutWords, everyWords, keepWords, keptWords } from '../../lib/simulator/words';
 import { goalSimulatorEnabled } from '../../lib/simulator/flag';
+import { activityOf } from '../../lib/simulator/activity';
+import { useGoalSimLines } from '../../lib/goalSimRecord';
+import { savedSchedule, type Simulated } from '../../lib/simulator/handover';
+import type { SimLine } from '../../lib/simulator/projection';
 import { useReadingRecord } from '../../lib/quranSimRecord';
 import s from './Goals.module.css';
 
+/** GOAL-SIM 2: left out of the build while either switch is off. */
+const TWO = import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true';
+const SimulatorMore = TWO ? lazy(() => import('./SimulatorMore').then((m) => ({ default: m.SimulatorMore }))) : null;
+const KeepPicker = TWO ? lazy(() => import('./KeepPicker').then((m) => ({ default: m.KeepPicker }))) : null;
 const QuranSimulator = lazy(() => import('./QuranSimulator').then((m) => ({ default: m.QuranSimulator })));
 import sim from './Simulator.module.css';
 
@@ -42,28 +50,42 @@ export function Component() {
   // column), so the title is all there is. One list, numbered the same way for ?action= and for the screen.
   const action = goal?.actions.filter((a) => simulable({ title: a.title }))[Number(params.get('action') ?? 0)];
 
-  const [amount, setAmount] = useState(() => Number(params.get('amount') ?? action?.amount ?? 1) || 1);
-  const [unit, setUnit] = useState(() => params.get('unit') ?? goal?.target_unit ?? 'pages');
-  const [how, setHow] = useState<How>(() => (params.get('schedule') as How | null) ?? action?.schedule ?? 'daily');
-  const [days, setDays] = useState<number[]>(() => action?.days ?? [1, 3, 5]);
+  // Opened straight from its address, the goal arrives after the page: what they haven't changed follows it.
+  const [typedAmount, setAmount] = useState<number | null>(() => Number(params.get('amount')) || null);
+  const amount = typedAmount ?? action?.amount ?? 1;
+  const [typedUnit, setUnit] = useState<string | null>(() => params.get('unit'));
+  const [typedHow, setHow] = useState<How | null>(() => params.get('schedule') as How | null);
+  const how = typedHow ?? action?.schedule ?? 'daily';
+  const [typedDays, setDays] = useState<number[] | null>(null);
+  const days = typedDays ?? action?.days ?? [1, 3, 5];
   const [times, setTimes] = useState(3);
   const [span, setSpan] = useState<Span>('365');
   const [custom, setCustom] = useState(700);
-  const [keep, setKeep] = useState(8);
+  const [chosen, setChosen] = useState<number | null>(null);
   const [book, setBook] = useState(BOOK_PAGES);
   // GOAL-SIM 1b: their own place and pace, read only for a Qur'an simulation (the preview passes its own in the address).
-  const quranAsked = params.has('quran') || /qur.?an|mushaf|juz|ajza|khatm/i.test(`${goal?.title ?? ''} ${action?.title ?? ''}`);
+  // GOAL-SIM 2: memorising, revising, listening and studying aren't reading, so they have the plain view, with their own words.
+  const activity = TWO && action && goal ? activityOf(action, goal) : null;
+  const otherQuran = activity !== null && activity !== 'general' && activity !== 'quran-reading';
+  const quranAsked = params.has('quran') || (!otherQuran && /qur.?an|mushaf|juz|ajza|khatm/i.test(`${goal?.title ?? ''} ${action?.title ?? ''}`));
   const sample = params.has('place');
   const record = useReadingRecord(space.id, auth.user?.id ?? null, quranAsked && !sample);
+  // GOAL-SIM 2: their own pace, for a goal of theirs. Read once as the page opens; nothing is read while they move a control.
+  const start = todayFor(today, profile.data?.time_zone);
+  const lines = useGoalSimLines(space.id, auth.user?.id ?? null, start, TWO && !quranAsked && !goals.isLoading && !profile.isLoading);
+  const theirs = action?.series_id ? [...(lines.data?.lines ?? []), ...(lines.data?.asks ?? [])].find((l) => l.counts.some((c) => c.series === action.series_id)) : undefined;
+  const own = theirs?.ownRate ?? null;
+  const keep = chosen ?? own ?? 0.8;
+  const unit = typedUnit ?? theirs?.unit ?? goal?.target_unit ?? 'pages';
 
   if (!goalSimulatorEnabled && !window.location.pathname.startsWith('/dev/')) return null;
-  const start = todayFor(today, profile.data?.time_zone);
   const schedule: SimSchedule = how === 'days' ? { kind: 'days', days } : how === 'perWeek' ? { kind: 'perWeek', times } : { kind: how };
   const period: SimPeriod = span === '365' ? { kind: 'calendar', unit: 'year', count: 1 } : span === '1825' ? { kind: 'calendar', unit: 'year', count: 5 }
     : span === '90' ? { kind: 'calendar', unit: 'month', count: 3 } : { kind: 'days', count: span === 'custom' ? custom : Number(span) };
-  const r = project({ amount, schedule, start, period }, keep / 10);
+  const pauses = [...(lines.data?.off ?? []), ...(theirs?.offFor?.[action?.series_id ?? ''] ?? [])];
+  const r = project({ amount, schedule, start, period, pauses }, keep);
   // Qur'an reading has its own extension (1b): never books, never a second sum.
-  const quran = /qur.?an|mushaf|juz|ajza|khatm/i.test(`${goal?.title ?? ''} ${action?.title ?? ''} ${unit}`);
+  const quran = !otherQuran && /qur.?an|mushaf|juz|ajza|khatm/i.test(`${goal?.title ?? ''} ${action?.title ?? ''} ${unit}`);
   const real = quran ? null : outcome(r.total, unit, { bookPages: book });
   const spanWords = span === '365' ? 'in a year' : span === '1825' ? 'in five years' : span === '90' ? 'in three months' : `in ${shown(r.days)} days`;
   const save = savableAmount(amount);
@@ -94,22 +116,30 @@ export function Component() {
       <SubHeader title="Simulate my future" subline={goal ? goal.title : 'If you keep this going'} backTo={goal ? '/goals' : '/goals/new'} />
       <div className={s.body}>
         <section className={sim.simResult} aria-live="polite">
-          <p className={sim.simBig}>About {shown(r.total)} {unit}</p>
-          <p className={sim.simLine}>{spanWords} if you keep {keepWords(keep / 10)}.</p>
-          {keep < 10 && <p className={sim.simLine}>{shown(r.totalIfAll)} if you keep {everyWords(how === 'daily')}.</p>}
+          <p className={sim.simBig}>About {TWO ? aboutWords(r.total, unit) : <>{shown(r.total)} {unit}</>}</p>
+          <p className={sim.simLine}>{spanWords} {own !== null && keep === own ? <>at your own pace, {keptWords(keep, how === 'daily')}.</> : <>if you keep {TWO ? keptWords(keep, how === 'daily') : keepWords(keep)}.</>}</p>
+          {keep < 1 && <p className={sim.simLine}>{TWO ? aboutWords(r.totalIfAll, unit) : shown(r.totalIfAll)} if you keep {everyWords(how === 'daily')}.</p>}
           {real && <p className={sim.simNote}>That’s about {real.text}.</p>}
           {/* Claude 4's read, smaller point; the Reviewer's words. */}
-          <p className={sim.simNote}>{PAUSES_NOTE}</p>
+          <p className={sim.simNote}>{TWO ? BOOKED_NOTE : PAUSES_NOTE}</p>
         </section>
 
-        <label className={s.label} htmlFor="sim-keep">How often you keep it</label>
-        <input id="sim-keep" className={sim.simSlider} type="range" min={0} max={10} step={1} value={keep}
-          aria-valuetext={keepWords(keep / 10)} onChange={(e) => setKeep(Number(e.target.value))} />
-        <div className={sim.simKeeps} role="radiogroup" aria-label="How often you keep it, quick choices">
-          {KEEPS.map((k) => (
-            <Chip key={k} mode="radio" selected={keep === k} className={sim.simKeep} onClick={() => setKeep(k)}>{k * 10}%</Chip>
-          ))}
-        </div>
+        {KeepPicker ? (
+          <Suspense fallback={<div style={{ minHeight: 150 }} />}>
+            <KeepPicker id="sim-keep" label="How often you keep it" keep={keep} own={own} onKeep={setChosen} />
+          </Suspense>
+        ) : (
+          <>
+            <label className={s.label} htmlFor="sim-keep">How often you keep it</label>
+            <input id="sim-keep" className={sim.simSlider} type="range" min={0} max={10} step={1} value={Math.round(keep * 10)}
+              aria-valuetext={keepWords(keep)} onChange={(e) => setChosen(Number(e.target.value) / 10)} />
+            <div className={sim.simKeeps} role="radiogroup" aria-label="How often you keep it, quick choices">
+              {KEEPS.map((k) => (
+                <Chip key={k} mode="radio" selected={keep === k / 10} className={sim.simKeep} onClick={() => setChosen(k / 10)}>{k * 10}%</Chip>
+              ))}
+            </div>
+          </>
+        )}
         <p className={s.help} style={{ marginTop: 14 }}>80% is WMT’s mark. Moving this changes nothing in your goals.</p>
 
         <label className={s.label} htmlFor="sim-amount">Each time</label>
@@ -156,14 +186,35 @@ export function Component() {
         {goal && action && (
           <div style={{ marginTop: 20 }}>
             {!save.exact && <p className={s.note}>Your goal saves whole numbers from 1 to 1,000,000, so this would be {save.amount} each time.</p>}
+            {TWO && how === 'perWeek' && <p className={s.note}>Your goal keeps set days, so {times} times a week arrives as days you can change.</p>}
             {leads === 'request' && <p className={s.note}>Changing a running action this month is a request to an admin. It opens with this amount filled in.</p>}
             {/* Claude 4's read, 1: the amount arrives filled in; nothing saves until Save, or the request is sent. */}
             <Button block onClick={() => navigate(leads === 'request' ? `/goals/${goal.id}/change/${action.id}?month=${goal.month}` : `/goals/${goal.id}/edit`,
-              { state: { simulated: { actionId: action.id, amount: save.amount } } })}>Apply to my goal</Button>
+              { state: { simulated: { actionId: action.id, amount: save.amount, ...(TWO ? savedSchedule(schedule) : {}) } satisfies Simulated } })}>Apply to my goal</Button>
           </div>
         )}
         {!goal && <ButtonLink to="/goals" variant="secondary" block>Back to Goals</ButtonLink>}
+        {SimulatorMore && (
+          <Suspense fallback={null}>
+            <SimulatorMore now={{ amount, schedule }} unit={unit} start={start} pauses={pauses} end={r.end} spanWords={spanWords} keep={keep} own={own}
+              line={lineNow(theirs, action?.series_id, { amount, schedule, unit }, start, pauses)}
+              onChoose={(c) => {
+                setAmount(c.amount);
+                setHow(c.schedule.kind);
+                if (c.schedule.kind === 'perWeek') setTimes(c.schedule.times);
+                window.scrollTo({ top: 0 });
+              }}
+              back={goal && action ? `/goals/simulate/target?goal=${goal.id}&action=${params.get('action') ?? 0}` : `/goals/simulate/target?unit=${encodeURIComponent(unit)}`} />
+          </Suspense>
+        )}
       </div>
     </>
   );
+}
+
+/** The goal's own line with what's tried here in place of this action, or a line of its own when it isn't one of theirs. */
+function lineNow(theirs: SimLine | undefined, series: string | undefined, now: { amount: number; schedule: SimSchedule; unit: string }, today: string, off: readonly SimSpan[]): SimLine {
+  const { unit, ...how } = now;
+  if (theirs && theirs.unit === unit) return { ...theirs, counts: theirs.counts.map((c) => (c.series === series ? { ...c, ...how } : c)) };
+  return { key: 'tried', goal: null, activity: 'general', unit, recorded: { amount: 0, from: today }, ownRate: null, off, counts: [{ series: '', title: '', ...how }] };
 }

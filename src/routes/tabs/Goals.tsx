@@ -231,6 +231,18 @@ function ThisMonth({
             )) : undefined} />
         ))}
       </div>
+      {/* GOAL-SIM 2: left out of the build while either switch is off. */}
+      {import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true' && (
+        <Link to="/goals/future" className={s.goal} style={{ display: 'block', marginTop: 16, textDecoration: 'none' }}>
+          <span className={s.goalHead}>
+            <span className={s.goalText}>
+              <span className={s.goalTitle}>Your Future Self</span>
+              <span className={s.goalSub}>Choose a date, and see where these goals could take you.</span>
+            </span>
+            <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />
+          </span>
+        </Link>
+      )}
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}

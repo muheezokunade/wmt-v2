@@ -36,6 +36,11 @@ export async function readingRecord(space: string, user: string): Promise<Readin
   if (recent.error) throw recent.error;
   if (first.error) throw first.error;
   const firstDay = (first.data?.[0] as { day: string } | undefined)?.day ?? null;
+  // GOAL-SIM 2: the same pace as Your Future Self shows: days that didn't count don't slow it.
+  if (import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true') {
+    const { readTracker } = await import('./quranPace');
+    return { today: p.today, place: placeOf(p), pace: (await readTracker(space, user, p.today))?.perDay ?? null };
+  }
   return { today: p.today, place: placeOf(p), pace: paceOf((recent.data ?? []) as Array<{ day: string; pages: number }>, firstDay, p.today) };
 }
 

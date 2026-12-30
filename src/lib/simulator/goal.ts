@@ -4,7 +4,7 @@
  * kept, never folded into a made-up total. The five prayers are left out (c790, rule 1).
  */
 import { project, type SimPeriod, type SimSchedule, type SimSpan } from './core';
-import { simulable, type SimAction } from './simulable';
+import { isPrayerTitle as isPrayer, simulable, type SimAction } from './simulable';
 
 /** An action as a goal holds it (src/lib/goals.ts), with the built-in prayer's name when it is one. */
 export type GoalAction = SimAction & {
@@ -46,10 +46,12 @@ export function projectGoal(
   let total = Math.max(0, when.done ?? 0);
   let totalIfAll = total;
   let counted = 0;
+  const prayers = (isPrayerTitle ?? isPrayer)(goal.target_unit);
   const apart: GoalProjection['apart'] = [];
   for (const a of actions) {
     const base = { schedule: scheduleOf(a), start: when.start, period: when.period, pauses: when.pauses };
-    if (a.amount != null && a.amount > 0) {
+    // A goal counted in prayers has no total: "Read 2 pages" in it isn't two prayers (GOAL-SIM 2).
+    if (a.amount != null && a.amount > 0 && !prayers) {
       const r = project({ ...base, amount: a.amount }, keep);
       total += r.added;
       totalIfAll += r.addedIfAll;

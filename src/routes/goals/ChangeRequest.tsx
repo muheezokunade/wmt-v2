@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Simulated } from '../../lib/simulator/handover';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
@@ -87,7 +88,7 @@ export function Component() {
   const location = useLocation();
   const navigate = useNavigate();
   // Reviewer 14:18, C: kept in this screen once read, and taken out of the page's history, so a reload doesn't bring it back.
-  const [simulated] = useState(() => (location.state as { simulated?: { actionId?: string; amount?: number } } | null)?.simulated);
+  const [simulated] = useState(() => (location.state as { simulated?: Simulated } | null)?.simulated);
   useEffect(() => {
     if (location.state) navigate(location.pathname + location.search, { replace: true, state: null });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -104,7 +105,7 @@ export function Component() {
   }
 
   const fromSim = simulated && simulated.actionId === action.id && typeof simulated.amount === 'number' ? simulated.amount : null;
-  const edited = draft ?? { ...action, ...(fromSim !== null ? { amount: fromSim } : {}) };
+  const edited = draft ?? { ...action, ...(fromSim !== null ? { amount: fromSim, ...(simulated?.schedule ? { schedule: simulated.schedule, days: simulated.days ?? null } : {}) } : {}) };
   const before = shapeOf(action);
   const after = shapeOf(edited);
   const diff = changes(before, after);

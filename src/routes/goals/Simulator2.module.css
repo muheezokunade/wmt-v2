@@ -1,0 +1,76 @@
+/* GOAL-SIM 2 (behind VITE_GOAL_SIMULATOR_2): comparing, working back, the dates on the way, and Your Future Self.
+   Shades and space, no outlines round buttons. */
+.h { margin: 26px 0 10px; font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); }
+.sub { margin: -4px 0 12px; font-size: .875rem; line-height: 1.25rem; color: var(--ink-muted); }
+/* Before .card, which gives a list its padding back. */
+.list { margin: 0; padding: 0; list-style: none; }
+.card { padding: 14px 16px; border-radius: var(--look-card-radius, 12px); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)); }
+
+/* Side by side: the number first, and a bar as long as its share of the largest. */
+.way + .way { margin-top: 14px; }
+.wayTop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.wayName { font-size: .9375rem; line-height: 1.25rem; font-weight: 600; color: var(--ink); }
+.wayName small { display: block; font-size: .8125rem; line-height: 1.125rem; font-weight: 400; color: var(--ink-muted); }
+.wayValue { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bar { height: 8px; margin-top: 6px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: 4px; background: color-mix(in srgb, var(--look-accent-text, var(--accent)) 45%, transparent); }
+.bar[data-own] > span { background: var(--look-accent-text, var(--accent)); }
+.insight { margin: 14px 0 0; font-size: .9375rem; line-height: 1.375rem; color: var(--ink-soft); }
+
+/* A choice that sets the controls: a soft shade, 48px tall. */
+.pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-radius: var(--radius-button); background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: inherit; font-size: .9375rem; line-height: 1.25rem; text-align: left; cursor: pointer; }
+.pick strong { font-weight: 600; }
+.pick span { color: var(--ink-muted); font-size: .875rem; }
+.pick:focus-visible { outline: 2px solid var(--look-accent-text, var(--accent)); outline-offset: 2px; }
+.list > li + li > .pick { margin-top: 8px; }
+
+/* The dates on the way: a line with a point for each. */
+.path { position: relative; }
+.path > li { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0 9px 24px; font-size: .9375rem; line-height: 1.375rem; color: var(--ink); }
+.path > li::before { content: ''; position: absolute; left: 3px; top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--look-accent-text, var(--accent)); }
+.path > li:not(:last-child)::after { content: ''; position: absolute; left: 7px; top: 29px; bottom: -11px; width: 2px; background: color-mix(in srgb, var(--look-accent-text, var(--accent)) 30%, transparent); }
+.path time { flex: none; color: var(--ink-muted); }
+
+.field2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.wide { margin-top: 18px; }
+.next { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 22px; padding: 10px 16px; border-radius: var(--look-card-radius, 12px); background: var(--tint-today); color: var(--ink); text-decoration: none; font-size: .9375rem; line-height: 1.25rem; font-weight: 600; }
+.next small { display: block; font-size: .8125rem; line-height: 1.125rem; font-weight: 400; color: var(--ink-muted); }
+.next svg { flex: none; }
+
+/* Your Future Self */
+.pillar { margin-top: 24px; }
+.pillarName { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); }
+.pillarName > span { width: 10px; height: 10px; border-radius: 50%; }
+.lines { border-radius: var(--look-card-radius, 12px); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)); }
+.goalLine { display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px 14px 16px; }
+.goalLine + .goalLine { border-top: 1px solid var(--look-card-border, var(--line)); }
+.goalLine > div { flex: 1; min-width: 0; }
+.goalLine > button { margin-top: 3px; }
+/* The words themselves open it, so there's no second row to tap. */
+.look { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.look > span { display: block; }
+.look:focus-visible { outline: 2px solid var(--look-accent-text, var(--accent)); outline-offset: 4px; border-radius: 6px; }
+.goalLine[data-out] .big { color: var(--ink-muted); font-weight: 600; }
+.big { margin: 0; font-size: 1.375rem; line-height: 1.75rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.for { margin: 1px 0 0; font-size: .9375rem; line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.how { margin: 5px 0 0; font-size: .8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.more { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.ask { margin-top: 8px; padding: 14px 16px; border-radius: var(--look-card-radius, 12px); background: var(--tint-quran); }
+.ask p { margin: 0; font-size: .9375rem; line-height: 1.375rem; color: var(--ink); overflow-wrap: anywhere; }
+.askBoth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.askBoth > button { justify-content: center; text-align: center; }
+.askBoth > button[aria-pressed="true"] { background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, #fff); }
+.foot { margin: 22px 0 0; font-size: .875rem; line-height: 1.25rem; color: var(--ink-muted); }
+.foot + .foot { margin-top: 8px; }
+.time { margin-top: 24px; }
+.time p { margin: 0; }
+/* The one large thing on the page: the day itself, on the look's sky. */
+.meet { padding: 14px 20px 30px; color: var(--ink); }
+.meet p { margin: 0; font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); }
+.meet .meetDay { margin: 2px 0 4px; font-size: min(2.5rem, 10.5vw); line-height: 1.12; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .meet { text-align: center; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .meet p:not(.meetDay) { color: var(--look-on-sky-muted); }
+/* On a white card a white chip can't be seen (Dawn). */
+.closer { margin-top: 12px; --chip: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ask .how { margin-top: 10px; font-size: .8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.closer > .how { font-size: .875rem; line-height: 1.25rem; }

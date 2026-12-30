@@ -15,6 +15,10 @@ interface ImportMetaEnv {
   readonly VITE_MEDALS?: string;
   /** GOAL-SIM: the goal simulator. Off unless 'true'. */
   readonly VITE_GOAL_SIMULATOR?: string;
+  /** GOAL-SIM 2: own pace, working back and Your Future Self. Off unless 'true', and it needs VITE_GOAL_SIMULATOR too. */
+  readonly VITE_GOAL_SIMULATOR_2?: string;
+  /** The plan to finish the Qur'an (#931). Off unless 'true'. */
+  readonly VITE_QURAN_PLAN?: string;
   /** GOAL-SIM 3: history, the month review's comparison, the coach's sums and the share card. Needs the other two; off. */
   readonly VITE_GOAL_SIMULATOR_3?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */

@@ -26,6 +26,12 @@ describe('GOAL-SIM: a goal with several actions', () => {
     const p = projectGoal({ target_unit: 'x', actions: [act('Isha', { amount: 1 }), act('Read', { amount: 1 })] }, 1, year, (t) => t === 'Isha')!;
     expect(p.counted).toBe(1);
   });
+
+  it('a goal counted in prayers has no total from its other actions', () => {
+    const p = projectGoal({ target_unit: 'prayers on time', actions: [act('Pray Fajr on time', { amount: 1 }), act('Read 2 pages', { amount: 1 })] }, 1, year)!;
+    expect(p).toMatchObject({ total: 0, counted: 0, apart: [{ title: 'Read 2 pages', timesIfAll: 365 }] });
+    expect(editorLine(p)).toBeNull();
+  });
 });
 
 describe('GOAL-SIM: the goal editor\'s line', () => {

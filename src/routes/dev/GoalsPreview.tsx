@@ -13,6 +13,10 @@ import { WithCoach } from './CoachPreview';
 import { profileKey } from '../../lib/you';
 import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionRequests';
 import { firstDayKey, monthRecapKey, type MonthRecap } from '../../lib/monthReview';
+import { goalSimKey } from '../../lib/goalSimRecord';
+import { readingRecordKey } from '../../lib/quranSimRecord';
+import { todayFor } from '../../lib/simulator/core';
+import { sampleFutureGoals, sampleFutureLines } from './goalSimSamples';
 import { STARTER_PLAN } from '../../lib/starterPlan';
 
 /**
@@ -172,6 +176,14 @@ export function GoalsPreview() {
         goals: starter.map((g, i) => ({ id: g.id, title: g.title, pillar: g.pillar, target: g.target_value, unit: g.target_unit, progress: done[i]!,
           pct: Math.round((done[i]! * 100) / g.target_value), hit: false })),
       } satisfies MonthRecap);
+    }
+    // GOAL-SIM 2: ?future has made-up goals and what was logged, for Your Future Self and the simulator (?future=new: nothing logged yet).
+    if (params.has('future')) {
+      const day = todayFor(today, 'Africa/Lagos');
+      qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), sampleFutureGoals(monthStart(today)));
+      qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map([['f1', 14], ['f2', 460], ['f3', 150], ['f4', 90], ['f5', 17_000]]));
+      qc.setQueryData(goalSimKey(SPACE.id, USER.id, day), sampleFutureLines(day, params.get('future') === 'new'));
+      qc.setQueryData(readingRecordKey(SPACE.id, USER.id), { today: day, place: 212, pace: 3.2 });
     }
     const weekly = new URLSearchParams(window.location.search).get('weekly');
     qc.setQueryData(weeklyReviewKey(SPACE.id, USER.id), weekly ? sampleWeek(today, weekly) : { enabled: false });
