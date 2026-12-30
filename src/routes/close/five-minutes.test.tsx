@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { AuthContext } from '../../lib/auth';
 import * as familySpace from '../../lib/familySpace';
 import * as files from '../../lib/files';
@@ -56,6 +56,15 @@ beforeEach(() => {
   }));
   vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: 1, offline: false, refused: 0 });
   vi.mocked(familySpace.postFamilyVoice).mockResolvedValue(undefined);
+});
+
+// The page can change underneath a screen that crashed on the way out, so every test looks for that too.
+let logged: MockInstance;
+beforeEach(() => { logged = vi.spyOn(console, 'error'); });
+afterEach(() => {
+  const crashes = logged.mock.calls.map((c) => c.map(String).join(' ')).filter((line) => /crashed|caught the following error|Uncaught|Invalid blocker/.test(line));
+  logged.mockRestore();
+  expect(crashes).toEqual([]);
 });
 
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
