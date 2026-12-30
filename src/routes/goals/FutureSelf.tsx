@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ButtonLink, Chip, ChipGroup, LoadError, SubHeader } from '../../components/ui';
 import { skyEnd } from '../../components/ui/sky';
@@ -19,6 +19,12 @@ import { KeepPicker } from './KeepPicker';
 import { NumberField } from './NumberField';
 import s from './Goals.module.css';
 import t from './Simulator2.module.css';
+
+/** GOAL-SIM 3: left out of the build while any of the three switches is off. */
+const KeepHeading = import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_3 === 'true'
+  ? lazy(() => import('./HeadingParts').then((m) => ({ default: m.KeepHeading }))) : null;
+const ShareHeading = import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_3 === 'true'
+  ? lazy(() => import('./HeadingParts').then((m) => ({ default: m.ShareHeading }))) : null;
 
 /**
  * GOAL-SIM 2: YOUR FUTURE SELF, opened from Goals. Every goal they have, by pillar, on a day they choose. Read once as it
@@ -67,6 +73,7 @@ export function Component() {
         <p>if you carry these goals on.</p>
       </div>
       <div className={s.body}>
+        {KeepHeading && <Suspense fallback={null}><KeepHeading found={data} today={today} /></Suspense>}
         <ChipGroup label="When" single>
           {WHENS.map(([id, name]) => <Chip key={id} mode="radio" selected={when === id} onClick={() => setWhen(id)}>{name}</Chip>)}
         </ChipGroup>
@@ -134,6 +141,12 @@ export function Component() {
                     <p className={t.for}>planned, in the {future.week.of === 1 ? 'goal you count' : `${future.week.of} goals you count`} in time.</p>
                     {future.week.of < future.counted && <p className={t.how}>The others don’t say how long they take, so they aren’t in it.</p>}
                   </section>
+                )}
+
+                {ShareHeading && (
+                  <Suspense fallback={null}>
+                    <div style={{ marginTop: 16 }}><ShareHeading lines={future.pillars.flatMap((p) => p.lines).filter((l) => !l.out).map((l) => l.projection)} today={today} /></div>
+                  </Suspense>
                 )}
 
                 <p className={t.foot}>{BOOKED_NOTE} The five prayers aren’t counted here.</p>

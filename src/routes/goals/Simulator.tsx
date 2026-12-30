@@ -22,6 +22,9 @@ import s from './Goals.module.css';
 const TWO = import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true';
 const SimulatorMore = TWO ? lazy(() => import('./SimulatorMore').then((m) => ({ default: m.SimulatorMore }))) : null;
 const KeepPicker = TWO ? lazy(() => import('./KeepPicker').then((m) => ({ default: m.KeepPicker }))) : null;
+/** GOAL-SIM 3: left out of the build while any of the three switches is off. */
+const KeepHeading = import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_3 === 'true'
+  ? lazy(() => import('./HeadingParts').then((m) => ({ default: m.KeepHeading }))) : null;
 const QuranSimulator = lazy(() => import('./QuranSimulator').then((m) => ({ default: m.QuranSimulator })));
 import sim from './Simulator.module.css';
 
@@ -115,6 +118,7 @@ export function Component() {
     <>
       <SubHeader title="Simulate my future" subline={goal ? goal.title : 'If you keep this going'} backTo={goal ? '/goals' : '/goals/new'} />
       <div className={s.body}>
+        {KeepHeading && <Suspense fallback={null}><KeepHeading found={lines.data} today={start} /></Suspense>}
         <section className={sim.simResult} aria-live="polite">
           <p className={sim.simBig}>About {TWO ? aboutWords(r.total, unit) : <>{shown(r.total)} {unit}</>}</p>
           <p className={sim.simLine}>{spanWords} {own !== null && keep === own ? <>at your own pace, {keptWords(keep, how === 'daily')}.</> : <>if you keep {TWO ? keptWords(keep, how === 'daily') : keepWords(keep)}.</>}</p>

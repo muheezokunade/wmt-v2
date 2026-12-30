@@ -44,7 +44,7 @@ export function ShareFuture({ lines, today, worshipHidden, sample }: {
               </label>
             ))}
           </div>
-          {list.length > MOST_ON_CARD && <p className={sim.simNote}>Up to {MOST_ON_CARD} fit on a card.</p>}
+          {list.length > MOST_ON_CARD && <p className={sim.simNote} style={{ marginBottom: 16 }}>Up to {MOST_ON_CARD} fit on a card.</p>}
           <Button block disabled={!card} onClick={() => { if (card) { setOpen(false); share(card); } }}>Make my card</Button>
         </Sheet>
       )}

@@ -80,12 +80,15 @@ function big(n: number, unit: string, books: boolean): string | null {
 }
 
 /** "9 books", "104 hours", "₦50,000", "120 walks": rounded down, never up. */
-export const totalWords = (n: number, unit: string, books: boolean): string => big(n, unit, books) ?? plain(n, unit);
+export const totalWords = (n: number, unit: string, books: boolean): string => big(n, unit, books) ?? plain(whole(n), unit);
+
+/** A total is an estimate: past 10 it's a whole number, rounded down ("427 ayat", not "427.6"). */
+const whole = (n: number) => (n >= 10 ? Math.floor(n + 1e-6) : n);
 
 /** Two totals in the same words: books only when both reach one, so 1 book is never set beside 200 pages. */
 function amounts(a: number, b: number, unit: string, books: boolean): [string, string] {
   const [x, y] = [big(a, unit, books), big(b, unit, books)];
-  return x && y ? [x, y] : [plain(a, unit), plain(b, unit)];
+  return x && y ? [x, y] : [plain(whole(a), unit), plain(whole(b), unit)];
 }
 
 const weeks = (from: string, to: string) => Math.max(0, (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 604_800_000);

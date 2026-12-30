@@ -1,5 +1,5 @@
 import { notLoaded } from '../../lib/loaded';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,6 +21,10 @@ import { LongText } from '../../components/LongText';
 import { overLong } from '../../lib/longWords';
 import { Fold } from '../../components/ui/Fold';
 import s from './Goals.module.css';
+
+/** GOAL-SIM 3: left out of the build while any of the three switches is off. */
+const MonthHeading = import.meta.env.VITE_GOAL_SIMULATOR === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_2 === 'true' && import.meta.env.VITE_GOAL_SIMULATOR_3 === 'true'
+  ? lazy(() => import('./HeadingParts').then((m) => ({ default: m.MonthHeading }))) : null;
 
 /**
  * G-13: Month review (07 C7 step 3; DEC-11): the month's days on track, each goal HIT (80% of its
@@ -204,6 +208,8 @@ export function Component() {
                 {notice}
               </p>
             )}
+            {/* Last, so nothing above it moves when it arrives. */}
+            {MonthHeading && <Suspense fallback={null}><MonthHeading month={month} /></Suspense>}
           </>
         )}
       </div>

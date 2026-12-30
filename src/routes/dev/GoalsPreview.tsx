@@ -16,7 +16,8 @@ import { firstDayKey, monthRecapKey, type MonthRecap } from '../../lib/monthRevi
 import { goalSimKey } from '../../lib/goalSimRecord';
 import { readingRecordKey } from '../../lib/quranSimRecord';
 import { todayFor } from '../../lib/simulator/core';
-import { sampleFutureGoals, sampleFutureLines } from './goalSimSamples';
+import { snapshotsKey } from '../../lib/goalSnapshots';
+import { sampleFutureGoals, sampleFutureLines, sampleSnapshots } from './goalSimSamples';
 import { STARTER_PLAN } from '../../lib/starterPlan';
 
 /**
@@ -183,6 +184,13 @@ export function GoalsPreview() {
       qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), sampleFutureGoals(monthStart(today)));
       qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map([['f1', 14], ['f2', 460], ['f3', 150], ['f4', 90], ['f5', 17_000]]));
       qc.setQueryData(goalSimKey(SPACE.id, USER.id, day), sampleFutureLines(day, params.get('future') === 'new'));
+      // GOAL-SIM 3: the same goals in the month review (/dev/goals/review/YYYY-MM-01?future), with where they were heading on the 2nd.
+      const month = monthStart(today);
+      qc.setQueryData(snapshotsKey(SPACE.id, USER.id, month), sampleSnapshots(day));
+      qc.setQueryData(monthRecapKey(SPACE.id, USER.id, month), {
+        month, ready: true, days_on_track: 23, days_counted: 28, perfect_days: 9, review: null,
+        goals: sampleFutureGoals(month).map((g, i) => { const pct = [70, 77, 63, 38, 85][i]!; return { id: g.id, title: g.title, pillar: g.pillar, target: g.target_value, unit: g.target_unit, progress: Math.round((g.target_value * pct) / 100), pct, hit: pct >= 80 }; }),
+      } satisfies MonthRecap);
       qc.setQueryData(readingRecordKey(SPACE.id, USER.id), { today: day, place: 212, pace: 3.2 });
     }
     const weekly = new URLSearchParams(window.location.search).get('weekly');

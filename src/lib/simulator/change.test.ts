@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { change, endWords, MOVES, snapshotOf, yearEnd, type Snapshot } from './change';
+import { change, endWords, MOVES, snapshotOf, yearEnd, type Snapshot, totalWords } from './change';
 import { projectLine, type SimLine } from './projection';
 
 const jan: Snapshot = { goal: 'g', day: '2027-01-02', until: '2027-12-31', recorded: 10, from: '2027-01-01', projected: 1490, activity: 'general', unit: 'pages',
@@ -104,4 +104,10 @@ describe('GOAL-SIM 3: what’s kept of a projection', () => {
     expect(change(jan, off)).toEqual(change(jan, fewer));
     expect(change(jan, off)!.why).toBe(MOVES);
   });
+});
+
+it('a total is a whole number from 10 up, rounded down, as everywhere in the simulator', () => {
+  expect(totalWords(427.6, 'ayat', false)).toBe('427 ayat');
+  expect(totalWords(2241.96, 'pages', false)).toBe('2,241 pages');
+  expect(totalWords(9.5, 'juz', false)).toBe('9.5 juz');
 });

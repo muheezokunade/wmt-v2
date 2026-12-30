@@ -1,6 +1,7 @@
 import { addDays } from '../../lib/simulator/core';
 import type { SimLines } from '../../lib/simulator/lines';
-import type { SimLine } from '../../lib/simulator/projection';
+import { projectLine, type SimLine } from '../../lib/simulator/projection';
+import { snapshotOf, yearEnd, type Snapshot } from '../../lib/simulator/change';
 import type { Goal } from '../../lib/goals';
 
 /** GOAL-SIM 2: made-up goals and what a made-up member logged. /dev/goals/future?future, and ?future=new for nothing logged yet. */
@@ -34,4 +35,17 @@ export function sampleFutureLines(today: string, fresh: boolean): SimLines {
   const ask: SimLine = { ...line(GOALS[2]!), key: 'goal:f6', goal: { id: 'f6', title: 'Read the Qur’an daily', pillar: 'faith' }, activity: 'quran-reading',
     counts: [{ series: 'fs6', title: 'Read 2 pages of Qur’an', amount: 2, schedule: { kind: 'daily' } }], recorded: { amount: 520, from } };
   return { today, lines: [tracker, ...GOALS.map(line)], asks: [ask], off };
+}
+
+/** GOAL-SIM 3: where the same goals were heading on the 2nd of the month: the walk was kept less often, the book was 8 pages a time, and sewing wasn't there yet. */
+export function sampleSnapshots(today: string): Snapshot[] {
+  const day = `${today.slice(0, 7)}-02`;
+  return sampleFutureLines(today, false).lines.flatMap((line) => {
+    if (line.goal?.id === 'f4') return [];
+    const then: SimLine = {
+      ...line, recorded: { ...line.recorded, amount: line.recorded.amount * 0.93 }, ownRate: line.goal?.id === 'f2' ? 0.65 : line.ownRate,
+      counts: line.counts.map((c) => (line.goal?.id === 'f3' ? { ...c, amount: 8 } : c)),
+    };
+    return snapshotOf(projectLine(then, { kind: 'own', otherwise: 0.8 }, day, yearEnd(day))) ?? [];
+  });
 }

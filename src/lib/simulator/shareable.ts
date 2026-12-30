@@ -7,6 +7,7 @@ import { aboutPrayer } from '../shareCards';
 import { endWords, totalWords } from './change';
 import { unitKind } from './general';
 import { totalOf, type Projection } from './projection';
+import { wholeDate } from './words';
 
 /** One line they can put on a card. */
 export type Shareable = { key: string; title: string; words: string; ticked: boolean; until: string };
@@ -50,7 +51,7 @@ export function futureCard(chosen: readonly Shareable[], today: string): ShareCa
   const lines = chosen.slice(0, MOST_ON_CARD);
   if (!lines.length) return null;
   return {
-    sky: 'sunrise', label: 'IF I KEEP GOING', title: `By ${endWords(lines[0]!.until, today)}`, titleSize: 104,
+    sky: 'sunrise', label: 'IF I KEEP GOING', title: `By ${lines[0]!.until.endsWith('-12-31') ? endWords(lines[0]!.until, today) : wholeDate(lines[0]!.until)}`, titleSize: 104,
     visual: { kind: 'lines', lines: lines.map((l) => `${l.title}: ${l.words}`) },
   };
 }
