@@ -31,3 +31,6 @@ export function recorderOptions(type: string): MediaRecorderOptions {
 export const MIC_CONSTRAINTS: MediaStreamConstraints = {
   audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 };
+
+/** The recorder's waveform holds the last `most` levels: once it's full, a new one moves the rest along, so it never stops while they speak. */
+export const addLevel = (levels: readonly number[], level: number, most: number): number[] => [...levels, level].slice(-most);

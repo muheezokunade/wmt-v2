@@ -3,7 +3,7 @@ import { formatDuration } from './ui';
 import { holdUpdates } from '../app/appUpdate';
 import { forgetNote, keepPart, keptNote, STORAGE_WAIT_MS } from '../lib/keptNote';
 import { OpusEncoder, canEncodeOpus, noteFrom } from '../lib/opus/encoder';
-import { MAX_VOICE_SECONDS, MIC_CONSTRAINTS, pickRecordingType, recorderOptions } from '../lib/recorder';
+import { addLevel, MAX_VOICE_SECONDS, MIC_CONSTRAINTS, pickRecordingType, recorderOptions } from '../lib/recorder';
 import { useWakeLock } from '../lib/wakeLock';
 import s from './VoiceRecorder.module.css';
 
@@ -327,7 +327,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
         lastSample = now;
         const level = peak;
         peak = 0;
-        setLevels((previous) => (previous.length >= BARS ? previous : [...previous, level]));
+        setLevels((previous) => addLevel(previous, level, BARS));
       }
       setElapsed(at);
       if (at >= maxSeconds) stop();
@@ -367,7 +367,8 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
     setFromBefore(false);
     setRecording(null);
     setElapsed(from?.seconds ?? 0);
-    setLevels([]);
+    // Carrying on a note from before: what's there keeps its bars, and the new ones follow them.
+    setLevels(from ? Array<number>(Math.min(BARS, Math.floor((from.seconds / targetSeconds) * BARS))).fill(0.25) : []);
     // Made inside the tap, before any await: iPhones only start audio during a user gesture.
     const context = new AudioContext();
     audioContext.current = context;
