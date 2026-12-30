@@ -27,6 +27,9 @@ describe('GOAL-SIM 3: the share card', () => {
   });
   it('never lists a prayer, in the goal or in its actions', () => {
     expect(shareables([line('Pray on time', { unit: 'prayers' }, 'faith'), line('Mornings', { counts: [{ series: 's', title: 'Pray Fajr', amount: 1, schedule: { kind: 'daily' } }] })], false)).toEqual([]);
+    for (const title of ['Tahajjud', 'Pray after Fajr', 'Pray Duha before work', 'Asr at the masjid', 'Salah on time', 'Rak’ahs at night']) expect(shareables([line(title)], false), title).toEqual([]);
+    // Only when it's done.
+    for (const title of ['Walk after Asr', 'Read between Maghrib and Isha', 'Write before every salah']) expect(shareables([line(title)], false), title).toHaveLength(1);
   });
   it('lists nothing of faith when they asked for no worship cards', () => {
     expect(shareables([line('Memorise Juz 30'), line('Read', { activity: 'quran-reading' }), line('Read more')], true).map((x) => x.title)).toEqual(['Read more']);

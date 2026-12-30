@@ -30,9 +30,13 @@ export function sensitive(p: Projection): boolean {
   return faith(p) || p.goal?.pillar === 'health' || unitKind(p.unit) === 'money' || MONEY.test(wordsOf(p)) || HEALTH.test(wordsOf(p));
 }
 
+/** "Walk after Asr" only says when; "Pray after Fajr" is still a prayer once that's taken off. */
+const WHEN = /\b(?:after|before|between|around)\s+(?:(?:every|each|my|the|all)\s+)*[\p{L}'’]+(?:\s+and\s+[\p{L}'’]+)?/giu;
+const prayer = (p: Projection) => [titleOf(p), p.unit, ...p.counts.map((c) => c.title)].some((title) => aboutPrayer({ title: title.replace(WHEN, ' ') }));
+
 /** What they can put on a card. `worshipHidden`: they asked not to be offered worship cards, so nothing of faith is listed. */
 export function shareables(lines: readonly Projection[], worshipHidden: boolean): Shareable[] {
-  return lines.filter((p) => totalOf(p) >= 1 && p.projected > 0 && !aboutPrayer({ title: wordsOf(p) }) && !(worshipHidden && faith(p))).map((p) => ({
+  return lines.filter((p) => totalOf(p) >= 1 && p.projected > 0 && !prayer(p) && !(worshipHidden && faith(p))).map((p) => ({
     key: p.key,
     title: titleOf(p),
     words: `about ${totalWords(totalOf(p), p.unit, p.activity === 'general' && !QURAN.test(wordsOf(p)))}`,

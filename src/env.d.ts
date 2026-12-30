@@ -15,6 +15,8 @@ interface ImportMetaEnv {
   readonly VITE_MEDALS?: string;
   /** GOAL-SIM: the goal simulator. Off unless 'true'. */
   readonly VITE_GOAL_SIMULATOR?: string;
+  /** GOAL-SIM 3: history, the month review's comparison, the coach's sums and the share card. Needs the other two; off. */
+  readonly VITE_GOAL_SIMULATOR_3?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
   readonly VITE_WMT_BUILD?: string;
