@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -122,6 +123,43 @@ describe('the end of a set', () => {
     expect(title()).toBe(morning[0]!.title);
     expect(button().textContent).toContain('0of 1');
   });
+
+  it('is still there when WMT opens around it as the connection comes back; a new page starts again', async () => {
+    for (const [set, last, total] of [['morning', 'morning-19', 100], ['salah', 'salah-13', 1]] as const) {
+      const entries = entriesOf(set, false);
+      const counts = Object.fromEntries(entries.filter((entry) => entry.id !== last).map((entry) => [entry.id, entry.times]));
+      window.localStorage.setItem('wmt.adhkaar.one', JSON.stringify({ [set]: { ...placeIn('one', set, NOW), counts, at: last } }));
+      let swap = () => {};
+      function Page() {
+        const [screenNumber, next] = useState(0);
+        swap = () => next(1);
+        return <Say key={screenNumber} user="one" set={set} now={() => NOW} live={false} load={load} />;
+      }
+      const router = createMemoryRouter([{ path: '/say', element: <Page /> }, { path: '*', element: <p>Somewhere else</p> }], { initialEntries: ['/say'] });
+      const view = render(<RouterProvider router={router} />);
+      await act(async () => { await Promise.resolve(); });
+      for (let i = 0; i < total; i += 1) tap();
+      const done = () => screen.queryByRole('heading', { level: 1, name: /, done$/ });
+      expect(done(), set).toBeTruthy();
+      act(() => swap());
+      expect(done(), set).toBeTruthy();
+      await act(async () => { await router.navigate('/elsewhere'); });
+      await act(async () => { await router.navigate('/say'); });
+      expect(done(), set).toBeNull();
+      expect(title(), set).toBe(entries[0]!.title);
+      view.unmount();
+    }
+  });
+
+  it('with some left, that screen stays too, and “Say them now” leaves it', async () => {
+    keep(saidAll(['morning-6', 'morning-19']), 'morning-19');
+    const view = await open('morning');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(view.router.state.location.state).toEqual({ ended: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Say them now' }));
+    expect(view.router.state.location.state).toBeNull();
+    expect(title()).toBe(morning[5]!.title);
+  });
 });
 
 describe('the ayat', () => {
@@ -222,6 +260,23 @@ describe('Grow, Adhkaar', () => {
     tab(NOW);
     expect(screen.getByText('Done for today')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Say them again' })).toBeTruthy();
+  });
+  it('stays finished while they’re said again, which counts on its own', async () => {
+    keep(saidAll(['morning-19']), 'morning-19');
+    const first = await open('morning');
+    for (let i = 0; i < 100; i += 1) tap();
+    first.unmount();
+    const second = await open('morning');
+    for (let i = 0; i < 4; i += 1) fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    tap();
+    expect(placeIn('one', 'morning', NOW).counts).toEqual({ 'morning-5': 1 });
+    second.unmount();
+    const again = tab(NOW);
+    expect(again.container.textContent).toContain('Morning adhkaar19 of 19');
+    expect(screen.getByText('Done for today')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Carry on' })).toBeTruthy();
+    again.unmount();
+    expect(tab(new Date('2027-01-05T16:00:00')).container.textContent).not.toContain('1 of 19 said');
   });
   it('on the live app shows nothing that hasn’t been checked', () => {
     const checked = entriesOf('morning', true).length + entriesOf('salah', true).length + entriesOf('everyday', true).length;

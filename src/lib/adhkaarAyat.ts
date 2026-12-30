@@ -8,6 +8,7 @@ import { readerHint } from './quranReaderHint';
  * source, as in the reader, and are kept on this phone so they open with no connection. Quran Foundation's terms let an app
  * keep its text for a week at most, so after 7 days without a connection they're gone until there is one.
  */
+/** As our source sent it. Only the drawing of it is Amiri's (`forAmiri`, quranFont.ts). */
 export type KeptAyah = { arabic: string; meaning: string | null; bismillah?: string; at: number };
 export type KeptAyat = Record<string, KeptAyah>;
 
@@ -22,14 +23,6 @@ export function plain(html: string | null | undefined): string | null {
   doc.querySelectorAll('script,style,sup').forEach((node) => node.remove());
   return doc.body.textContent?.trim() || null;
 }
-
-/**
- * Our Qur'an source writes the open tanween with three marks of its own font (U+0657, U+065E, U+0656). Amiri Quran, the font
- * in the app, has no shape for one of them and another meaning for the other two, but does have Unicode's own open tanween
- * (U+08F0, U+08F1, U+08F2). The same mark under its standard name: no letter and no word changes.
- */
-const TANWEEN: Record<string, string> = { '\u0657': '\u08f0', '\u065e': '\u08f1', '\u0656': '\u08f2' };
-export const forAmiri = (arabic: string) => arabic.replace(/[\u0656\u0657\u065e]/g, (mark) => TANWEEN[mark]!);
 
 const MARK = /\{([^}]+)\}/;
 /** The words of an ayah, without its number or the Mushaf's stop signs standing on their own. */
@@ -70,7 +63,7 @@ export async function loadAyat(keys: string[], load: typeof readerContent, signa
     for (const verse of page.value.verses) {
       if (!wanted.has(verse.key) || !verse.text) continue;
       const bismillah = page.value.surahs?.find((surah) => surah.key === verse.key)?.bismillah;
-      ayat[verse.key] = { arabic: forAmiri(verse.text), meaning: plain(verse.translation), at: now, ...(bismillah ? { bismillah } : {}) };
+      ayat[verse.key] = { arabic: verse.text, meaning: plain(verse.translation), at: now, ...(bismillah ? { bismillah } : {}) };
     }
   }
   try { window.localStorage.setItem(KEY, JSON.stringify(ayat)); } catch { /* this visit only */ }

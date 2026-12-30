@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import texts from './adhkaarTexts.json';
-import { adhkaarDay, entriesOf, isDone, keepPlace, placeIn, setForNow, shown, shownSource, startAt, type AdhkaarSet, type Dhikr } from './adhkaar';
+import { adhkaarDay, doneToday, entriesOf, isDone, keepPlace, placeIn, setForNow, shown, shownSource, startAt, type AdhkaarSet, type Dhikr } from './adhkaar';
 
 const SETS: AdhkaarSet[] = ['morning', 'evening', 'salah', 'everyday'];
 const all = SETS.flatMap((set) => entriesOf(set, false));
@@ -116,6 +116,13 @@ describe('the place kept on this phone', () => {
     expect(placeIn('one', 'salah', at('09:01')).counts).toEqual({});
     keepPlace('one', 'salah', { ...place, counts: said(salah) });
     expect(placeIn('one', 'salah', now).counts).toEqual({});
+  });
+  it('done stays done for the day while it’s said again, and not into the next', () => {
+    keepPlace('one', 'morning', { ...placeIn('one', 'morning', now), counts: { [morning[0]!.id]: 1 }, done: true });
+    const place = placeIn('one', 'morning', at('14:00'));
+    expect([doneToday(morning, place), isDone(morning, place)]).toEqual([true, false]);
+    expect(doneToday(morning, placeIn('one', 'morning', new Date('2027-01-06T08:00:00')))).toBe(false);
+    expect(doneToday([], place)).toBe(false);
   });
   it('opens at the place it was left, or the first one not said', () => {
     const place = placeIn('one', 'morning', now);

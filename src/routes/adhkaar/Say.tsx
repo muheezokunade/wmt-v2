@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, SubHeader } from '../../components/ui';
 import {
   entriesOf, isDone, isSaid, keepPlace, placeIn, saidCount, saidOf, SET_NAME, shownSource, startAt, type AdhkaarSet, type Dhikr, type Place,
 } from '../../lib/adhkaar';
 import { filled, useAdhkaarAyat, type KeptAyat } from '../../lib/adhkaarAyat';
+import { forAmiri } from '../../lib/quranFont';
 import type { readerContent } from '../../lib/quranReader';
 import { mushafNumber, surahName } from '../../lib/surahNames';
 import { ayatIn } from './ayatIn';
@@ -48,8 +49,8 @@ function Words({ entry, arabic, ayat, failed }: { entry: Dhikr; arabic: string |
           ? `This one ${entry.latin ? 'has an ayah in it that' : 'is from the Qur’an and'} isn’t on this phone yet. It opens when you’re online. You can skip it for now.`
           : 'Loading the ayat…'}</p>
       ) : <>
-        {bismillah && <p className={s.bismillah} lang="ar" dir="rtl">{bismillah}</p>}
-        <p className={s.arabic} lang="ar" dir="rtl" data-long={arabic.length > 220 ? '' : undefined}>{arabic}</p>
+        {bismillah && <p className={s.bismillah} lang="ar" dir="rtl">{forAmiri(bismillah)}</p>}
+        <p className={s.arabic} lang="ar" dir="rtl" data-long={arabic.length > 220 ? '' : undefined}>{forAmiri(arabic)}</p>
         {entry.latin && <p className={s.latin}>{entry.latin.replace('{ayah}', '(the ayah)')}</p>}
         <Meaning entry={entry} ayat={ayat} />
       </>}
@@ -88,16 +89,20 @@ type Props = { user: string; set: AdhkaarSet; only?: string; base?: string; now?
 /** Saying one: the words, and a big button that counts each tap and goes on by itself at the last one. */
 export function Say({ user, set, only, base = '/grow/adhkaar', now = () => new Date(), live, load }: Props) {
   const go = useNavigate();
+  const { pathname, state } = useLocation();
   const all = entriesOf(set, live);
   const entries = only ? all.filter((entry) => entry.id === only) : all;
+  // Its last screen is kept with this page's place in the history. So it's still there when WMT itself opens around it, as the
+  // connection comes back (AdhkaarAlone), or on the way back to it; the tab opens a new page, which starts again.
+  const [finished, setFinished] = useState(() => !only && (state as { ended?: boolean } | null)?.ended === true && saidCount(entries, placeIn(user, set, now(), true)) > 0);
   const [place, setPlace] = useState<Place>(() => {
     const at = now();
+    if (finished) return placeIn(user, set, at, true);
     const kept = only ? { ...placeIn(user, set, at), counts: {} } : placeIn(user, set, at);
     // "Say them again": a set already done today opens from its start, with nothing counted.
     return isDone(entries, kept) ? { ...kept, at: null, counts: {} } : kept;
   });
   const [index, setIndex] = useState(() => startAt(entries, place));
-  const [finished, setFinished] = useState(false);
   const moved = useRef(0);
   const { ayat, failed } = useAdhkaarAyat(ayatIn(live), load);
   const root = useRef<HTMLDivElement>(null);
@@ -114,11 +119,16 @@ export function Say({ user, set, only, base = '/grow/adhkaar', now = () => new D
   const entry = entries[index];
   const list = `${base}${only ? '/everyday' : ''}`;
   if (!entry) return <SubHeader title={SET_NAME[set]} backTo={base} />;
-  const keep = (next: Place) => { setPlace(next); if (!only) keepPlace(user, set, next); };
+  const keep = (to: Place) => {
+    const next: Place = isDone(entries, to) ? { ...to, done: true } : to;
+    setPlace(next);
+    if (!only) keepPlace(user, set, next);
+  };
+  const end = (ended: boolean) => { setFinished(ended); go(pathname, { replace: true, state: ended ? { ended } : null }); };
   const open = (to: number, from: Place) => {
     moved.current = Date.now();
     if (only) { go(list); return; }
-    if (to >= entries.length) { keep({ ...from, at: null, touched: now().getTime() }); setFinished(true); return; }
+    if (to >= entries.length) { keep({ ...from, at: null, touched: now().getTime() }); end(true); return; }
     keep({ ...from, at: entries[to]!.id, touched: now().getTime() });
     setIndex(to);
   };
@@ -133,7 +143,7 @@ export function Say({ user, set, only, base = '/grow/adhkaar', now = () => new D
 
   if (finished) {
     return <div ref={root}><Finished set={set} said={saidCount(entries, place)} total={entries.length} onBack={() => go(base)}
-      onSkipped={() => { setFinished(false); open(entries.findIndex((item) => !isSaid(item, place)), place); }} /></div>;
+      onSkipped={() => { end(false); open(entries.findIndex((item) => !isSaid(item, place)), place); }} /></div>;
   }
   return (
     <div className={s.read} ref={root}>

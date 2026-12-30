@@ -13,7 +13,7 @@
 // * QUOTED entries have an ayah inside a hadith. The hadith's own words are kept, with a marker where the ayah stands
 //   ({43:13:12-20/20} is words 12 to 20 of the 20 in that ayah); the app fills it from the same source, Arabic and meaning.
 // * Every ayah taken out is compared with quran.com's text, marks set aside, and the script stops if one word differs.
-//   That text is read, compared and thrown away: no Qur'an is written to the repo.
+//   That text is read, compared and thrown away: this adds no Qur'an to the repo.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,6 +21,8 @@ import { fileURLToPath } from 'node:url';
 
 export const COLLECTION = 'https://github.com/fitrahive/dua-dhikr';
 export const COMMIT = '326251f2cf995587304bc55facd8322028d209e4';
+/** The checking sheet's number, on its first page: one more each time it's handed out again. */
+const SHEET = 2;
 export const FILE = fileURLToPath(new URL('../../src/lib/adhkaarTexts.json', import.meta.url));
 
 const range = (surah, last) => Array.from({ length: last }, (_, i) => `${surah}:${i + 1}`);
@@ -117,7 +119,7 @@ async function ayatToCompare() {
     const answer = await fetch(`https://api.quran.com/api/v4/verses/by_key/${key}?fields=text_imlaei,text_qpc_hafs`);
     if (!answer.ok) throw new Error(`${key}: ${answer.status}`);
     const { verse } = await answer.json();
-    // Amiri Quran's own letters and marks, and the three that src/lib/adhkaarAyat.ts (forAmiri) turns into ones it has.
+    // Amiri Quran's own letters and marks, and the three that src/lib/quranFont.ts (forAmiri) turns into ones it has.
     const strange = verse.text_qpc_hafs.match(/[^\s\u0621-\u063a\u0640-\u0658\u065e\u0660-\u0669\u0670\u0671\u06cc\u06d6-\u06ed]/u);
     if (strange) throw new Error(`${key}: the app's font has no shape for U+${strange[0].codePointAt(0).toString(16)}`);
     const mushaf = words(verse.text_qpc_hafs);
@@ -173,6 +175,35 @@ export function versions(sets) {
   return pairs;
 }
 
+/** One word written more than one way across the sets, each with the words before it, exactly as copied: [{ said, in }]. */
+export function spellings(sets, word, before = 3) {
+  const found = new Map();
+  for (const entry of sets.flatMap((set) => set.entries).filter((e) => e.arabic && !isAyat(e))) {
+    const all = words(entry.arabic);
+    all.forEach((w, i) => {
+      if (w.said !== letters(word)) return;
+      const written = entry.arabic.slice(w.from, w.to);
+      const at = found.get(written) ?? { said: entry.arabic.slice(all[Math.max(0, i - before)].from, w.to), in: [] };
+      if (!at.in.includes(entry)) at.in.push(entry);
+      found.set(written, at);
+    });
+  }
+  return [...found.values()];
+}
+
+// Names the collection may write in more than one way, in its sources, notes and titles.
+const NAMES = [/\b(?:al-)?Bukh?ari\b/g, /\b(?:at-)?Tirmi[dz]h?[iz]i?\b/g, /\bAbu Da(?:w|)ud\b/g, /\b(?:an-)?Nasa['’]?i\b/g, /\bS(?:ah|hah)ih\b/g, /\bIbnu?\b/g, /\bAyat(?:ul| al-) ?Kursi\b/g];
+/** Each of those names that is spelled more than one way: [[spelling, entries], …]. */
+export function nameSpellings(sets) {
+  return NAMES.map((name) => {
+    const found = new Map();
+    for (const entry of sets.flatMap((set) => set.entries)) {
+      for (const written of new Set([entry.title, entry.source, entry.note].join(' | ').match(name) ?? [])) found.set(written, [...(found.get(written) ?? []), entry]);
+    }
+    return [...found].sort((a, b) => b[1].length - a[1].length);
+  }).filter((ways) => ways.length > 1);
+}
+
 /** One side of a pair, with the words the other hasn't got marked. */
 function marked(text, other, letter = (word) => word) {
   const cut = (value) => value.split(/(\s+)/u);
@@ -202,19 +233,25 @@ export function sheet({ sets, licence }) {
     'After Salah 13 is only for after Fajr. The app shows it after every Salah, with that note. Should it show only after Fajr?',
     'After Salah 5, 6 and 7 have no source in the collection. Which source should be written there?',
     'The ayat are shown in Arabic with their meaning, but not how to say them in English letters. Is that right?',
+    'The last word below is written in more than one way in the collection. Which is right where, or is each right in its place?',
+    'These names are spelled in more than one way in the collection. Which spelling should the app use for each?',
   ];
+  const ways = spellings(sets, 'قدير').map((way) => `<p class="ar" lang="ar" dir="rtl">${html(way.said)}</p><p class="s">In ${way.in.map(named).join(', ')}.</p>`).join('');
+  const names = nameSpellings(sets).map((ways) => `<p>${ways.map(([written, where]) => `<b>${html(written)}</b> (${where.length > 3 ? `${where.length} entries` : where.map(named).join(', ')})`).join(' or ')}</p>`).join('');
+  const under = { [questions.length - 2]: ways, [questions.length - 1]: names };
   const box = '<td class="b"><span></span></td><td></td>';
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Adhkaar: checking sheet</title><style>
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Adhkaar: checking sheet, version ${SHEET}</title><style>
 @page { size: A4; margin: 11mm; }
 body { font: 12px/1.4 system-ui, sans-serif; color: #111; background: #fff; margin: 0; } h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 22px 0 6px; break-after: avoid; }
 table { width: 100%; border-collapse: collapse; } th, td { border: 1px solid #999; padding: 7px 9px; text-align: left; vertical-align: top; } th { background: #eee; } thead { display: table-header-group; } tr { break-inside: avoid; } h2 + table > tbody > tr:first-child { break-before: avoid; }
 p { margin: 4px 0; } .ar { font: 20px/1.75 "Amiri", "Amiri Quran", serif; } .la { color: #444; font-style: italic; } .s, .q { color: #555; font-size: 12px; } .v { color: #111; } .gap { font: 12px system-ui, sans-serif; background: #eee; padding: 2px 6px; border-radius: 4px; }
 mark { background: #ffe58a; } .n { width: 24px; } .t { width: 78px; } .b { width: 44px; } .b span { display: block; width: 22px; height: 22px; border: 2px solid #111; margin: auto; } .w { width: 22%; } .half { width: 50%; }
 pre { white-space: pre-wrap; font: 10px/1.4 system-ui, sans-serif; color: #555; break-inside: avoid; }
-</style><h1>Adhkaar: checking sheet</h1>
+</style><h1>Adhkaar: checking sheet, version ${SHEET}</h1>
+<p><b>This takes the place of the one before it.</b> New here: questions 7 and 8. The texts are the same.</p>
 <p>For each one, please check the Arabic, how it’s said, the meaning, the source, and how many times. Tick “Right”, or write what should change. Members see an entry only after it’s ticked here.</p>
 <p class="s">The texts are copied, unchanged, from ${COLLECTION}, commit ${COMMIT.slice(0, 12)}. In the sources, “HR.” means “narrated by” and “QS.” means a surah of the Qur’an. The app leaves out “HR.” and “No.”.</p>
-<h2>Questions first</h2><table><thead><tr><th>No.</th><th>Question</th><th>Right</th><th class="w">Answer</th></tr></thead><tbody>${questions.map((q, i) => `<tr><td class="n">${i + 1}</td><td>${html(q)}</td>${box}</tr>`).join('\n')}</tbody></table>
+<h2>Questions first</h2><table><thead><tr><th>No.</th><th>Question</th><th>Right</th><th class="w">Answer</th></tr></thead><tbody>${questions.map((q, i) => `<tr><td class="n">${i + 1}</td><td>${html(q)}${under[i] ?? ''}</td>${box}</tr>`).join('\n')}</tbody></table>
 ${sets.map((set) => `<h2>${SET_NAMES[set.id]} (${set.entries.length})</h2><table><thead><tr><th>No.</th><th>Arabic, how to say it, meaning, source</th><th>Times</th><th>Right</th><th class="w">What should change</th></tr></thead><tbody>${set.entries.map(row).join('\n')}</tbody></table>`).join('\n')}
 <h2>Side by side: in two sets, but not the same (${pairs.length})</h2><p class="s">What only one of the two has is marked. Morning and evening words may differ on purpose (“asbahnaa”, “amsaynaa”).</p>
 <table><tbody>${pairs.map(({ a, b, differs }) => `<tr><td colspan="2" class="s">Not the same: ${[...new Set(differs.map((field) => FIELDS[field]))].join(', ')}.</td></tr><tr>${side(a, b)}${side(b, a)}</tr>`).join('\n')}</tbody></table>

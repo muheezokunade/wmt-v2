@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { digest, entriesOf, findAyat, letters, noteOf, sheet, takeOut, timesOf, versions } from './copy.mjs';
+import { digest, entriesOf, findAyat, letters, nameSpellings, noteOf, sheet, spellings, takeOut, timesOf, versions } from './copy.mjs';
 
 // Made-up words: no Qur'an here.
 const quran = { '9:1': [['قال'], ['شجره', 'شجرة'], ['كبيره'], ['خضراء']], '9:2': [['وماء'], ['بارد'], ['عذب'], ['زلال']] };
@@ -58,6 +58,12 @@ describe('the checking sheet', () => {
     expect(page).toContain('<mark>سبعه</mark>');
     expect(page).toContain('MIT &lt;License&gt;');
     expect(page).toContain('Qur’an 9:2.');
+  });
+  it('shows a word or a name written more than one way, as copied, with where each is', () => {
+    const two = [{ id: 'morning', entries: [entry('morning-1', { arabic: 'واحد قَدِيْرُ.', source: 'HR. Bukhari 1' }), entry('morning-2', { arabic: 'قَدِيْرُ', source: 'Bukhari 2' })] }, { id: 'evening', entries: [entry('evening-1', { arabic: 'قَدِيرٌ', source: 'Bukari 3' })] }];
+    expect(spellings(two, 'قدير').map((way) => [way.said, way.in.map((e) => e.id)])).toEqual([['واحد قَدِيْرُ', ['morning-1', 'morning-2']], ['قَدِيرٌ', ['evening-1']]]);
+    expect(nameSpellings(two).map((ways) => ways.map(([name, where]) => [name, where.length]))).toEqual([[['Bukhari', 2], ['Bukari', 1]]]);
+    expect(sheet({ sets: two, licence: '' })).toContain('version 2');
   });
   it('leaves the tick out of the digest, and nothing else', () => {
     const ticked = [{ ...sets[0], entries: [{ ...sets[0].entries[0], checked: true }, sets[0].entries[1]] }, sets[1]];
