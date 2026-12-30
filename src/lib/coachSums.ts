@@ -20,7 +20,7 @@ export function sumLines(snapshots: readonly Snapshot[], goals: ReadonlyArray<{ 
     const total = s ? s.recorded + s.projected : 0;
     if (!s || total < 1 || s.until <= today || isPrayerTitle(title) || unitKind(s.unit) === 'money' || AMOUNTS_WE_NEVER_GIVE.test(s.unit.trim())) return [];
     const kept = s.basis === 'own' ? 'At their own pace' : 'At their plan';
-    return [`"${title.replace(/\s+/g, ' ').replace(/"/g, '\'').trim()}": about ${totalWords(total, s.unit, s.activity === 'general')} by ${endWords(s.until, today)}. ${kept}, worked out on ${date(s.day)}.`];
+    return [`"${title.replace(/\s+/g, ' ').replace(/"/g, '\'').trim()}": about ${totalWords(total, s.unit, s.activity === 'general')} by ${endWords(s.until, today)}. ${kept}, worked out in your app on ${date(s.day)}.`];
   }).slice(0, MOST_SUMS);
 }
 

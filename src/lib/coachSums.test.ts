@@ -5,7 +5,7 @@ import type { Snapshot } from './simulator/change';
 const snap = (goal: string, more: Partial<Snapshot> = {}): Snapshot => ({ goal, day: '2027-01-02', until: '2027-12-31', recorded: 10, from: '2027-01-01', projected: 2300, activity: 'general', unit: 'pages',
   basis: 'own', rate: 0.8, perWeek: 56, each: 8, series: ['s'], engine: 1, ...more });
 const goal = { id: 'g', title: 'Read more' };
-const LINE = '"Read more": about 9 books by the end of the year. At their own pace, worked out on 2 January.';
+const LINE = '"Read more": about 9 books by the end of the year. At their own pace, worked out in your app on 2 January.';
 
 describe('GOAL-SIM 3: what the coach is told of the simulator', () => {
   it('is the engine’s own number, for a goal they ticked', () => {
