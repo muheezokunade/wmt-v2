@@ -311,8 +311,9 @@ function CloseDay({ userId }: { userId: string | null }) {
           </div>
         )}
 
-        {/* Bug 4: errors show in both modes (a refused voice note was silent before). */}
-        {error && (mode === 'write' || !voiceState.unsent) && (
+        {/* Bug 4: errors show in both modes (a refused voice note was silent before). The recorder says its own, while it's
+            here: once its note is saved it has gone, and an entry that couldn't close said nothing. */}
+        {error && (mode === 'write' || voiceId || !voiceState.unsent) && (
           <p className={s.error} role="alert">
             {error}
           </p>

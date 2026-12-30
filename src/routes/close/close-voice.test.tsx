@@ -102,3 +102,18 @@ it('if a note on its way fails, the day stays open', async () => {
   expect((await screen.findByRole('alert')).textContent).toMatch(/your day isn't closed yet/);
   expect(journal.flushEntries).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['the day can’t be closed any more', { sent: 0, streak: null, offline: false, refused: 1, refusedReason: 'day_out_of_range' }, /can't be closed any more/],
+  ['the phone is full and there’s no connection', { sent: 0, streak: null, offline: true, refused: 0, unkept: true }, /Your words are still here/],
+])('a recorded note that Close my day sent itself: when %s, the screen says so, once', async (_when, result, words) => {
+  const user = userEvent.setup();
+  state.value = { recording: false, unsent: { blob: new Blob(['x'], { type: 'audio/webm' }), seconds: 12 } };
+  vi.mocked(files.uploadFile).mockResolvedValue({ id: 'voice-1', kind: 'journal_note', mime: 'audio/webm', size_bytes: 1, duration_seconds: 12, created_at: '' });
+  vi.mocked(journal.flushEntries).mockResolvedValue(result);
+  open();
+  await user.click(await screen.findByRole('radio', { name: /Record/ }));
+  await user.click(screen.getByRole('button', { name: 'Close my day' }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(words);
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
