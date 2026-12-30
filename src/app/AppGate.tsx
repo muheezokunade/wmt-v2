@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -33,6 +33,10 @@ const NoActiveSpace = quietLazy(() => import('./NoActiveSpace').then((m) => m.No
 // Almost nobody opening the app sees these two, so their code isn't in what every opening downloads (Today's size).
 const PausedSpace = quietLazy(() => import('../routes/spaces/PausedSpace').then((m) => m.PausedSpace), NoLine);
 
+// ADHKAAR: everything it needs is on the phone, so it opens even while WMT can't, in place of what says so.
+const Alone = import.meta.env.VITE_ADHKAAR === 'true' ? quietLazy(() => import('../routes/adhkaar/AdhkaarScreen').then((m) => m.AdhkaarAlone), NoLine) : null;
+const cantOpen = (path: string, says: ReactNode) => (Alone && /^\/grow\/adhkaar(\/|$)/.test(path) && signedInHere() ? <Alone /> : says);
+
 /** How long the app opens on a blank page before it says why: at once with no connection, after 4 seconds on a slow one. */
 const SAY_AFTER_MS = 4000;
 const SAY_OFFLINE_MS = 500;
@@ -41,12 +45,13 @@ const SAY_OFFLINE_MS = 500;
 function Opening({ carriesOn = false }: { carriesOn?: boolean }) {
   const offline = useOffline();
   const [late, setLate] = useState(false);
+  const { pathname } = useLocation();
   useEffect(() => {
     if (late) return undefined;
     const timer = window.setTimeout(() => setLate(true), offline ? SAY_OFFLINE_MS : SAY_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [late, offline]);
-  return late && signedInHere() ? <Reconnecting carriesOn={carriesOn} /> : <Waiting />;
+  return late && signedInHere() ? cantOpen(pathname, <Reconnecting carriesOn={carriesOn} />) : <Waiting />;
 }
 
 /**
@@ -74,11 +79,11 @@ export function AppGate() {
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
   if (auth.status === 'loading') return <Opening />;
-  if (auth.status === 'reconnecting') return <Reconnecting />;
+  if (auth.status === 'reconnecting') return cantOpen(location.pathname, <Reconnecting />);
   if (auth.status === 'signed-out') return <SendToSignIn from={`${location.pathname}${location.search}`} />;
   // Data already loaded wins over a failed refresh: a dropped connection should not lock the app.
   if (!spaces.data) {
-    return spaces.isError ? <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} /> : <Opening carriesOn />;
+    return spaces.isError ? cantOpen(location.pathname, <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} />) : <Opening carriesOn />;
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
   if (!space) return <NoActiveSpace userId={userId} elsewhere={spaces.data.length > 0} onRefresh={() => void spaces.refetch()} />;

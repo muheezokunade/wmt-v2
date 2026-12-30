@@ -9,7 +9,7 @@ import { storeRoutes } from './storeRoutes';
 const website = () => import('../routes/website/Website');
 
 const growTitle: RouteTitle = ({ section }) =>
-  `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
+  `${{ quran: "Qur'an", learn: 'Learn', money: 'Money', ...(import.meta.env.VITE_ADHKAAR === 'true' ? { adhkaar: 'Adhkaar' } : {}) }[section ?? ''] ?? 'Grow'} · Grow`;
 
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
@@ -135,6 +135,8 @@ const pages: RouteObject[] = [
       { handle: { title: "Qur'an reader · Grow" }, path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
       { handle: { title: "Revision bank · Grow" }, path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { handle: { title: "Recitation check · Grow" }, path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
+      ...(import.meta.env.VITE_ADHKAAR === 'true'
+        ? [{ handle: { title: 'Adhkaar · Grow' }, path: '/grow/adhkaar/:set/:one?', lazy: () => import('../routes/adhkaar/AdhkaarScreen') }] : []), // ADHKAAR
       { handle: { title: 'Add a course · Learn · Grow' }, path: '/grow/learn/add', lazy: () => import('../routes/learn/AddCourse') },
       { handle: { title: "Course · Learn · Grow" }, path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
       { handle: { title: "Donations · Money · Grow" }, path: '/grow/money/donations', lazy: () => import('../routes/donations/History') },
