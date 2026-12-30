@@ -30,19 +30,28 @@ function read<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-function write(key: string, value: unknown): void {
+/** False when the phone wouldn't take it: storage is blocked or full. */
+function write(key: string, value: unknown): boolean {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Storage blocked or full: the app carries on without a copy on this phone.
+    return false; // The app carries on without a copy on this phone.
   }
 }
+/** FULL-PHONE (NO-LIMITS): the waiting entries, when the phone has no room for them. Kept while the app is open, and still sent. */
+let held: Queued[] | null = null;
 const readQueue = () => {
+  if (held) return held;
   const list = read<Queued[]>(QUEUE, []);
   return Array.isArray(list) ? list : [];
 };
-const writeQueue = (list: Queued[]) => write(QUEUE, list.length ? list : null);
+const writeQueue = (list: Queued[]) => {
+  const kept = write(QUEUE, list.length ? list : null);
+  held = kept ? null : list;
+  return kept;
+};
 const readDrafts = () => read<Record<string, Draft>>(DRAFTS, {});
 const writeDrafts = (drafts: Record<string, Draft>) => write(DRAFTS, Object.keys(drafts).length ? drafts : null);
 
@@ -101,14 +110,23 @@ export function clearDraft(userId: string): void {
   writeDrafts(rest);
 }
 
-/** Queues the entry (this member's latest per group and day wins, keeping its client id) and clears their draft. */
+/**
+ * Queues the entry (this member's latest per group and day wins, keeping its client id) and clears their draft. The draft holds
+ * the same words, so on a full phone it makes room first. If that isn't enough the draft goes back, the entry is held while the
+ * app is open, and flushEntries says it isn't on the phone.
+ */
 export function queueEntry(userId: string, entry: Omit<JournalEntry, 'client_id'> & { client_id?: string }): JournalEntry {
   settleOld(userId);
   const list = readQueue();
   const same = list.find((e) => e.user_id === userId && e.space_id === entry.space_id && e.day === entry.day);
   const full: JournalEntry = { ...entry, client_id: entry.client_id ?? same?.client_id ?? newId() };
-  writeQueue([...list.filter((e) => e !== same), { ...full, user_id: userId }]);
-  clearDraft(userId);
+  const next = [...list.filter((e) => e !== same), { ...full, user_id: userId }];
+  if (writeQueue(next)) clearDraft(userId);
+  else {
+    const drafts = readDrafts();
+    clearDraft(userId);
+    if (!writeQueue(next)) writeDrafts(drafts);
+  }
   return full;
 }
 
@@ -118,7 +136,8 @@ export function pendingEntries(userId: string): JournalEntry[] {
   return readQueue().filter((e) => e.user_id === userId);
 }
 
-export type FlushedEntries = { sent: number; streak: number | null; offline: boolean; refused: number; refusedReason?: string };
+/** unkept: something is still waiting, and only in memory: the phone had no room for it. Closing the app would lose it. */
+export type FlushedEntries = { sent: number; streak: number | null; offline: boolean; refused: number; refusedReason?: string; unkept?: boolean };
 
 /** One send at a time, so opening the app and closing a day at once don't send the same entry twice. */
 let sending: Promise<unknown> = Promise.resolve();
@@ -166,6 +185,7 @@ async function send(userId: string): Promise<FlushedEntries> {
     const done = JSON.stringify(entry);
     writeQueue(readQueue().filter((e) => JSON.stringify(e) !== done));
   }
+  if (held?.some((e) => e.user_id === userId)) result.unkept = true;
   return result;
 }
 

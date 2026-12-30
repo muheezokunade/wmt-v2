@@ -12,6 +12,9 @@ import {
   adminShopKey, beltName, coinsText, count, decideRedemption, saveReward, shopMessage, useAdminShop, useShopFlag, type AdminRedemption, type AdminReward,
 } from '../../lib/shop';
 import { useFormInView } from './useFormInView';
+import { LongText } from '../../components/LongText';
+import { TOO_LONG, overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 import m from './Selling.module.css';
 
@@ -110,7 +113,7 @@ export function Component() {
                       <span className={s.ini} aria-hidden="true">{initials(r.first_name)}</span>
                       <div className={s.itemBody}>
                         <div className={s.itemName}>{r.first_name ?? 'A member'} · {r.reward_name}</div>
-                        <div className={s.itemLine}>{coinsText(r.coins)} · {when(r.requested_at)}{r.note ? ` · “${r.note}”` : ''}</div>
+                        <div className={s.itemLine}><Fold>{coinsText(r.coins)} · {when(r.requested_at)}{r.note ? ` · “${r.note}”` : ''}</Fold></div>
                       </div>
                       <span className={`${s.badge} ${r.status === 'handed_over' ? s.badgeOk : r.status === 'declined' ? s.badgeBad : ''}`}>{OVER[r.status as keyof typeof OVER]}</span>
                     </div>
@@ -155,12 +158,12 @@ function Request({ r, own, onDone }: { r: AdminRedemption; own: boolean; onDone:
           {r.status === 'requested' && (asking === 'note' ? (
             <>
               <label className={s.label} htmlFor={`${id}-note`}>Note to {name} (optional)</label>
-              <textarea id={`${id}-note`} className={s.textarea} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+              <LongText id={`${id}-note`} className={s.textarea} value={note} onChange={(e) => setNote(e.target.value)} />
             </>
           ) : <TextButton onClick={() => { setNote(''); setError(null); setAsking('note'); }}>Add a note</TextButton>)}
           <div className={s.row2}>
             {r.status === 'requested'
-              ? <Button disabled={busy} onClick={() => void act('approve')}>Approve</Button>
+              ? <Button disabled={busy || overLong(note) > 0} onClick={() => void act('approve')}>Approve</Button>
               : <Button disabled={busy} onClick={() => void act('handed_over')}>Handed over</Button>}
             <Button variant="secondary" disabled={busy} onClick={() => { setNote(''); setError(null); setAsking('decline'); }}>Decline</Button>
           </div>
@@ -170,9 +173,9 @@ function Request({ r, own, onDone }: { r: AdminRedemption; own: boolean; onDone:
         <Sheet title={`Decline ${r.first_name ? `${r.first_name}’s` : 'this'} request?`} closeLabel="Cancel" onClose={() => { if (!busy) { setAsking(null); setError(null); } }}>
           <p style={{ margin: 0 }}>{name} gets {coinsText(r.coins)} back.</p>
           <label className={s.label} htmlFor={`${id}-why`}>Why? {name} sees this.</label>
-          <textarea id={`${id}-why`} className={s.textarea} maxLength={300} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} value={note} onChange={(e) => setNote(e.target.value)} />
+          <LongText id={`${id}-why`} className={s.textarea} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} value={note} onChange={(e) => setNote(e.target.value)} />
           {error && <p id={`${id}-error`} className={s.errors} role="alert">{error}</p>}
-          <div className={s.stack}><Button block disabled={busy} onClick={() => void act('decline')}>Decline and give back {coinsText(r.coins)}</Button></div>
+          <div className={s.stack}><Button block disabled={busy || overLong(note) > 0} onClick={() => void act('decline')}>Decline and give back {coinsText(r.coins)}</Button></div>
         </Sheet>
       )}
       {error && asking !== 'decline' && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
@@ -205,6 +208,7 @@ function RewardForm({ reward, onClose, onSaved }: { reward: AdminReward | null; 
     e.preventDefault();
     if (name.trim().length < 2) { setError('Give it a name first.'); return; }
     if (!whole(price, 1)) { setError('Coins must be a whole number, 1 or more.'); return; }
+    if (overLong(description)) { setError(TOO_LONG); return; }
     if (stock.trim() === '' || !whole(left, 0)) { setError('Stock must be a whole number, 0 or more.'); return; }
     setBusy(true); setError(null);
     try {
@@ -221,7 +225,7 @@ function RewardForm({ reward, onClose, onSaved }: { reward: AdminReward | null; 
       <label className={s.label} htmlFor={`${id}-name`}>Name</label>
       <input id={`${id}-name`} className={s.input} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       <label className={s.label} htmlFor={`${id}-about`}>About it (optional)</label>
-      <textarea id={`${id}-about`} className={s.textarea} maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} />
+      <LongText id={`${id}-about`} className={s.textarea} value={description} onChange={(e) => setDescription(e.target.value)} />
       <div className={s.row2}>
         <div>
           <label className={s.label} style={{ marginTop: 0 }} htmlFor={`${id}-coins`}>Coins</label>

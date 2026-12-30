@@ -71,8 +71,11 @@ describe('RANT-LINKEDIN: the post card', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return 400; } });
     try {
       render(<MemoryRouter><FeedCard post={big} write={vi.fn(async () => {})} /></MemoryRouter>);
-      await userEvent.click(await screen.findByRole('button', { name: '… see more' }));
-      expect(screen.queryByRole('button', { name: '… see more' })).toBeNull();
+      // NO-LIMITS: the newest comment under it folds the same way, by itself.
+      const more = await screen.findAllByRole('button', { name: '… see more' });
+      expect(more).toHaveLength(2);
+      await userEvent.click(more[0]!);
+      expect(screen.getAllByRole('button', { name: '… see more' })).toEqual([more[1]]);
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', original);
     }
@@ -89,7 +92,7 @@ describe('RANT-LINKEDIN: the post card', () => {
       expect(screen.queryByRole('button', { name: '… see more' })).toBeNull();
       height = 400; // the real font breaks the words into more lines
       act(() => { fonts.dispatchEvent(new Event('loadingdone')); });
-      expect(screen.getByRole('button', { name: '… see more' })).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: '… see more' })).toHaveLength(2);
     } finally {
       Reflect.deleteProperty(document, 'fonts');
       if (original) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', original);

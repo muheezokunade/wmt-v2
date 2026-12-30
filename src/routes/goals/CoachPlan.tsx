@@ -9,6 +9,8 @@ import { TARGET_TOP, GoalError, draftProblems, goalChange, monthName, shortDay, 
 import { useProfile } from '../../lib/you';
 import { ActionEditor } from './GoalEditor';
 import { Bubble, CoachIcon, Page, partIcon } from './CoachParts';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
@@ -84,7 +86,7 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
       </div>}
       foot={<>
         {problems.length > 0 && <div className={g.errors} role="alert"><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-        <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : `Save to ${inMonth}`}</Button>
+        <Button block disabled={busy || overLong(draft.why) > 0} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : `Save to ${inMonth}`}</Button>
         {canTalk && <button type="button" className={s.ask} onClick={onTalk}>Ask the coach to change it</button>}
       </>}>
       <div className={s.stack}>
@@ -142,7 +144,7 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
           <input id="coach-goal" className={g.input} value={draft.title} maxLength={120} onChange={(e) => update({ ...draft, title: e.target.value })} />
           <label className={g.capsLabel} htmlFor="coach-why">Why it matters</label>
           <p className={g.help}>{plan.why && draft.why === plan.why ? 'In your own words, from this chat. Change it or clear it.' : 'What would reaching this goal mean to you?'}</p>
-          <textarea id="coach-why" className={`${g.input} ${s.why}`} rows={3} maxLength={500} value={draft.why ?? ''} placeholder="You can leave this empty."
+          <LongText id="coach-why" className={`${g.input} ${s.why}`} rows={3} value={draft.why ?? ''} placeholder="You can leave this empty."
             onChange={(e) => update({ ...draft, why: e.target.value })} />
         </div></Sheet>
       )}

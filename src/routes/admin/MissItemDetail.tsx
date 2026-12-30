@@ -11,6 +11,8 @@ import { Link } from 'react-router-dom';
 import type { MemberDay } from './MemberMissedDay';
 import type { MissedReason } from '../../lib/today';
 import { KIND, missedHeading, shortDay } from './missedWords';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
 import s from './Admin.module.css';
 
 /** M-64: the voice note or the proof. It says when it's loading, and offers another try when it can't be read. */
@@ -65,7 +67,7 @@ export function MissItemDetail({ item, why, see, userId, onDone }: { item: Queue
   const [error, setError] = useState<string | null>(null);
   const name = item.owner.first_name ?? 'the member';
   const tz = item.owner.time_zone;
-  const canAsk = note.trim().length >= 3;
+  const canAsk = note.trim().length >= 3 && !overLong(note);
 
   async function review(accept: boolean) {
     setBusy(true);
@@ -116,7 +118,7 @@ export function MissItemDetail({ item, why, see, userId, onDone }: { item: Queue
           <label className={s.label} htmlFor="ask-note">
             Note to {name} (shown if you ask again)
           </label>
-          <textarea id="ask-note" className={s.textarea} aria-describedby="ask-hint" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <LongText id="ask-note" className={s.textarea} aria-describedby="ask-hint" value={note} onChange={(e) => setNote(e.target.value)} />
           <p id="ask-hint" className={s.hint}>Write a note to ask again.</p>
           <div className={s.row2}>
             <Button disabled={busy} onClick={() => void review(true)}>Confirm</Button>

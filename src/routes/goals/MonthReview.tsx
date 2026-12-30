@@ -17,6 +17,9 @@ import { useShareCard } from '../../components/useShareCard';
 import { lastOfMonth, myDays } from '../../lib/cardData';
 import { monthCard } from '../../lib/shareCard';
 import { weekLabel } from '../../lib/weeklyReview';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Goals.module.css';
 
 /**
@@ -160,7 +163,7 @@ export function Component() {
                     {r.weekly.answers.map((a) => (
                       <li key={a.week}>
                         <span className={s.goalSub}>{weekLabel(a.week)}</span>
-                        <span>{a.reflection}</span>
+                        <span><Fold>{a.reflection}</Fold></span>
                       </li>
                     ))}
                   </ul>
@@ -174,11 +177,11 @@ export function Component() {
               <FieldHelp label={<label className={`${s.label} ${s.inHelp}`} htmlFor={asking.id}>{asking.label}</label>} about="The month's questions"
                 help="Three questions, one at a time. What you type stays while you move between them. Only you see your answers. Save your review by the end of the 3rd of next month for its XP." />
             </div>
-            <textarea key={asking.id} ref={field} id={asking.id} className={s.input} rows={3} maxLength={1000} placeholder={asking.example} value={asking.value} onChange={(e) => asking.set(e.target.value)} />
+            <LongText key={asking.id} ref={field} id={asking.id} className={s.input} rows={3} placeholder={asking.example} value={asking.value} onChange={(e) => asking.set(e.target.value)} />
             <div className={s.reviewSteps}>
               <Button variant="secondary" disabled={step === 0 || busy} onClick={() => go(step - 1)}>Previous</Button>
               {step < 2 ? <Button onClick={() => go(step + 1)}>Next</Button>
-                : <Button disabled={busy} onClick={() => void save()} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
+                : <Button disabled={busy || overLong(worked, fellShort, change) > 0} onClick={() => void save()} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
                   {busy ? 'Saving…' : 'Save review'}
                 </Button>}
             </div>

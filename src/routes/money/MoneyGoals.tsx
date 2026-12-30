@@ -3,6 +3,7 @@ import { SubHeader } from '../../components/ui';
 import { koboInput, labelMoneyDate, moneyField, naira, optionalKobo, requiredKobo, type Money, type MoneyGoal, type MoneyWrite } from '../../lib/money';
 import { MoneyField, MoneyForm } from './MoneyForm';
 import { AmountBar, NairaInput } from './Naira';
+import { LongText } from '../../components/LongText';
 import s from './Money.module.css';
 
 const percent = (goal: MoneyGoal) => Math.min(100, Math.floor((goal.progress_kobo * 100) / (goal.target_kobo || 1)));
@@ -45,7 +46,7 @@ function GoalForm({ goal, save, after }: { goal?: MoneyGoal; save: MoneyWrite; a
       {(field) => <input id={field} name="date" type="date" defaultValue={goal?.due_on ?? ''} />}
     </MoneyField>
     <MoneyField label="Goal note (optional)">
-      {(field) => <textarea id={field} name="note" maxLength={2000} defaultValue={goal?.note} />}
+      {(field) => <LongText id={field} name="note" defaultValue={goal?.note} />}
     </MoneyField>
   </MoneyForm>;
 }

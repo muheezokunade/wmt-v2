@@ -6,6 +6,8 @@ import type { FamilyPost } from '../../lib/familySpace';
 import type { HideDo } from '../../lib/community';
 import { formatTimeIn } from '../../lib/time';
 import { HIDDEN_WORDS, hideWords, useHiding } from '../feed/useHiding';
+import { LongText } from '../../components/LongText';
+import { Fold } from '../../components/ui/Fold';
 import s from './FamilySpace.module.css';
 
 /** The family chat, oldest first. HIDE: someone else's message has ··· to report it, and for an admin to hide it. */
@@ -69,7 +71,7 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onRepor
                       <time dateTime={p.created_at}>{formatTimeIn(at, zone)}</time>
                     </span>
                     {p.hidden_at && <strong className={s.postBody}>{HIDDEN_WORDS}</strong>}
-                    {p.body && <span className={s.postBody}>{p.body}</span>}
+                    {p.body && <span className={s.postBody}><Fold>{p.body}</Fold></span>}
                     {p.voice_file_id && !p.hidden_at && (
                       <VoiceNoteFile id={p.voice_file_id} label={`${mine ? 'your' : `${from}’s`} voice note, ${formatTimeIn(at, zone)}`} seconds={p.voice?.duration_seconds} />
                     )}
@@ -90,7 +92,7 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onRepor
             <form className={s.report} onSubmit={(e) => void report(e)}>
               <label htmlFor="family-reason">Reason for reporting</label>
               <small id="family-reason-h">The group’s owner, admins and moderators will see your reason and this message. Your family isn’t told.</small>
-              <textarea id="family-reason" name="reason" aria-describedby="family-reason-h" minLength={2} maxLength={500} required />
+              <LongText id="family-reason" name="reason" aria-describedby="family-reason-h" minLength={2} required />
               {failed && <p role="alert">{failed}</p>}
               <Button type="submit" block disabled={busy}>Send report</Button>
             </form>

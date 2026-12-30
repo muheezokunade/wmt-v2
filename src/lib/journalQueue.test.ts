@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LAST_TRY_MS, clearDraft, flushEntries, loadDraft, pendingEntries, queueEntry, saveDraft, sendBeforeLeaving } from './journalQueue';
 import { queueTick } from './ticks';
 
@@ -132,6 +132,58 @@ describe('what was saved before owners were kept', () => {
     expect(loadDraft('amina', DAY)).toBeNull();
     expect(raw(QUEUE)).toMatchObject([{ reflection: 'Whose?', user_id: null }]);
     expect(raw(OLD_DRAFT)).toMatchObject({ reflection: 'Whose draft?', user_id: null });
+  });
+});
+
+describe('a phone with no room left (NO-LIMITS)', () => {
+  const real = Storage.prototype.setItem;
+  /** Room for this many characters in all, as a real phone counts them. */
+  const room = (most: number) => vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    const others = Object.keys(this).filter((k) => k !== key).reduce((n, k) => n + k.length + (this.getItem(k)?.length ?? 0), 0);
+    if (others + key.length + value.length > most) throw new DOMException('full', 'QuotaExceededError');
+    real.call(this, key, value);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const long = 'ب'.repeat(20_000);
+
+  it('the draft makes room for the entry it became', async () => {
+    room(25_000);
+    saveDraft('amina', { day: DAY, reflection: long });
+    queueEntry('amina', entry(long));
+    expect(raw(QUEUE)).toHaveLength(1);
+    expect(loadDraft('amina', DAY)).toBeNull();
+    rpc.mockRejectedValueOnce(new Error('offline'));
+    expect(await flushEntries('amina')).toMatchObject({ offline: true });
+    expect((await flushEntries('amina')).unkept).toBeUndefined();
+    expect(sent()).toEqual([long, long]);
+  });
+
+  it('with no room at all it is still sent, whole, and the draft is let go', async () => {
+    room(200);
+    queueEntry('amina', entry(long));
+    const result = await flushEntries('amina');
+    expect(result).toMatchObject({ sent: 1, offline: false });
+    expect(result.unkept).toBeUndefined();
+    expect(sent()).toEqual([long]);
+    expect(pendingEntries('amina')).toEqual([]);
+  });
+
+  it('no room and no connection: it says so, keeps it while the app is open, and sends it later', async () => {
+    room(200);
+    rpc.mockRejectedValueOnce(new Error('offline'));
+    queueEntry('amina', entry(long));
+    expect(await flushEntries('amina')).toMatchObject({ sent: 0, offline: true, unkept: true });
+    expect(pendingEntries('amina')).toHaveLength(1);
+    expect(await flushEntries('amina')).toMatchObject({ sent: 1, offline: false });
+    expect(pendingEntries('amina')).toEqual([]);
+  });
+
+  it('an old draft that did fit is put back when the entry can’t be kept', async () => {
+    saveDraft('amina', { day: DAY, reflection: 'short' });
+    room(400);
+    queueEntry('amina', entry(long));
+    expect(loadDraft('amina', DAY)?.reflection).toBe('short');
+    await flushEntries('amina');
   });
 });
 

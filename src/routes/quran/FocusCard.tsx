@@ -4,6 +4,7 @@ import { ayahName } from '../../lib/surahNames';
 import type { MushafPage, MushafVerse, ReaderSettings } from '../../lib/quranReader';
 import { ReaderText } from './ReaderText';
 import { Field, QuranForm } from './QuranForms';
+import { LongText } from '../../components/LongText';
 import s from './Focus.module.css';
 
 export type FocusActions = {
@@ -113,7 +114,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
       setNote(body);
     }}>
       <Field label="Qur’an journal note" hint="Only you can read this.">
-        {(id) => <textarea id={id} name="note" required maxLength={2000} rows={4} defaultValue={note} />}
+        {(id) => <LongText id={id} name="note" required rows={4} defaultValue={note} />}
       </Field>
     </QuranForm>}
     {status && <p role="status">{status}</p>}

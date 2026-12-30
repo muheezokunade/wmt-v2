@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
+import { TOO_LONG } from './longWords';
 
 /** DEACTIVATE (Muheez, 22 Dec): an admin deactivates a member who is taking a break, and brings them back (database: deactivate_member). */
 export type Deactivation = { reason: string; deactivated_at: string; family_id: string | null; by: { first_name: string | null } | null };
@@ -58,7 +59,7 @@ const FAILURES: Record<string, string> = {
   not_a_member: 'That member is no longer active in this group.',
   not_deactivated: 'That member is already active. Refresh and look again.',
   reason_too_short: `Say a little more: at least ${MIN_DEACTIVATE_REASON} characters.`,
-  reason_too_long: 'Keep the reason under 500 characters.',
+  reason_too_long: TOO_LONG,
   payment_in_progress: 'A payment they started hasn’t arrived yet. Try again in an hour. If it’s a renewal by card, it can take until tomorrow.',
   already_leaving: 'This member has cancelled, so their access ends by itself on the date they were given.',
   family_full: 'That family is full now. Bring them back without it, then choose another.',

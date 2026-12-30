@@ -19,6 +19,7 @@ import { AuthContext } from '../../lib/auth';
 import { starredKey, voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
 import s from '../feed/Feed.module.css';
+import { wordy } from './longSample';
 
 const base = '/dev/community';
 const DEV_TABS = { feed: base, family: '/dev/family', voices: base + '/voices', seasons: '/dev/seasons' };
@@ -135,7 +136,7 @@ export function Component() {
           posts={
             hidden
               ? []
-              : [
+              : wordy([
                   ...(params.has('family') ? [{ what: 'family' as const, id: 'fam', family: 'Ihsan', body: 'A made-up message that isn’t kind.', author: 'Yusuf', anonymous: false, reasons: ['It upset me'], newest: '2026-12-21T10:00:00Z', voice: 'v1', seconds: 24 }] : []),
                   {
                     id: post.id,
@@ -145,19 +146,19 @@ export function Component() {
                     reasons: ['Possible personal details', 'It says where they work'],
                     newest: '2026-12-20T10:00:00Z',
                   },
-                ]
+                ])
           }
-          hidden={hidden || params.has('list') ? [
+          hidden={hidden || params.has('list') ? wordy([
             { what: 'post', id: post.id, body: post.body, author: null, anonymous: true, family: null, hidden_at: '2026-12-22T10:00:00Z', can_show: true },
             { what: 'comment', id: 'c9', body: 'A made-up comment.', author: 'Tunde', anonymous: false, family: null, hidden_at: '2026-12-21T10:00:00Z', can_show: true },
             { what: 'family', id: 'f9', body: '', author: 'Yusuf', anonymous: false, family: 'Ihsan', hidden_at: '2026-12-20T10:00:00Z', can_show: false },
-          ] : []}
+          ]) : []}
           write={write}
           base={base}
         />
       ) : screen === 'post' ? (
         <DetailView
-          detail={{
+          detail={wordy({
             // DELETE-MY-POST: ?own is the member's own post, with a comment of theirs.
             post: { ...post, can_hide, hidden: params.get('hidden') === 'post', me: params.has('own') },
             replies: [
@@ -174,7 +175,7 @@ export function Component() {
                 { id: 'r4', parent_id: 'r3', author: 'Halimah', body: 'My reply to it is still here.' },
               ] : []),
             ],
-          }}
+          })}
           write={write}
           base={base}
           loadMedia={loadMedia}
@@ -192,7 +193,7 @@ export function Component() {
             me={{ firstName: 'Aisha', initials: 'A' }}
             onCompose={(kind) => navigate(base + '/new' + (kind ? '?kind=' + kind : ''))}
             feed={{
-              posts: hidden ? [] : [{ ...post, can_hide, hidden: mine, me: params.has('own') }, { ...named, can_hide }].filter((p) => wall === 'all' || p.kind === wall),
+              posts: hidden ? [] : wordy([{ ...post, can_hide, hidden: mine, me: params.has('own') }, { ...named, can_hide }]).filter((p) => wall === 'all' || p.kind === wall),
               more: false,
               can_moderate: true,
               prompt: 'What helped you show up today?',

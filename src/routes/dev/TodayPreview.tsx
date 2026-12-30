@@ -27,6 +27,7 @@ import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
 import { addDays } from '../../lib/excused';
+import { wordyClient } from './longSample';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
@@ -381,7 +382,7 @@ export function TodayPreview() {
         : { prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 }),
       deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
-    return qc;
+    return wordyClient(qc);
   });
   const [coach] = useState(() => {
     const state = new URLSearchParams(window.location.search).get('coach');

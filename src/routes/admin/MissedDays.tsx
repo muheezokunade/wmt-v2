@@ -16,6 +16,7 @@ import { MissItemDetail, SeeDay } from './MissItemDetail';
 import { useMissedDays } from '../../lib/undoMissed';
 import { KIND, missedHeading, shortDay } from './missedWords';
 import { blockedCount, useAdminMembers } from '../../lib/adminMembers';
+import { Cut } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -277,7 +278,7 @@ export function Component() {
                           {i.kind === 'buddy_note' ? `Buddy voice note from ${i.owner.first_name ?? 'their buddy'}` : i.kind === 'donation' ? `Donation ${naira(i.amount_kobo ?? 0)}` : KIND[i.kind]}
                         </span>
                         <span className={`${s.itemLine} ${s.dotted}`}>
-                          {facts(i).map((f) => <Fragment key={f}><span>{f}</span>{' '}</Fragment>)}
+                          {facts(i).map((f) => <Fragment key={f}><span>{i.note && i.status === 'open' ? <Cut>{f}</Cut> : f}</span>{' '}</Fragment>)}
                         </span>
                       </span>
                       <span className={`${s.status} ${b.tone}`}>{b.text}</span>

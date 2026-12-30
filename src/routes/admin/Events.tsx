@@ -7,6 +7,8 @@ import {
   saveEvent, searchRegistrations, setEvent, slugify, useAdminEvents, useEventRegistrations,
   type AdminEventRow, type DraftField, type EventDraft, type EventRegistrations, type PublicEvent,
 } from '../../lib/events';
+import { LongText } from '../../components/LongText';
+import { TOO_LONG, overLong } from '../../lib/longWords';
 import a from './Admin.module.css';
 import s from './Events.module.css';
 
@@ -129,6 +131,7 @@ export function EventEditor({ initial, isNew, onSave, onCancel }: {
     const first = (['key', 'title', 'startsAt', 'endsAt', 'meetLink', 'whatsappLink'] as DraftField[]).find((f) => found[f]);
     if (first) document.getElementById('event-' + first)?.focus();
     if (Object.keys(found).length) return;
+    if (overLong(draft.description)) { setError(TOO_LONG); return; }
     setBusy(true);
     setError('');
     try { await onSave(draft.key, draft); } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); }
@@ -148,7 +151,7 @@ export function EventEditor({ initial, isNew, onSave, onCancel }: {
       <div className={s.field}>
         <label className={a.label} htmlFor="event-description">What happens</label>
         <p className={a.muted}>Short paragraphs, with an empty line between them. Shown above the form.</p>
-        <textarea id="event-description" className={a.textarea} rows={5} maxLength={4000} value={draft.description}
+        <LongText id="event-description" className={a.textarea} rows={5} value={draft.description}
           onChange={(e) => set({ description: e.target.value })} />
       </div>
       <div className={a.row2}>

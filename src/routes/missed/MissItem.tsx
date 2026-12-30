@@ -13,6 +13,7 @@ import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import { formatTimeIn } from '../../lib/time';
 import { NO_CONNECTION } from '../../lib/wentWrong';
+import { Fold } from '../../components/ui/Fold';
 import s from './MissItem.module.css';
 
 /**
@@ -247,7 +248,7 @@ export function Component() {
 
         {it.note && it.status === 'open' && (
           <p className={s.note} role="status">
-            An admin asked you to send it again: {it.note}
+            <Fold>An admin asked you to send it again: {it.note}</Fold>
           </p>
         )}
 

@@ -25,6 +25,8 @@ import {
 } from '../../lib/journal';
 import { clockIn, score, useMyDay } from '../../lib/today';
 import { PastEntries } from './PastEntries';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
 import s from './Close.module.css';
 
 /**
@@ -177,6 +179,11 @@ function CloseDay({ userId }: { userId: string | null }) {
         : "This day can't be closed any more.");
       return;
     }
+    if (result.unkept) {
+      // FULL-PHONE: not sent, and not on the phone either, so the words stay in the boxes and nothing says "Saved".
+      setError("We couldn't send this, and your phone has no room to keep it. Your words are still here: keep this page open, and try again when you have a connection.");
+      return;
+    }
     setClosed({ streak: result.streak, offline: result.offline });
   }
 
@@ -239,7 +246,7 @@ function CloseDay({ userId }: { userId: string | null }) {
           <label className={s.h2} htmlFor="gratitude" style={{ display: 'block' }}>
             One thing you are grateful for
           </label>
-          <input id="gratitude" className={s.input} maxLength={200} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
+          <LongText grow id="gratitude" className={s.input} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
         </div>
 
         <div className={`${s.lookCard} ${s.reflectionCard}`}>
@@ -255,7 +262,7 @@ function CloseDay({ userId }: { userId: string | null }) {
               options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
           </div>
           {mode === 'write' ? (
-            <textarea aria-label="Your reflection" placeholder="Write a few lines…" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
+            <LongText aria-label="Your reflection" placeholder="Write a few lines…" className={s.textarea} value={reflection} onChange={(e) => setReflection(e.target.value)} />
           ) : voiceId ? (
             <p className={s.muted} role="status">
               Voice reflection saved. It goes with your entry.
@@ -314,7 +321,7 @@ function CloseDay({ userId }: { userId: string | null }) {
             TH-01: the button comes before Past entries, as in the designs. */}
         <div className={s.actions}>
           {!answered && <p className={s.hint} id="close-hint">Answer at least one question to close your day.</p>}
-          <Button className={s.closeButton} block disabled={closing || !answered} aria-describedby={answered ? undefined : 'close-hint'} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
+          <Button className={s.closeButton} block disabled={closing || !answered || overLong(gratitude, reflection) > 0} aria-describedby={answered ? undefined : 'close-hint'} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
             setClosing(true);
             void close().then(() => tick.flash()).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
           }}>

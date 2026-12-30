@@ -176,7 +176,7 @@ describe('Learn', () => {
   it('a link that is too long is said under its field, never cut short', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><AddCourse today="2026-12-04" back="/grow/learn" save={async () => undefined} /></MemoryRouter>);
-    const long = 'https://example.com/' + 'a'.repeat(120);
+    const long = 'https://example.com/' + 'a'.repeat(2000);
     await user.type(screen.getByRole('textbox', { name: 'Course name' }), 'Data skills');
     const link = screen.getByRole('textbox', { name: /^School, app or link/ }) as HTMLInputElement;
     await user.click(link);
@@ -184,7 +184,7 @@ describe('Learn', () => {
     expect(link.value).toBe(long);
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Step 1 of 3')).toBeTruthy();
-    expect(document.getElementById(link.getAttribute('aria-describedby')!)?.textContent).toMatch(/^Use 120 characters or fewer/);
+    expect(document.getElementById(link.getAttribute('aria-describedby')!)?.textContent).toMatch(/^Use 2,?000 characters or fewer/);
   });
 
   it('a break can’t end before it starts, and only a lost connection is blamed on the connection', async () => {

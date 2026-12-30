@@ -145,7 +145,7 @@ describe('Extensions for the owner (D-20)', () => {
     const view = renderApp('/admin/extensions', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     view.queryClient.setQueryData(extensions.spaceExtensionsKey(TEST_SPACE.id), [request({ status: 'declined', note: 'Please pay this week' })]);
     const note = await screen.findByText('“Please pay this week”');
-    expect(note.className).toContain('said');
+    expect(note.closest('[class*="said"]')).toBeTruthy();
     expect(note.parentElement?.textContent).not.toContain('·');
     expect(screen.getByText('Declined').className).toContain('chipBad');
   });

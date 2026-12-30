@@ -5,6 +5,9 @@ import type { AdminMember } from '../../lib/adminMembers';
 import { naira } from '../../lib/membership';
 import { longDate } from '../../lib/membershipWords';
 import { noFeeKey, noFeeMessage, setNoFee, useNoFee } from '../../lib/noFee';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 
 /**
@@ -46,7 +49,7 @@ export function MemberFee({ member: m, spaceId, owner, onChanged }: { member: Ad
     <>
       <span className={s.label}>Membership fee</span>
       <p className={s.summary}>
-        {on ? <>No fee{d?.since ? ` since ${longDate(d.since)}` : ''}.{d?.reason ? <> Your reason: “{d.reason}”</> : null}</> : 'Pays the membership fee, like every member.'}
+        {on ? <Fold>No fee{d?.since ? ` since ${longDate(d.since)}` : ''}.{d?.reason ? <> Your reason: “{d.reason}”</> : null}</Fold> : 'Pays the membership fee, like every member.'}
       </p>
       <div className={s.inline}>
         <Button variant="secondary" disabled={!d} onClick={() => { setError(null); setNotice(null); setAsking(true); }}>
@@ -76,11 +79,11 @@ export function MemberFee({ member: m, spaceId, owner, onChanged }: { member: Ad
                 <li>Nothing else changes: {name} gets no admin right, and everything else is as for every member.</li>
               </ul>
               <label className={s.label} htmlFor="no-fee-reason">Why (only you can read it)</label>
-              <textarea id="no-fee-reason" className={s.textarea} maxLength={200} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+              <LongText id="no-fee-reason" className={s.textarea} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
             </>
           )}
           {error && <p className={s.errors} role="alert">{error}</p>}
-          <Button block disabled={busy || (!on && reason.trim().length < 3)} onClick={() => void change()}>
+          <Button block disabled={busy || (!on && (reason.trim().length < 3 || overLong(reason) > 0))} onClick={() => void change()}>
             {busy ? 'Saving…' : on ? 'Start the fee again' : 'Make it free'}
           </Button>
         </Sheet>

@@ -113,6 +113,19 @@ describe('Close your day (D-04)', () => {
     expect(journal.pendingEntries(TEST_USER.id)[0]).toMatchObject({ day: '2027-03-10', gratitude: 'Sleep', share_with: [] });
   });
 
+  it('NO-LIMITS: a full phone with no connection keeps the words on the screen, and never says "Saved"', async () => {
+    const user = userEvent.setup();
+    vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 0, streak: null, offline: true, refused: 0, unkept: true });
+    open();
+    const box = await screen.findByLabelText<HTMLTextAreaElement>('One thing you are grateful for');
+    await user.type(box, 'Sleep');
+    await user.click(screen.getByRole('button', { name: 'Close my day' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Your words are still here');
+    expect(box.value).toBe('Sleep');
+    expect(screen.queryByText(/^Saved/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close my day' }).hasAttribute('disabled')).toBe(false);
+  });
+
   it('keeps what was typed across a refresh', async () => {
     const user = userEvent.setup();
     const first = open();

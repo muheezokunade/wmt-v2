@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
+import { TOO_LONG } from './longWords';
 
 /**
  * D-20 Extensions (Dec-52): a member asks for more time on an open donation or a membership renewal,
@@ -81,14 +82,14 @@ const MESSAGES: Record<string, string> = {
   too_late: 'The deadline has passed, so it can no longer be extended.',
   already_asked: 'You’ve already asked. The owner will answer before the deadline.',
   reason_required: 'Write a short reason first.',
-  reason_too_long: 'Keep the reason under 500 characters.',
+  reason_too_long: TOO_LONG,
   not_open: 'This has already been dealt with.',
   not_extendable: 'Voice notes can’t be extended.',
   owner_only: 'Only the group owner can decide.',
   already_decided: 'This request has already been answered.',
   date_required: 'Pick the new date first.',
   date_too_early: 'Pick a date after the current deadline.',
-  note_too_long: 'Keep the note under 500 characters.',
+  note_too_long: TOO_LONG,
 };
 
 export function extensionMessage(error: unknown): string {

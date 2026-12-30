@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { POST_KINDS, REACTION_PATHS, reactionLine, type PostKind } from './constants';
 import { initials } from '../../lib/families';
 import { PersonIcon, ReplyIcon, ShareIcon } from './feedIcons';
+import { Fold, useFold } from './Fold';
 import s from './Social.module.css';
 
 type PostCardProps = {
@@ -32,23 +33,7 @@ type PostCardProps = {
 
 /** RANT-LINKEDIN: a post's words show 6 lines (Muheez's mockup), then "… see more" at the end of the last line opens the rest in place, paragraphs kept. */
 function PostText({ text, caption }: { text: string; caption?: string }) {
-  const box = useRef<HTMLParagraphElement>(null);
-  const [open, setOpen] = useState(false);
-  const [long, setLong] = useState(false);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (open || !el) return;
-    const measure = () => setLong(el.scrollHeight > el.clientHeight + 2);
-    measure();
-    // On a slow connection the font arrives after the words. The lines then break elsewhere while the box keeps its size.
-    document.fonts?.addEventListener?.('loadingdone', measure);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(el);
-    return () => {
-      document.fonts?.removeEventListener?.('loadingdone', measure);
-      observer?.disconnect();
-    };
-  }, [open, text]);
+  const { box, open, long, show } = useFold<HTMLParagraphElement>();
   return (
     <div className={s.textWrap}>
       <p ref={box} className={caption !== undefined ? `${s.text} ${s.caption}` : s.text} data-clamped={!open || undefined}>
@@ -56,7 +41,7 @@ function PostText({ text, caption }: { text: string; caption?: string }) {
         {text}
       </p>
       {long && !open && (
-        <button type="button" className={s.seeMore} aria-expanded={false} onClick={() => setOpen(true)}>
+        <button type="button" className={s.seeMore} aria-expanded={false} onClick={show}>
           … see more
         </button>
       )}
@@ -136,7 +121,7 @@ function PhotoPostCard(p: PostCardProps) {
           {p.replyCount === 1 ? 'View 1 comment' : `View all ${p.replyCount} comments`}
         </button>
       )}
-      {p.topReply && <p className={s.replyLine}><b>{p.topReply.name}</b> {p.topReply.text}</p>}
+      {p.topReply && <p className={s.replyLine}><Fold><b>{p.topReply.name}</b> {p.topReply.text}</Fold></p>}
     </article>
   );
 }
@@ -151,7 +136,7 @@ export function Comment({ name, text, nested, onReply, onHide, onDelete, note }:
         {anonymous || !name ? <PersonIcon /> : initials(name)}
       </span>
       <div className={s.replyMain}>
-        <div className={s.replyBubble}>{who && <b>{who}</b>}{note && <p><strong>{note}</strong></p>}{text && <p>{text}</p>}</div>
+        <div className={s.replyBubble}>{who && <b>{who}</b>}{note && <p><strong>{note}</strong></p>}{text && <p><Fold>{text}</Fold></p>}</div>
         <div className={s.replyLinks}>
           {onReply && <button type="button" className={s.replyLink} aria-label={'Reply to ' + who} onClick={onReply}>Reply</button>}
           {onHide && <button type="button" className={s.replyLink} aria-label={`Hide ${who}’s comment`} onClick={onHide}>Hide</button>}

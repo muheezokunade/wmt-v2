@@ -4,6 +4,9 @@ import { useSpace } from '../../app/space';
 import { Button, FieldError, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
 import { naira } from '../../lib/membership';
 import { act, planWords, platformKey, platformMessage, runsWmt, usePlatformConsoleOpen, usePlatformSpaces, type PlatformAction, type PlatformSpace } from '../../lib/platform';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 import p from './Platform.module.css';
 
@@ -96,7 +99,7 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
       </dl>
       <p className={s.itemLine}>{price}</p>
       {/* N-129: why it's paused or closed on its own line, in red; other changes stay quiet. */}
-      {x.last && <p className={x.status !== 'active' ? p.why : s.itemLine}>{LAST[x.last.action] ?? 'Changed'} {day(x.last.at)}: {x.last.reason}</p>}
+      {x.last && <p className={x.status !== 'active' ? p.why : s.itemLine}><Fold>{LAST[x.last.action] ?? 'Changed'} {day(x.last.at)}: {x.last.reason}</Fold></p>}
       {!x.is_wmt && !doing && x.status !== 'archived' && (
         <div className={p.acts}>
           {x.charging === 'waiting' && <Button aria-label={`Approve the price: ${x.name}`} onClick={() => start('allow')}>Approve the price</Button>}
@@ -111,11 +114,11 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
         <form className={p.form} aria-label={`${says(doing, x).go}: ${x.name}`} onSubmit={(e) => void go(e)} noValidate>
           <p className={p.what}>{says(doing, x).what}</p>
           <label className={s.label} htmlFor={`${id}-why`}>Reason (the group’s owner sees it)</label>
-          <input id={`${id}-why`} className={s.input} value={reason} maxLength={300} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-why-e` : undefined} onChange={(e) => setReason(e.target.value)} />
+          <LongText grow id={`${id}-why`} className={s.input} value={reason} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-why-e` : undefined} onChange={(e) => setReason(e.target.value)} />
           <FieldError id={`${id}-why-e`}>{problem}</FieldError>
           {error && <p className={s.errors} role="alert">{error}</p>}
           <div className={p.acts}>
-            <Button type="submit" disabled={busy}>{busy ? 'Working…' : says(doing, x).go}</Button>
+            <Button type="submit" disabled={busy || overLong(reason) > 0}>{busy ? 'Working…' : says(doing, x).go}</Button>
             <TextButton disabled={busy} onClick={() => setDoing(null)}>Not now</TextButton>
           </div>
         </form>

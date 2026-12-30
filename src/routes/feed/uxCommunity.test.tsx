@@ -46,7 +46,7 @@ describe('UX-COMMUNITY: New post', () => {
     expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('COMMUNITY-LOOK: one question that follows the kind, a button that names it, and a count only near the limit', async () => {
+  it('COMMUNITY-LOOK: one question that follows the kind, a button that names it, and no limit on a long post (NO-LIMITS)', async () => {
     compose('?kind=rant');
     const box = screen.getByRole('textbox', { name: 'Your post' }) as HTMLTextAreaElement;
     expect(box.placeholder).toBe('What’s on your mind?');
@@ -55,8 +55,14 @@ describe('UX-COMMUNITY: New post', () => {
     expect(box.placeholder).toBe('What went well?');
     expect(screen.getByRole('button', { name: 'Publish win' })).toBeTruthy();
     expect(screen.queryByText(/characters left/)).toBeNull();
-    fireEvent.change(box, { target: { value: 'a'.repeat(1950) } });
-    expect(screen.getByText('50 characters left')).toBeTruthy();
+    expect(box.hasAttribute('maxlength')).toBe(false);
+    fireEvent.change(box, { target: { value: 'a'.repeat(20_000) } });
+    expect(screen.queryByText(/characters/)).toBeNull();
+    expect((screen.getByRole('button', { name: 'Publish win' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(box, { target: { value: 'a'.repeat(20_003) } });
+    expect(screen.getByText('This holds up to 20,000 characters. Yours is 3 over, and all of it is still here.')).toBeTruthy();
+    expect(box.value).toHaveLength(20_003);
+    expect((screen.getByRole('button', { name: 'Publish win' }) as HTMLButtonElement).disabled).toBe(true);
   });
   it('COMMUNITY-LOOK: who sees it is one of two, and goes with the post', async () => {
     const save = compose('?kind=deeds');

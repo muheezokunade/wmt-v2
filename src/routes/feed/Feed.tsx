@@ -15,6 +15,8 @@ import { FlagIcon, FollowIcon, HideIcon, MuteIcon, PhotoIcon, RepostIcon, SaveIc
 import { PostMedia } from './PostMedia';
 import type { PostKind } from '../../components/ui';
 import { HIDDEN_WORDS, hideWords, useHiding } from './useHiding';
+import { LongText } from '../../components/LongText';
+import { Fold } from '../../components/ui/Fold';
 import s from './Feed.module.css';
 
 /** The post the feed sends, with RANT-LINKEDIN's extra lines. */
@@ -140,7 +142,7 @@ export function FeedCard({
       void submit('react_community_post', { p_on: !post.reacted });
   };
   if (post.hidden)
-    return <article className={s.hiddenOwn}><strong>{HIDDEN_WORDS}</strong><p>{post.body}</p></article>;
+    return <article className={s.hiddenOwn}><strong>{HIDDEN_WORDS}</strong><p><Fold>{post.body}</Fold></p></article>;
   return (
     <div className={s.block} ref={block}>
       {post.kind === 'announcement' ? (
@@ -224,12 +226,11 @@ export function FeedCard({
           <form className={s.sheetForm} onSubmit={sendReport}>
             <label htmlFor={'reason-' + post.id}>Reason for reporting</label>
             <small id={'reason-' + post.id + '-h'}>Only the group's owner, admins and moderators see your report.</small>
-            <textarea
+            <LongText
               id={'reason-' + post.id}
               aria-describedby={'reason-' + post.id + '-h'}
               name="reason"
               minLength={2}
-              maxLength={500}
               required
             />
             <Button type="submit" disabled={working}>

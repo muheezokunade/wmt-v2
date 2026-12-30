@@ -10,6 +10,7 @@ import { handleProblem, problemsKey, useProblemReports, type ProblemReport } fro
 import { formatDateTimeIn } from '../../lib/time';
 import { useCoachAnswers } from '../../lib/coachAnswers';
 import { CoachAnswers } from './CoachAnswers';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 
 // N-119: "Mon 21 Dec, 9:10pm", as Missed days, Extensions and Payments write it.
@@ -91,7 +92,7 @@ export function Component() {
                 {' · '}{when(r.created_at)}
               </p>
               {/* N-119: a long report wraps at a readable width on a laptop. */}
-              <p style={{ margin: '6px 0', maxWidth: '680px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message}</p>
+              <p style={{ margin: '6px 0', maxWidth: '680px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Fold>{r.message}</Fold></p>
               {r.screen && <p className={s.itemLine}>On: {screenName(r.screen)}</p>}
               <details className={s.quiet}>
                 <summary>Details</summary>

@@ -32,6 +32,7 @@ import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
 import { setSampleNumber } from '../../lib/memberWhatsapp';
 import { myBuddyKey } from '../../lib/myBuddy';
+import { wordyClient } from './longSample';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -331,7 +332,7 @@ export function YouPreview() {
       qc.setQueryData(mySpacesKey(USER.id), [SPACE]);
       qc.setQueryData(historyKey(SPACE.id, USER.id), { days: Array.from({ length: 296 }, (_, i) => ({ day: String(i), status: 'met', pct: 90 })), sleptOff: [], xp: [], coins: [], streak: 12, bestStreak: 19 } satisfies MyHistory);
     }
-    return qc;
+    return wordyClient(qc);
   });
   const [store] = useState(() => ({ api: makeStore(params), base: '/dev/store' }));
   return (

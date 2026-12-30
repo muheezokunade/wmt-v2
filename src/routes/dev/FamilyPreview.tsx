@@ -12,6 +12,7 @@ import { adminMembersKey, type AdminMember } from '../../lib/adminMembers';
 import { shareCardsKey } from '../../lib/shareCards';
 import { DevAdminFrame } from './DevAdminFrame';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
+import { wordyClient } from './longSample';
 
 /**
  * /dev/family: the D-07 screens with sample data and no sign-in (canvas FamilySpace).
@@ -99,7 +100,7 @@ export function FamilyPreview() {
       ]);
     }
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
-    return qc;
+    return wordyClient(qc);
   });
   return (
     <QueryClientProvider client={client}>

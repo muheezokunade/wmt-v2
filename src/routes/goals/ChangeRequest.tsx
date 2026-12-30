@@ -10,6 +10,9 @@ import {
   requestActionChange, shapeOf, useMyActionRequests, type ChangeKind, type MyActionRequest,
 } from '../../lib/actionRequests';
 import { ActionEditor } from './GoalEditor';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import g from './Goals.module.css';
 import s from '../grace/Grace.module.css';
 import c from './ChangeRequest.module.css';
@@ -44,7 +47,7 @@ function RequestCard({ r, busy, onCancel }: { r: MyActionRequest; busy: boolean;
       {r.status === 'approved' && r.effective_from && (
         <p className={s.cardText}>{r.kind === 'delete' ? 'It stops' : 'It changes'} from {dayWord(r.effective_from)}.</p>
       )}
-      {r.note && <p className={s.cardText}>Admin&apos;s note: “{r.note}”</p>}
+      {r.note && <p className={s.cardText}><Fold>Admin&apos;s note: “{r.note}”</Fold></p>}
       {r.status === 'waiting' && (
         <Button variant="secondary" block disabled={busy} onClick={() => onCancel(r.id)}>Cancel the request</Button>
       )}
@@ -97,7 +100,7 @@ export function Component() {
   const after = shapeOf(edited);
   const diff = changes(before, after);
   const reasonOk = reason.trim().length >= MIN_REASON;
-  const ready = !waiting && reasonOk && (kind === 'delete' || diff.length > 0) && after.title.length >= 2 && (kind === 'delete' || amountOk(after));
+  const ready = !waiting && reasonOk && !overLong(reason) && (kind === 'delete' || diff.length > 0) && after.title.length >= 2 && (kind === 'delete' || amountOk(after));
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: myActionRequestsKey(space.id) });
@@ -179,7 +182,7 @@ export function Component() {
             )}
 
             <label className={s.h2} htmlFor="change-reason" style={{ display: 'block' }}>Why?</label>
-            <textarea id="change-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
+            <LongText grow style={{ minHeight: 120 }} id="change-reason" className={`${s.input} ${s.reasonBox}`} value={reason}
               aria-describedby="change-reason-help" onChange={(e) => setReason(e.target.value)} />
             <p id="change-reason-help" className={s.help}>
               At least {MIN_REASON} characters. Only admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.

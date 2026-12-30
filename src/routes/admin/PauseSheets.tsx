@@ -3,6 +3,8 @@ import { Button, Sheet } from '../../components/ui';
 import { addDays, endCountWords, pauseDates, pauseLength, prayersTooFor, type EndPreview, type MemberTicks } from '../../lib/pauseRequests';
 import { capital, pronouns } from '../../lib/pronouns';
 import { familyName, initials } from '../../lib/families';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
 import s from './Admin.module.css';
 
 type Gender = 'brother' | 'sister' | null | undefined;
@@ -109,7 +111,7 @@ export function EndPauseSheet({ name, family, gender, start, end, allActions, pr
   const tomorrow = preview ? day(addDays(preview.today, 1)) : '';
   const fee = preview?.fee_now && way?.fee_after && way.fee_after !== preview.fee_now
     ? `${capital(p.possessive)} fee date moves back from ${date(preview.fee_now)} to ${date(way.fee_after)}.` : null;
-  const ready = Boolean(way) && reason.trim().length >= MIN_END_REASON && !busy;
+  const ready = Boolean(way) && reason.trim().length >= MIN_END_REASON && !overLong(reason) && !busy;
   return (
     <Sheet title={`${started ? 'End' : 'Cancel'} ${name ?? 'this member'}’s pause?`} onClose={onClose} closeLabel="Keep it" closeRow>
       <p className={s.sheetWho}>{who(name, family)}</p>
@@ -149,7 +151,7 @@ export function EndPauseSheet({ name, family, gender, start, end, allActions, pr
       )}
       {fee && <p className={s.sheetLine}>{fee}</p>}
       <label className={s.label} htmlFor={reasonId}>Reason (at least {MIN_END_REASON} characters)</label>
-      <textarea id={reasonId} className={s.textarea} maxLength={500} value={reason} onChange={(e) => onReason(e.target.value)} />
+      <LongText id={reasonId} className={s.textarea} value={reason} onChange={(e) => onReason(e.target.value)} />
       <p className={s.sheetLine}>Only admins see the reason. {capital(p.subject)}{p.subject === 'they' ? '’re' : '’s'} told at once.</p>
       <div ref={foot} className={s.pickFoot}>
         {error && <p className={s.errors} role="alert">{error}</p>}

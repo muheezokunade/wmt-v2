@@ -66,6 +66,9 @@ function CoursePlan({ plan, today, course, save }: { plan: StudyDay[]; today: st
   );
 }
 
+/** The heading has room for a school's name, not for 2,000 characters. */
+const shortProvider = (text: string) => (text.length > 80 ? [...text].slice(0, 79).join('').trimEnd() + '…' : text);
+
 export function CourseView({ course, base, today, plan, save }: {
   course: Course; base: string; today: string; plan: StudyDay[]; save?: Save;
 }) {
@@ -115,7 +118,7 @@ export function CourseView({ course, base, today, plan, save }: {
   );
   return (
     <>
-      <SubHeader title={course.title} subline={[weeks + (weeks === 1 ? ' week' : ' weeks'), link ? link.hostname.replace(/^www\./, '') : course.provider].filter(Boolean).join(' · ')} backTo={base} />
+      <SubHeader title={course.title} subline={[weeks + (weeks === 1 ? ' week' : ' weeks'), link ? link.hostname.replace(/^www\./, '') : shortProvider(course.provider)].filter(Boolean).join(' · ')} backTo={base} />
       <div className={s.body}>
         <div className={s.courseHero}><Hero label={'Week ' + week + ' of ' + weeks} tint="learn" tone="good" value={percent} unit="%" progress={percent}
           progressLabel="Course completion" line={[pace, rhythm && 'Study days ' + rhythm].filter(Boolean).join(' · ')}>

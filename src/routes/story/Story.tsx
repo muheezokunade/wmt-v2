@@ -9,6 +9,7 @@ import { storyDays, storyWeek, useWeeklyStory, weekday, type WeeklyStory } from 
 import { weeklyStoryCard } from '../../lib/weeklyStoryCard';
 import type { CardPerson } from '../../lib/cardCanvas';
 import { onTrack, type CardDay } from '../../lib/shareCard';
+import { LongText } from '../../components/LongText';
 import s from './Story.module.css';
 
 const labels = ['The week', 'Your family', 'Your best moment', 'What happened', 'Your next week'];
@@ -142,7 +143,7 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
               {(card === 3 ? [0, 1] : [2, 3]).map((index) => (
                 <Fragment key={index}>
                   <label htmlFor={`story-answer-${index}`}>{questions[index]}</label>
-                  <textarea id={`story-answer-${index}`} placeholder="You can leave this blank" maxLength={1000} rows={3} value={answers[index]} onChange={(event) => answer(index, event.target.value)} />
+                  <LongText id={`story-answer-${index}`} placeholder="You can leave this blank" rows={3} value={answers[index]} onChange={(event) => answer(index, event.target.value)} />
                 </Fragment>
               ))}
             </div>

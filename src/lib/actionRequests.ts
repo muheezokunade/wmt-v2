@@ -3,6 +3,7 @@ import { uploadFile } from './files';
 import { supabase } from './supabase';
 import type { Action, Anchor, Schedule } from './goals';
 import { wentWrong } from './wentWrong';
+import { TOO_LONG } from './longWords';
 
 /**
  * CHANGE-REQUEST (Reviewer, 21 Dec; Muheez's decision): outside the month-end window a member asks to edit or
@@ -200,7 +201,7 @@ const FAILURES: Record<string, string> = {
   no_change: 'Change something first: nothing is different yet.',
   bad_change: 'Check the action: a name of 2 to 120 letters, at least one day, a time if "At a time", and 1 to 1,000 per tick.',
   reason_too_short: `Say a little more: at least ${MIN_REASON} characters.`,
-  reason_too_long: 'Keep the reason under 1,000 characters.',
+  reason_too_long: TOO_LONG,
   bad_photo: 'That photo didn’t upload. Try adding it again.',
   already_decided: 'That request has already been decided.',
   note_required: 'Add a note to say why it isn’t approved.',

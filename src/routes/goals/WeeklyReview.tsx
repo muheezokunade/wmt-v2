@@ -5,6 +5,8 @@ import { LoadError, Button, ButtonLink, FieldHelp, GoalRing, ScreenSkeleton, Seg
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { aimLine, saveWeeklyReview, useWeeklyReview, weekLabel, weekLine, weeklyReviewKey, type WeekGoal } from '../../lib/weeklyReview';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
 import s from './Goals.module.css';
 
 type Choice = { mode: 'keep' | 'aim'; days: number };
@@ -128,9 +130,9 @@ export function Component() {
                   <FieldHelp label={<label className={`${s.label} ${s.inHelp}`} htmlFor="wr-reflection">What will you do differently next week?</label>}
                     help="A line or two for yourself. Only you see it: not your family, your buddy or admins. Your month review shows it to you again." />
                 </div>
-                <textarea id="wr-reflection" className={s.input} rows={3} maxLength={500} value={reflection} onChange={(e) => setReflection(e.target.value)} />
+                <LongText id="wr-reflection" className={s.input} rows={3} value={reflection} onChange={(e) => setReflection(e.target.value)} />
                 <div className={s.reviewActions}>
-                  <Button block disabled={busy} onClick={() => void save()}>
+                  <Button block disabled={busy || overLong(reflection) > 0} onClick={() => void save()}>
                     {busy ? 'Saving…' : review ? 'Save changes' : 'Save my review'}
                   </Button>
                 </div>

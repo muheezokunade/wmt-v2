@@ -4,6 +4,7 @@ import { ButtonLink, Hero, Row, skyEnd } from '../../components/ui';
 import { BackIcon, ChevronIcon } from '../../components/ui/icons';
 import { categoryLimits, labelMoneyDate, labelMoneyMonth, naira, type Money } from '../../lib/money';
 import { Amount } from './Naira';
+import { Cut } from '../../components/ui/Fold';
 import s from './Money.module.css';
 
 export function MoneyOverview({ money, base, onMonth, donations }: { money: Money; base: string; onMonth: (month: string) => void; donations?: ReactNode }) {
@@ -53,7 +54,7 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
       <section className={s.lookPanel}>
         <h2>Recent</h2>
         {money.recent.length ? money.recent.map((entry) => (
-          <Row key={entry.id} title={entry.note || entry.category}
+          <Row key={entry.id} title={<Cut>{entry.note || entry.category}</Cut>}
             subline={labelMoneyDate(entry.entry_on) + ' · ' + entry.category}
             value={<span className={entry.kind === 'income' ? s.income : undefined}>
               {entry.kind === 'income' ? '+' : '−'}{naira(entry.amount_kobo)}

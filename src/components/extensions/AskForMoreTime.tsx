@@ -3,6 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, FieldHelp } from '../ui';
 import { extensionMessage, myExtensionKey, requestExtension, useMyExtension, type ExtensionKind } from '../../lib/extensions';
 import { deadlineWords } from '../../lib/membership';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './AskForMoreTime.module.css';
 
 const day = (at: string, timeZone: string) =>
@@ -72,7 +75,7 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided, in
   return (
     <section className={s.box + (className ? ' ' + className : '')} aria-labelledby={id + '-h'}>
       <h2 id={id + '-h'}>More time</h2>
-      {status && <p className={s.status} role="status">{status}</p>}
+      {status && <p className={s.status} role="status"><Fold>{status}</Fold></p>}
       {canAsk && !open && intro && <p className={s.status}>{intro}</p>}
       {canAsk && !open && (
         <Button variant="secondary" block onClick={() => setOpen(true)}>Ask for more time</Button>
@@ -81,9 +84,9 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided, in
         <>
           <FieldHelp label={<label className={s.label} htmlFor={id + '-reason'}>Why do you need more time?</label>}
             help="Tell the owner why. Only the owner decides, and if they agree, they pick the new date. Until they answer, the deadline stays as it is. You can ask before the deadline." />
-          <textarea id={id + '-reason'} className={s.textarea} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <LongText id={id + '-reason'} className={s.textarea} value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className={s.actions}>
-            <Button disabled={busy || reason.trim().length < 3} onClick={() => void send()}>{busy ? 'Sending…' : 'Send request'}</Button>
+            <Button disabled={busy || reason.trim().length < 3 || overLong(reason) > 0} onClick={() => void send()}>{busy ? 'Sending…' : 'Send request'}</Button>
             <Button variant="secondary" disabled={busy} onClick={() => { setOpen(false); setError(null); }}>Cancel</Button>
           </div>
         </>

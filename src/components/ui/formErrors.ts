@@ -37,6 +37,12 @@ export function useFormErrors() {
       onInvalidCapture(event: InvalidEvent<HTMLFormElement>) {
         const field = event.target as unknown as Field;
         event.preventDefault();
+        if (field.validity.customError) { // NO-LIMITS: LongText already says it, under the box.
+          if (!focused.current) field.focus();
+          focused.current = true;
+          setTimeout(() => { focused.current = false; });
+          return;
+        }
         field.setAttribute('aria-invalid', 'true');
         // A field's own description stays, and comes back alone once the error is gone.
         const own = describedBy(field).filter((id) => id !== errorId(field.id));

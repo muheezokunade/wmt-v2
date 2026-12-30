@@ -8,6 +8,7 @@ import { useMyCoinHistory } from '../../lib/history';
 import { useMyDay } from '../../lib/today';
 import { useMyFriends } from '../../lib/friends';
 import { CoinHistory } from './CoinHistory';
+import { Fold } from '../../components/ui/Fold';
 import s from './Shop.module.css';
 
 const dayOf = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(at));
@@ -106,7 +107,7 @@ export function Component() {
                     <div className={s.mineText}>
                       <span className={s.mineName}>{r.reward_name}{r.option ? `, ${r.option}` : ''}</span>
                       <span className={s.mineLine}>{STATUS[r.status]} · {coinsText(r.coins)} · {dayOf(r.requested_at)}</span>
-                      {r.note && <span className={s.mineLine}>“{r.note}”</span>}
+                      {r.note && <span className={s.mineLine}><Fold>“{r.note}”</Fold></span>}
                     </div>
                     {r.status === 'requested' && (
                       <TextButton disabled={cancelling !== null} aria-label={`Cancel ${r.reward_name}`} onClick={() => void cancel(r)}>
@@ -157,7 +158,7 @@ function RewardCard({ shop, reward: r, onPick }: { shop: OpenShop; reward: Rewar
         <h3 id={id}>{r.name}</h3>
         <span className={s.price}>{count(r.coins)}<span> coins</span></span>
       </div>
-      {r.description && <p className={s.about}>{r.description}</p>}
+      {r.description && <p className={s.about}><Fold>{r.description}</Fold></p>}
       {facts && <p className={s.facts}>{facts}</p>}
       {short && (
         <span className={s.track} aria-hidden="true"><span style={{ width: `${Math.max(2, Math.floor((shop.coins / r.coins) * 100))}%` }} /></span>

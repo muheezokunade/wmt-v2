@@ -53,6 +53,8 @@ import { MemberPosts } from "./MemberPosts";
 import { MemberWhatsapp } from "./MemberWhatsapp";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
 
 /**
  * Admin · Members (A-02; 07 C21; canvas AdminMembers): everyone in the Space with their family,
@@ -569,12 +571,11 @@ function MemberDetail({
                 </option>
               ))}
           </select>
-          <textarea
+          <LongText
             className={s.textarea}
             aria-label="Reason for the move"
             placeholder="Why? This goes in the audit log."
             value={reason}
-            maxLength={300}
             onChange={(e) => setReason(e.target.value)}
           />
           {/* SOLO: one question, as when taking someone out of a family. */}
@@ -588,7 +589,7 @@ function MemberDetail({
           <div style={{ marginTop: 8 }}>
             <Button
               variant="secondary"
-              disabled={busy || !moveTo || reason.trim().length < 3}
+              disabled={busy || !moveTo || reason.trim().length < 3 || overLong(reason) > 0}
               onClick={() =>
                 void run(
                   async () => {

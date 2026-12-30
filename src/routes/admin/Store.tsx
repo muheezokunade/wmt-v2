@@ -11,6 +11,8 @@ import {
   adminStoreKey, catalogueKey, isCollected, isDropped, isSoldOut, PRODUCT_TYPES, storeMessage, useStore, type AdminOrder, type AdminProduct, type Contribution, type OrderStatus, type ProductType, type Variant,
 } from '../../lib/store';
 import { useFormInView } from './useFormInView';
+import { LongText } from '../../components/LongText';
+import { TOO_LONG, overLong } from '../../lib/longWords';
 import s from './Admin.module.css';
 import m from './Selling.module.css';
 
@@ -206,6 +208,7 @@ function ProductForm({ product, all, onClose, onSave }: {
       : !bundle && variants.some((v) => v.size) && variants.some((v) => !v.size) ? 'Give every row a size, or none.'
       : !bundle && rows.some((r, i) => r.stock.trim() === '' || !Number.isInteger(variants[i]!.stock) || variants[i]!.stock < 0) ? 'Stock has to be a whole number, 0 or more.' : null;
     if (problem) { setError(problem); return; }
+    if (overLong(description)) { setError(TOO_LONG); return; }
     setBusy(true); setError(null);
     try {
       await onSave({
@@ -236,7 +239,7 @@ function ProductForm({ product, all, onClose, onSave }: {
       <label className={s.label} htmlFor={`${id}-collection`}>Collection (optional)</label>
       <input id={`${id}-collection`} className={s.input} maxLength={60} value={collection} onChange={(e) => setCollection(e.target.value)} />
       <label className={s.label} htmlFor={`${id}-about`}>About it (optional)</label>
-      <textarea id={`${id}-about`} className={s.textarea} maxLength={600} value={description} onChange={(e) => setDescription(e.target.value)} />
+      <LongText id={`${id}-about`} className={s.textarea} value={description} onChange={(e) => setDescription(e.target.value)} />
       {bundle ? (
         <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
           <legend className={s.label}>What’s in it</legend>
@@ -257,7 +260,7 @@ function ProductForm({ product, all, onClose, onSave }: {
               <div key={r.id} style={{ display: 'grid', gridTemplateColumns: '48px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
                 <input type="color" aria-label={`Row ${i + 1}: shade`} value={r.hex} onChange={(e) => change(r, { hex: e.target.value })} style={{ width: 48, height: 48, padding: 4, border: '1px solid var(--field-border)', borderRadius: 4, background: 'var(--surface)' }} />
                 <input className={s.input} aria-label={`Row ${i + 1}: colour`} placeholder="Colour" maxLength={30} value={r.colour} onChange={(e) => change(r, { colour: e.target.value })} />
-                <input className={s.input} aria-label={`Row ${i + 1}: size`} placeholder="Size" maxLength={20} value={r.size} onChange={(e) => change(r, { size: e.target.value })} />
+                <input className={s.input} aria-label={`Row ${i + 1}: size`} placeholder="Size" maxLength={12} value={r.size} onChange={(e) => change(r, { size: e.target.value })} />
                 <input className={s.input} aria-label={`Row ${i + 1}: stock`} placeholder="Stock" inputMode="numeric" value={r.stock} onChange={(e) => change(r, { stock: e.target.value })} />
               </div>
             ))}

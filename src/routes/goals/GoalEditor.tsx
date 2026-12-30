@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { Fragment, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
@@ -47,6 +47,9 @@ import {
   type GoalDraft,
   withOwnId,
 } from '../../lib/goals';
+import { GrowingText, LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Goals.module.css';
 import { useAboveSaveBar } from './useAboveSaveBar';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
@@ -228,7 +231,7 @@ export function Component() {
       all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
     void queryClient.invalidateQueries({ queryKey: ['goals'] });
   };
-  const problemsIn = (d: GoalDraft) => (adding ? actionProblems(d.actions.filter((a) => !a.id)) : draftProblems(d));
+  const problemsIn = (d: GoalDraft) => (adding ? actionProblems(d.actions.filter((a) => !a.id)) : [...draftProblems(d), ...(overLong(d.why) ? ['Shorten why it matters.'] : [])]);
   const update = (patch: Partial<GoalDraft>) => {
     changed.current = true;
     const next = { ...draft, ...patch };
@@ -384,7 +387,7 @@ export function Component() {
             <dl>
               <dt>Pillar</dt><dd>{PILLARS.find((p) => p.id === draft.pillar)?.label}</dd>
               <dt>Your goal</dt><dd>{draft.title}</dd>
-              {draft.why && <><dt>Why it matters</dt><dd>{draft.why}</dd></>}
+              {draft.why && <><dt>Why it matters</dt><dd><Fold>{draft.why}</Fold></dd></>}
               <dt>Target this month</dt><dd>{withCommas(draft.target_value)} {draft.target_unit}</dd>
             </dl>
           </div>
@@ -421,13 +424,13 @@ export function Component() {
 
         <label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>
         <p className={s.help}>What would reaching this goal mean to you?</p>
-        <GrowingText
+        <LongText
+          grow
           id="goal-why"
           className={s.whyInput}
           rows={2}
           placeholder="This shows when you open the goal, to keep you going on the hard days."
           value={draft.why ?? ''}
-          maxLength={500}
           onChange={(e) => { update({ why: e.target.value }); }}
         />
 
@@ -603,31 +606,6 @@ export function Component() {
       </div>}
     </>
   );
-}
-
-/** A textarea as tall as its words (the goal stays one line until it wraps). */
-function GrowingText(props: ComponentProps<'textarea'>) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const fit = () => {
-    const el = ref.current;
-    // With no width for a moment every word is a line of its own, and the box stayed thousands of pixels tall.
-    if (!el?.clientWidth) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  };
-  useLayoutEffect(fit, [props.value]);
-  // The words wrap again when our font replaces the phone's own, and when the phone is turned.
-  useEffect(() => {
-    const fonts = document.fonts as FontFaceSet | undefined;
-    window.addEventListener('resize', fit);
-    fonts?.addEventListener?.('loadingdone', fit);
-    void fonts?.ready?.then(fit);
-    // Safari can call the fonts ready before it has asked for this one, so ask for it by name.
-    const own = ref.current && getComputedStyle(ref.current).font;
-    if (own) void fonts?.load?.(own).then(fit, () => undefined);
-    return () => { window.removeEventListener('resize', fit); fonts?.removeEventListener?.('loadingdone', fit); };
-  }, []);
-  return <textarea ref={ref} {...props} />;
 }
 
 const named = (title: string) => title.trim().length >= 2; // as actionProblems asks

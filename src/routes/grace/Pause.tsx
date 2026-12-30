@@ -11,6 +11,9 @@ import {
   MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, PRAYERS_COUNT, PRAYERS_TOO, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, pauseMovesFee, requestPause,
   useBookedPauses, useMyPauseRequests, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Grace.module.css';
 
 /** How far ahead the list of start days goes. */
@@ -32,7 +35,7 @@ function RequestCard({ r, today, onCancel, busy }: { r: MyPauseRequest; today: s
         <p className={s.cardText}>Approved after it was due to start, so it runs from {pauseDates(r.effective_from, r.effective_from)}.</p>
       )}
       {r.by_admin && <p className={s.cardText}>An admin set this pause up for you.</p>}
-      {r.note && <p className={s.cardText}>Admin&apos;s note: “{r.note}”</p>}
+      {r.note && <p className={s.cardText}><Fold>Admin&apos;s note: “{r.note}”</Fold></p>}
       {canCancel && (
         <Button variant="secondary" block disabled={busy} onClick={() => onCancel(r.id)}>
           {r.status === 'waiting' ? 'Cancel the request' : 'Cancel the pause'}
@@ -95,7 +98,7 @@ export function Component() {
   const groups = useMemo(() => (goals.data ?? []).filter((g) => g.actions.some((a) => a.id)), [goals.data]);
   const list = requests.data ?? [];
   const reasonOk = reason.trim().length >= MIN_REASON;
-  const ready = Boolean(start) && start >= tomorrow && reasonOk && (scope === 'all' || chosen.length > 0);
+  const ready = Boolean(start) && start >= tomorrow && reasonOk && !overLong(reason) && (scope === 'all' || chosen.length > 0);
   // An action without an id (never the case for saved actions, which this page reads) counts as not chosen.
   const allActions = (goals.data ?? []).flatMap((g) => g.actions);
   const everyAction = scope === 'all' || (allActions.length > 0 && allActions.every((a) => Boolean(a.id) && chosen.includes(a.id as string)));
@@ -239,7 +242,7 @@ export function Component() {
         <label className={s.label} htmlFor="pause-reason">
           Reason
         </label>
-        <textarea id="pause-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
+        <LongText grow style={{ minHeight: 120 }} id="pause-reason" className={`${s.input} ${s.reasonBox}`} value={reason}
           aria-describedby="pause-reason-help" onChange={(e) => setReason(e.target.value)} />
         <p id="pause-reason-help" className={s.help}>
           At least {MIN_REASON} characters. Only admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.

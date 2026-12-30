@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
 import { BELTS } from './beltDefinitions';
+import { TOO_LONG } from './longWords';
 
 /**
  * G-05: the coin shop. Members spend coins they've earned; the owner and admins manage the rewards and answer
@@ -132,7 +133,7 @@ const MESSAGES: Record<string, string> = {
   not_approved: 'Approve it first.',
   your_own: 'Someone else has to answer your own request.',
   note_required: 'Say why, so they know.',
-  note_too_long: 'Keep the note under 300 characters.',
+  note_too_long: TOO_LONG,
   stock_changed: 'Someone redeemed one while this was open. Close it and open it again to see what’s left.',
   option_too_long: 'Keep each choice under 30 characters.',
   not_found: 'That isn’t in the shop any more.',

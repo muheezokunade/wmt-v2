@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, EmptyState, FieldError, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
 import { StillTaps } from '../../components/StillTaps';
 import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
@@ -32,12 +32,14 @@ import { useMyInitials } from '../../lib/you';
 import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/feedIcons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { FeedCard, SheetRow, type PhotoPost } from './Feed';
+import { LongText } from '../../components/LongText';
+import { overLong, overLongLine } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
 
 const VoiceRecorder = lazy(() => import('../../components/VoiceRecorder').then(({ VoiceRecorder }) => ({ default: VoiceRecorder })));
 
-const MAX_POST = 2000;
 
 /** One question for each kind, inside the box, and what the button says. */
 const prompts: Record<CommunityKind, { ask: string; publish: string }> = {
@@ -181,7 +183,7 @@ export function NewPostView({
   const words = kind ? prompts[kind] : unpicked;
   // Only a rant holds photos or a voice note, so adding a photo before picking a type picks Rant.
   const mayAttach = kind === 'rant' || kind === null;
-  const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
+  const ready = kind !== null && !overLong(text) && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
   return (
     <TabletColumn><div className={c.page}>
@@ -204,7 +206,7 @@ export function NewPostView({
         </fieldset>
         {!kind && <p className={c.note}>Pick what kind of post it is.</p>}
         <div className={c.box}>
-          <textarea
+          <LongText
             id="post-body"
             className={c.text}
             name="body"
@@ -212,13 +214,10 @@ export function NewPostView({
             aria-describedby="post-help"
             placeholder={words.ask}
             minLength={2}
-            maxLength={MAX_POST}
             required={!attached}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          {/* Only near the limit, so nobody meets it without warning. */}
-          <p className={c.count} aria-live="polite">{text.length > MAX_POST - 100 && `${(MAX_POST - text.length).toLocaleString('en-GB')} characters left`}</p>
           <div className={c.tools}>
             {mayAttach && !voice && !record && photos.length < 4 && (
               <label className={c.tool}>
@@ -360,6 +359,7 @@ export function DetailView({
   const [parent, setParent] = useState<CommunityReply | null>(null);
   const [id, setId] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState('');
+  const over = overLong(draft);
   const box = useRef<HTMLTextAreaElement>(null);
   // The box grows with the words, up to its max-height.
   useLayoutEffect(() => {
@@ -452,12 +452,14 @@ export function DetailView({
             </div>
           )}
           {error && <p role="alert">{error}</p>}
+          <FieldError id="comment-over">{over ? overLongLine(over) : null}</FieldError>
           <div className={s.writeRow}>
             <span className={s.startAvatar} aria-hidden="true">{initials || <PersonIcon />}</span>
-            <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}
+            <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2}
+              aria-invalid={over > 0 || undefined} aria-describedby={over ? 'comment-over' : undefined}
               aria-label={parent ? 'Reply to ' + parent.author : 'Write a comment'}
               placeholder={parent ? 'Write a reply…' : 'Write a comment…'} />
-            <button type="submit" className={s.send} aria-label="Send" disabled={busy || draft.trim().length < 2}><ShareIcon /></button>
+            <button type="submit" className={s.send} aria-label="Send" disabled={busy || draft.trim().length < 2 || over > 0}><ShareIcon /></button>
           </div>
         </form>}
       </div>
@@ -533,7 +535,7 @@ export function ModerationView({
                 {post.anonymous ? ' · posted anonymously' : ''}
               </strong>
               {post.what === 'family' && <small>In the {familyShortName(post.family ?? '')} family’s private chat</small>}
-              {post.body && <p>{post.body}</p>}
+              {post.body && <p><Fold>{post.body}</Fold></p>}
               {post.voice && <VoiceNoteFile id={post.voice} label={`${post.author}’s voice note`} seconds={post.seconds} />}
               {post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} />}
               {/* N-49: a person can report a post once, so each reason is one person. */}
@@ -541,7 +543,7 @@ export function ModerationView({
                 <strong>Reported by {post.reasons.length} {post.reasons.length === 1 ? 'person' : 'people'}{post.newest && `${post.reasons.length === 1 ? '' : ', last'} on ${reportDay(post.newest)}`}</strong>
                 <ul aria-label="What they said">
                   {post.reasons.map((reason, i) => (
-                    <li key={i}>{reason}</li>
+                    <li key={i}><Fold>{reason}</Fold></li>
                   ))}
                 </ul>
               </div>
@@ -572,7 +574,7 @@ export function ModerationView({
               <article className={s.hiddenOwn} key={m.id}>
                 <strong>{m.author ?? 'Anonymous member'}</strong>
                 <small>{m.what === 'family' ? `Message in the ${familyShortName(m.family ?? '')} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
-                <p>{m.body || 'Voice note'}</p>
+                <p><Fold>{m.body || 'Voice note'}</Fold></p>
                 {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author ?? 'Anonymous member'}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
                   : <small>This is yours, so someone else has to decide.</small>}
               </article>

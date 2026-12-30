@@ -20,6 +20,9 @@ import {
 import { capital, pronouns } from '../../lib/pronouns';
 import { BeforeAfter } from '../goals/ChangeRequest';
 import { ConfirmPauseSheet, EndPauseSheet } from './PauseSheets';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 
 /** Pictures only: /dev/you/requests?end=<id> opens that pause's End sheet, ?confirm the check before a pause is saved. */
@@ -86,15 +89,15 @@ function Request({ r }: { r: AdminPauseRequest }) {
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       {/* PAUSE-PRAYERS */}
       {r.prayers_too !== undefined && <p className={s.detailLine}>{r.prayers_too ? PRAYERS_TOO_ADMIN : PRAYERS_COUNT}</p>}
-      <p className={s.detailLine}>“{r.reason}”</p>
+      <p className={s.detailLine}><Fold>“{r.reason}”</Fold></p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
       <Overdue kinds={r.overdue ?? []} />
       <History h={r.history} />
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
-      <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <LongText id={`note-${r.id}`} className={s.textarea} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <Button disabled={busy} onClick={() => void decide(true)}>Approve</Button>
-        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Don&apos;t approve</Button>
+        <Button disabled={busy || overLong(note) > 0} onClick={() => void decide(true)}>Approve</Button>
+        <Button variant="secondary" disabled={busy || !note.trim() || overLong(note) > 0} onClick={() => void decide(false)}>Don&apos;t approve</Button>
       </div>
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
@@ -153,15 +156,15 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
       ) : (
         <p className={s.detailLine}>The action stops from the day after you approve. {capital(their)} past days stay.</p>
       )}
-      <p className={s.detailLine}>“{r.reason}”</p>
+      <p className={s.detailLine}><Fold>“{r.reason}”</Fold></p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
       <ChangeHistory h={r.history} />
       {r.kind === 'edit' && <p className={s.detailLine}>If you approve, it starts on {their} next day.</p>}
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
-      <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <LongText id={`note-${r.id}`} className={s.textarea} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <Button disabled={busy} onClick={() => void decide(true)}>Approve</Button>
-        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Don&apos;t approve</Button>
+        <Button disabled={busy || overLong(note) > 0} onClick={() => void decide(true)}>Approve</Button>
+        <Button variant="secondary" disabled={busy || !note.trim() || overLong(note) > 0} onClick={() => void decide(false)}>Don&apos;t approve</Button>
       </div>
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
@@ -249,9 +252,9 @@ function PauseAMember() {
         ))}
       </select>
       <label className={s.label} htmlFor="pause-member-reason">Reason (at least {MIN_REASON} characters)</label>
-      <textarea id="pause-member-reason" className={s.textarea} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <LongText id="pause-member-reason" className={s.textarea} value={reason} onChange={(e) => setReason(e.target.value)} />
       <div style={{ marginTop: 12 }}>
-        <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => { setError(null); setNotice(null); setConfirming(true); }}>Pause them</Button>
+        <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON || overLong(reason) > 0} onClick={() => { setError(null); setNotice(null); setConfirming(true); }}>Pause them</Button>
       </div>
       {notice && <p className={s.detailLine} role="status">{notice}</p>}
       {error && !confirming && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
@@ -273,7 +276,7 @@ function Decided({ name, title, line, status, action }: { name: string | null; t
       <span className={s.ini} aria-hidden="true">{initials(name)}</span>
       <div className={s.itemBody}>
         <div className={s.itemName}>{name ?? 'A member'} · {title}</div>
-        <div className={s.itemLine}>{line}</div>
+        <div className={s.itemLine}><Fold>{line}</Fold></div>
         {action}
       </div>
       <span className={`${s.badge} ${status === 'approved' ? s.badgeOk : status === 'not_approved' ? s.badgeBad : ''}`}>{STATUS[status]}</span>

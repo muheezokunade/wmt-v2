@@ -4,6 +4,9 @@ import { Button, Row, ScreenSkeleton, Sheet, SubHeader } from '../../components/
 import { useSpace } from '../../app/space';
 import { queueKey } from '../../lib/adminMissed';
 import { MIN_UNDO_REASON, shortDay, undoMessage, undoMissedDay, undoMissedKey, undoneWords, useMissedDays, whyMissed, type MissedDay } from '../../lib/undoMissed';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 import u from './UndoMissed.module.css';
 
@@ -48,13 +51,13 @@ function UndoSheet({ item, onClose, onDone }: { item: MissedDay; onClose: () => 
         <li>It earns no coins or XP. {name} is told, and this can&apos;t be put back.</li>
       </ul>
       <label className={s.label} htmlFor="undo-reason">Why was it wrong?</label>
-      <textarea id="undo-reason" className={s.textarea} maxLength={500} value={reason} aria-describedby="undo-reason-help" onChange={(e) => setReason(e.target.value)} />
+      <LongText id="undo-reason" className={s.textarea} value={reason} aria-describedby="undo-reason-help" onChange={(e) => setReason(e.target.value)} />
       <p id="undo-reason-help" className={s.itemLine}>
         Only admins see it, and it goes in the audit log{reason.trim() && left > 0 ? ` (${left} more ${left === 1 ? 'character' : 'characters'})` : ''}.
       </p>
       <div className={s.sheetFoot} data-foot>
         {error && <p className={s.errors} role="alert">{error}</p>}
-        <Button block disabled={busy || left > 0} onClick={() => void undo()}>{busy ? 'Undoing…' : 'Undo the missed day'}</Button>
+        <Button block disabled={busy || left > 0 || overLong(reason) > 0} onClick={() => void undo()}>{busy ? 'Undoing…' : 'Undo the missed day'}</Button>
       </div>
     </Sheet>
   );
@@ -119,7 +122,7 @@ export function Component() {
                 <div className={s.sectionHead}><h2>Undone lately</h2></div>
                 <div className={s.lookGroup}>{undone.map((d) => (
                   <Row key={`${d.member.id}:${d.day}`} title={`${d.member.first_name ?? 'A member'} · ${shortDay(d.day)}`}
-                    subline={`${d.followed ? 'Followed from another day · ' : ''}“${d.reason}” · ${d.by ?? 'an admin'}`} />
+                    subline={<Fold>{`${d.followed ? 'Followed from another day · ' : ''}“${d.reason}” · ${d.by ?? 'an admin'}`}</Fold>} />
                 ))}</div>
               </>
             )}

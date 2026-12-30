@@ -30,6 +30,9 @@ const sampleCourses: Course[] = [
     learn_lessons: [{ id: 'speech', title: 'Outline your first talk', study_on: '2026-12-01', position: 1, completed_at: null }] },
 ];
 
+/** NO-LIMITS: ?words is the longest link a course can have, ?words=plain as much text without a link. */
+const longProvider = (asked: string) => asked === 'plain' ? 'Alhamdulillahirabbilalameen'.repeat(74) : 'https://learn.example.com/' + 'a1b2c3d4'.repeat(246);
+
 export function Component() {
   const { course } = useParams();
   const navigate = useNavigate();
@@ -41,7 +44,7 @@ export function Component() {
       {course === 'add' ? (
         <AddCourse today={today} back={base} save={async () => { navigate(base + '/python'); }} />
       ) : selected ? (
-        <CourseView course={selected} today={today} base={base} plan={[
+        <CourseView course={params.has('words') ? { ...selected, provider: longProvider(params.get('words') ?? '') } : selected} today={today} base={base} plan={[
           { day: '2026-11-28', target_minutes: 30, minutes: 26, status: 'met' },
           { day: '2026-12-01', target_minutes: 30, minutes: 0, status: 'planned' },
         ]} />

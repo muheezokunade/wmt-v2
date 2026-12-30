@@ -3,6 +3,8 @@ import { Row, TextLink } from '../../components/ui';
 import { readForm, type CircleDetails, type CircleMember, type QuranCircle, type QuranWrite } from '../../lib/quran';
 import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { Field, QuranForm } from './QuranForms';
+import { LongText } from '../../components/LongText';
+import { Fold } from '../../components/ui/Fold';
 import s from './Quran.module.css';
 
 export function CircleWeek({ members, user }: { members: CircleMember[]; user?: string }) {
@@ -102,7 +104,7 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
       </details>
       <details className={s.details}>
         <summary>Peer reviews and encouragement</summary>
-        {details.notes.map((note) => <Row key={note.id} title={note.body}
+        {details.notes.map((note) => <Row key={note.id} title={<Fold>{note.body}</Fold>}
           subline={(note.kind === 'review' ? 'Peer review' : 'Encouragement') + (note.sender_id === user ? ' · To ' + name(note.recipient_id) : ' · From ' + name(note.sender_id))} />)}
         {!details.notes.length && <p className={s.muted}>No messages here yet.</p>}
         {save && !!others.length && <QuranForm button="Send to member" save={(data) => send('send_quran_peer_note', {
@@ -113,7 +115,7 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
             {(id) => <select id={id} name="kind"><option value="encouragement">Encouragement</option><option value="review">Peer review</option></select>}
           </Field>
           <Field label="Message">
-            {(id) => <textarea id={id} name="body" maxLength={500} required />}
+            {(id) => <LongText id={id} name="body" required />}
           </Field>
         </QuranForm>}
       </details>
@@ -194,7 +196,7 @@ export function CircleChecks({ circle, details, user, save, readerTo = '/grow/qu
       <Row title={check.portion} subline={'Reciting · ' + name(check.member_id)} value={check.rating === null ? <span className={s.chip}>Waiting</span> : recitationRating[check.rating]} />
       {check.rating === null && <p>Listen to {name(check.member_id)} recite this portion, then rate it.</p>}
       {check.rating === null && openIn(check.portion)}
-      {check.feedback && <p>{check.feedback}</p>}
+      {check.feedback && <p><Fold>{check.feedback}</Fold></p>}
       {check.rating === null && <QuranForm button="Save recitation rating" save={(data) => save('complete_quran_check', {
         p_check: check.id, p_rating: Number(readForm(data, 'rating')), p_feedback: readForm(data, 'feedback'),
       })}>
@@ -205,7 +207,7 @@ export function CircleChecks({ circle, details, user, save, readerTo = '/grow/qu
           </select>}
         </Field>
         <Field label="Feedback (optional)" hint="Only the member and you can see this.">
-          {(id) => <textarea id={id} name="feedback" maxLength={500} />}
+          {(id) => <LongText id={id} name="feedback" />}
         </Field>
       </QuranForm>}
     </div>)}

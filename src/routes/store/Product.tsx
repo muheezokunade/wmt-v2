@@ -6,6 +6,7 @@ import {
   bagStore, contributionLine, dropText, isDropped, isSoldOut, parts, PRODUCT_TYPES, SEPARATE, useStore, type Catalogue, type Product, type Variant,
 } from '../../lib/store';
 import { Placeholder, WithCatalogue } from './StorePage';
+import { Fold } from '../../components/ui/Fold';
 import s from './Store.module.css';
 
 /** /store/:slug (G-05b): pick a colour and a size (for each item, in a bundle), then add it to the bag. */
@@ -46,7 +47,7 @@ function Details({ product, catalogue }: { product: Product; catalogue: Catalogu
         <p className={s.kicker}>{[product.collection, PRODUCT_TYPES[product.type]].filter(Boolean).join(' · ')}</p>
         <h1 className={s.name}>{product.name}</h1>
         <p className={s.price}>{naira(product.price_kobo)}{product.limited && <span className={s.tag}>Limited</span>}</p>
-        {product.description && <p className={s.about}>{product.description}</p>}
+        {product.description && <p className={s.about}><Fold>{product.description}</Fold></p>}
         <p className={s.give}><strong>{contributionLine(product.contribution)}</strong> {SEPARATE}</p>
         {!out ? <p className={s.hold} role="status">Out {dropText(product.drop_at!)}. You can pick yours then.</p>
           : gone ? <p className={s.hold} role="status">Sold out.</p> : (

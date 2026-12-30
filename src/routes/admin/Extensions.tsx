@@ -7,6 +7,9 @@ import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { decideExtension, extensionMessage, spaceExtensionsKey, useSpaceExtensions, type SpaceExtension } from '../../lib/extensions';
 import { initials } from '../../lib/families';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 import { formatDateTimeIn } from '../../lib/time';
 
@@ -57,7 +60,7 @@ function Request({ r, owner }: { r: SpaceExtension; owner: boolean }) {
       <div className={s.detailLabel}>{KIND[r.kind].toUpperCase()}</div>
       <p className={s.detailTitle}>{name} asks for more time</p>
       <p className={`${s.detailLine} ${s.dotted}`}><span>Due {when(r.deadline, tz)}</span>{' '}<span>Asked {when(r.created_at, tz)}</span></p>
-      <p className={s.detailLine}>“{r.reason}”</p>
+      <p className={s.detailLine}><Fold>“{r.reason}”</Fold></p>
       {owner ? (
         <>
           {!declining && (
@@ -70,16 +73,16 @@ function Request({ r, owner }: { r: SpaceExtension; owner: boolean }) {
             </>
           )}
           <label className={s.label} htmlFor={`note-${r.id}`}>{declining ? `Tell ${name} why` : `Note to ${name} (optional)`}</label>
-          <textarea ref={why} id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <LongText ref={why} id={`note-${r.id}`} className={s.textarea} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className={s.decide}>
             {declining ? (
               <>
-                <Button disabled={busy || note.trim().length < 3} onClick={() => void decide(false)}>Decline the request</Button>
+                <Button disabled={busy || note.trim().length < 3 || overLong(note) > 0} onClick={() => void decide(false)}>Decline the request</Button>
                 <TextButton disabled={busy} onClick={() => setDeclining(false)}>Go back</TextButton>
               </>
             ) : (
               <>
-                <Button disabled={busy || !date} onClick={() => void decide(true)}>Approve</Button>
+                <Button disabled={busy || !date || overLong(note) > 0} onClick={() => void decide(true)}>Approve</Button>
                 <TextButton disabled={busy} onClick={() => { setDeclining(true); why.current?.focus(); }}>Decline</TextButton>
               </>
             )}
@@ -132,7 +135,7 @@ export function Component() {
                     <div className={s.itemName}>{r.member?.first_name ?? 'A member'} · {KIND[r.kind]}</div>
                     <div className={s.itemLine}>
                       {r.status === 'approved' && r.new_due_at ? `Now due ${when(r.new_due_at, tz)}` : `Due ${when(r.deadline, tz)}`}
-                      {r.note && <span className={s.said}>“{r.note}”</span>}
+                      {r.note && <span className={s.said}><Fold>“{r.note}”</Fold></span>}
                     </div>
                   </div>
                   <span className={`${s.status} ${r.status === 'approved' ? s.chipGood : r.status === 'declined' ? s.chipBad : s.chipQuiet}`}>{STATUS[r.status]}</span>

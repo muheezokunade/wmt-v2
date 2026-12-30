@@ -4,6 +4,9 @@ import { Button, ScreenSkeleton, Sheet } from '../../components/ui';
 import type { AdminMember } from '../../lib/adminMembers';
 import { familyName } from '../../lib/families';
 import { MIN_DEACTIVATE_REASON, deactivateMember, deactivateMessage, deactivationKey, reactivateMember, useDeactivation } from '../../lib/deactivate';
+import { LongText } from '../../components/LongText';
+import { overLong } from '../../lib/longWords';
+import { Fold } from '../../components/ui/Fold';
 import s from './Admin.module.css';
 
 type Family = { id: string; name: string; members: unknown[] };
@@ -54,13 +57,13 @@ export function DeactivateMember({ member: m, spaceId, onChanged }: { member: Ad
             <li>In the app, {name} sees only that the membership is inactive and how to contact WMT. No messages are sent.</li>
           </ul>
           <label className={s.label} htmlFor="deactivate-reason">Why?</label>
-          <textarea id="deactivate-reason" className={s.textarea} maxLength={500} value={reason} aria-describedby="deactivate-reason-help" onChange={(e) => setReason(e.target.value)} />
+          <LongText id="deactivate-reason" className={s.textarea} value={reason} aria-describedby="deactivate-reason-help" onChange={(e) => setReason(e.target.value)} />
           <p id="deactivate-reason-help" className={s.itemLine}>
             Admins see this, and it&apos;s in {name}&apos;s own data download{reason.trim() && left > 0 ? ` (${left} more ${left === 1 ? 'character' : 'characters'})` : ''}.
           </p>
           <div className={s.sheetFoot} data-foot>
             {error && <p className={s.errors} role="alert">{error}</p>}
-            <Button block disabled={busy || left > 0} onClick={() => void run(async () => {
+            <Button block disabled={busy || left > 0 || overLong(reason) > 0} onClick={() => void run(async () => {
               await deactivateMember(spaceId, m.user_id, reason);
               await queryClient.invalidateQueries({ queryKey: deactivationKey(spaceId, m.user_id) });
             }, () => setOpen(false))}>
@@ -98,7 +101,7 @@ export function ReactivateMember({ member: m, spaceId, families, allowed, onChan
   return (
     <div className={s.lastAction}>
       <div className={s.detailLabel}>INACTIVE</div>
-      <p className={s.detailLine}>Away since {longDay(d.deactivated_at)}{d.by?.first_name ? `, by ${d.by.first_name}` : ''}: “{d.reason}”</p>
+      <p className={s.detailLine}><Fold>Away since {longDay(d.deactivated_at)}{d.by?.first_name ? `, by ${d.by.first_name}` : ''}: “{d.reason}”</Fold></p>
       {allowed
         ? <div style={{ marginTop: 12 }}><Button onClick={() => { clear(); setOpen(true); }}>Reactivate {m.first_name ?? 'member'}</Button></div>
         : <p className={s.muted}>Only the group&apos;s owner can bring an admin back.</p>}

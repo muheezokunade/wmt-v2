@@ -3,6 +3,7 @@ import { FieldHelp, SubHeader } from '../../components/ui';
 import { ENTRY_TYPES, koboInput, moneyField, requiredKobo, type EntryKind, type MoneyEntry, type MoneyWrite } from '../../lib/money';
 import { NairaInput } from './Naira';
 import { MoneyField, MoneyForm } from './MoneyForm';
+import { LongText } from '../../components/LongText';
 import s from './Money.module.css';
 
 export function Transaction({ entry, today, back, save, onDone }: {
@@ -46,7 +47,7 @@ export function Transaction({ entry, today, back, save, onDone }: {
           </div>
         </div>
         <MoneyField label="Note (optional)">
-          {(field) => <input id={field} name="note" maxLength={2000} defaultValue={entry?.note} />}
+          {(field) => <LongText grow id={field} name="note" defaultValue={entry?.note} />}
         </MoneyField>
         <MoneyField label="Date">
           {(field) => <input id={field} name="date" type="date" defaultValue={entry?.entry_on ?? today} max={today} required />}

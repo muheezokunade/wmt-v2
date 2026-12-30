@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type { MissedReason } from './today';
+import { TOO_LONG } from './longWords';
 
 /** UNDO-MISS (Muheez, 22 Dec): an admin undoes a day that wrongly counted as missed (database: undo_missed_day). */
 type Person = { id: string; first_name: string | null };
@@ -89,7 +90,7 @@ export function undoneWords(result: UndoResult): string {
 
 const FAILURES: Record<string, string> = {
   reason_too_short: `Say a little more: at least ${MIN_UNDO_REASON} characters.`,
-  reason_too_long: 'Keep the reason under 500 characters.',
+  reason_too_long: TOO_LONG,
   not_missed: 'That day no longer counts as missed. Refresh and look again.',
   too_old: 'That day is more than 31 days ago, so it can’t be undone.',
   pardon_open: 'The pardon panel is voting on that day. Wait for its answer first.',

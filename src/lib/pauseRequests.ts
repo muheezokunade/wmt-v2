@@ -4,6 +4,7 @@ import { uploadFile } from './files';
 import type { Subscription } from './membership';
 import { supabase } from './supabase';
 import { wentWrong } from './wentWrong';
+import { TOO_LONG } from './longWords';
 
 /**
  * PAUSE-REQUEST (Reviewer, 21 Dec; Muheez's decision): a pause is a request that an admin approves or
@@ -312,7 +313,7 @@ const FAILURES: Record<string, string> = {
   start_today: 'A pause starts today at the earliest.',
   one_to_thirty: 'A pause is 1 to 30 days.',
   reason_too_short: `Say a little more: at least ${MIN_REASON} characters.`,
-  reason_too_long: 'Keep the reason under 1,000 characters.',
+  reason_too_long: TOO_LONG,
   bad_actions: 'Pick actions from your goals for those days.',
   bad_photo: 'That photo didn’t upload. Try adding it again.',
   overlaps_pause: 'You already have a pause or a request for some of those days.',

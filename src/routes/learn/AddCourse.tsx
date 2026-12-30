@@ -13,7 +13,7 @@ type Problems = Partial<Record<string, string>>;
 
 const STEPS = ['What are you taking?', 'When will you study?', 'What’s first?'];
 /** The database's limit. A longer link is said, not cut short, or it would open the wrong page. */
-const PROVIDER_MAX = 120;
+const PROVIDER_MAX = 2000;
 const HELP = 'Learn keeps time for a course you’re already taking somewhere else. A study day counts when you log at least 80% of its minutes, and you can log up to 7 days back. It doesn’t change your daily score.';
 
 /** M-17: three short steps, in place of one form of more than twelve fields. */
@@ -58,7 +58,7 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
   function check(): Problems {
     const found: Problems = {};
     if (step === 0 && !title.trim()) found.title = 'Give the course a name.';
-    if (step === 0 && provider.trim().length > PROVIDER_MAX) found.provider = `Use ${PROVIDER_MAX} characters or fewer. A shorter link to the course works too.`;
+    if (step === 0 && provider.trim().length > PROVIDER_MAX) found.provider = `Use 2,000 characters or fewer. A shorter link to the course works too.`;
     if (step === 1) {
       if (!weekdays.length) found.days = 'Choose at least one day.';
       if (!starts) found.starts = 'Choose the day it starts.';

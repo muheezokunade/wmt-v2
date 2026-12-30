@@ -11,6 +11,7 @@ import {
   type AdminPayment, type AdminPayments, type MembershipExit, type Reconciliation, useLatestReconciliation,
   usesTestPayments,
 } from '../../lib/adminPayments';
+import { LongText } from '../../components/LongText';
 import s from './Payments.module.css';
 import a from './Admin.module.css';
 import { formatDateTimeIn } from '../../lib/time';
@@ -34,10 +35,13 @@ const disputeLabel = (status: string) => isOpenDispute(status) ? 'Dispute to ans
 const paying = (m: AdminPayments['members'][number]) => m.membership === 'active' && m.subscription !== null && m.subscription !== 'ended';
 const formatDate = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(iso));
 
-function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
+function PaymentForm({ label, help, button, submit, min = 3, max = 300, words = false }: {
   label: string; help: string; button: string; submit: (value: string) => Promise<string>; min?: number; max?: number;
+  /** A reason in the owner's own words, not a reference: it has no small limit. */
+  words?: boolean;
 }) {
   const input = useId();
+  const [sent, setSent] = useState(0);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ text: string; error: boolean }>();
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -50,6 +54,7 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
     try {
       setResult({ text: await submit(value), error: false });
       form.reset();
+      setSent((n) => n + 1);
     } catch (error) {
       const code = (error as { message?: string })?.message;
       const detail = code === 'payment_reference_in_use' ? 'That reference is already in WMT, so this didn’t mark anything paid. Look for it under Payments: if it says Pending, it changes to Paid by itself once Paystack has the money.'
@@ -63,7 +68,8 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
   }
   return <form onSubmit={(event) => void save(event)} className={s.form}>
     <FieldHelp label={<label htmlFor={input}>{label}</label>} help={help} />
-    <input id={input} name="reference" required minLength={min} maxLength={max} disabled={busy} />
+    {words ? <LongText key={sent} grow id={input} name="reference" required minLength={min} disabled={busy} />
+      : <input id={input} name="reference" required minLength={min} maxLength={max} disabled={busy} />}
     <Button type="submit" variant="secondary" disabled={busy}>{busy ? 'Saving…' : button}</Button>
     {result && <p role={result.error ? 'alert' : 'status'}>{result.text}</p>}
   </form>;
@@ -140,7 +146,7 @@ function PaymentHistory({ payment, duplicate, byHand = null, actions, longPlans 
       <summary>{payment.refund === 'reserved' ? 'Retry refund request' : 'Refund payment'}</summary>
       <p>Send a full refund to the original payment method.</p>
       {longPlans && <NoEarlyRefunds />}
-      <PaymentForm label="Refund reason" help="Write a short reason for the audit log." button="Request full refund"
+      <PaymentForm words label="Refund reason" help="Write a short reason for the audit log." button="Request full refund"
         submit={async (value) => {
           const result = await actions.refund(payment.id, value);
           return result === 'processed' ? 'Payment refunded.' : result === 'failed' ? 'Paystack couldn’t process the refund.'
@@ -167,7 +173,7 @@ function ExitFee({ exit, owner, actions }: { exit: MembershipExit; owner: boolea
       </details>
       {owner && <details>
         <summary>Waive fee</summary>
-        <PaymentForm label="Waiver reason" help="Write a short reason for waiving this fee."
+        <PaymentForm words label="Waiver reason" help="Write a short reason for waiving this fee."
           button="Confirm waiver" submit={async (reason) => {
             await actions.settle(exit.id, 'waived', reason);
             return 'Fee waived.';

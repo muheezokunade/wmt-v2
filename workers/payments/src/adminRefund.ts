@@ -73,7 +73,7 @@ export async function adminRefund(request: Request, env: Env): Promise<Response>
   if (!token) return reply(401, { error: 'not_signed_in' }, origin);
   const form = await request.json().catch(() => null) as { space?: unknown; payment?: unknown; reason?: unknown } | null;
   if (typeof form?.space !== 'string' || !UUID.test(form.space) || typeof form.payment !== 'string' ||
-      !UUID.test(form.payment) || typeof form.reason !== 'string' || form.reason.trim().length < 3 || form.reason.length > 300) {
+      !UUID.test(form.payment) || typeof form.reason !== 'string' || form.reason.trim().length < 3 || form.reason.length > 20_000) {
     return reply(400, { error: 'invalid_refund_request' }, origin);
   }
   const check = await checkUser(env, token);

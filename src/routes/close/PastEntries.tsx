@@ -5,6 +5,7 @@ import { VoiceNoteFile } from '../../components/VoiceNoteFile';
 import { useQuery } from '@tanstack/react-query';
 import { fileLink } from '../../lib/files';
 import { MOODS, sharedLine, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
+import { Fold } from '../../components/ui/Fold';
 import s from './Close.module.css';
 
 /**
@@ -86,11 +87,11 @@ function Entry({ entry: e }: { entry: PastEntry }) {
       </div>
       {e.gratitude && (
         <p className={s.entryLine}>
-          <span className={s.entryLabel}>Grateful for</span> {e.gratitude}
+          <Fold><span className={s.entryLabel}>Grateful for</span> {e.gratitude}</Fold>
         </p>
       )}
       {e.prompt && <p className={s.prompt}>{e.prompt}</p>}
-      {e.reflection && <p className={s.entryText}>{e.reflection}</p>}
+      {e.reflection && <p className={s.entryText}><Fold>{e.reflection}</Fold></p>}
       {(e.image_file_ids?.length ?? 0) > 0 && <EntryImages ids={e.image_file_ids!} />}
       {e.voice_file_id && (
         <div className={s.entryVoice}>

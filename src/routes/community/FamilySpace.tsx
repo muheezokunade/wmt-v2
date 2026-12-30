@@ -4,7 +4,7 @@ import { laterFirstDay } from '../../lib/firstDay';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus } from '../../components/ui';
+import { EmptyState, Button, ButtonLink, FieldError, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus } from '../../components/ui';
 import { MicIcon, ShareIcon } from '../../components/ui/feedIcons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
@@ -35,6 +35,7 @@ import { CardOffer } from '../../components/CardOffer';
 import { useShareCard } from '../../components/useShareCard';
 import { familyWeekCard } from '../../lib/shareCard';
 import { useMyShareCards } from '../../lib/shareCards';
+import { overLong, overLongLine } from '../../lib/longWords';
 import s from './FamilySpace.module.css';
 import { TOO_MANY, tooMany, useCommunityWrite } from '../../lib/community';
 import { FamilyMessages } from './FamilyMessages';
@@ -94,6 +95,7 @@ export function FamilyPanel() {
   const box = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   useAboveTabBar(bar);
+  const over = overLong(draft);
   // The box grows with the words, up to its max-height.
   useLayoutEffect(() => {
     const el = box.current;
@@ -170,7 +172,7 @@ export function FamilyPanel() {
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (!draft.trim()) return;
+    if (!draft.trim() || over) return;
     setBusy(true);
     setChatError(null);
     try {
@@ -267,6 +269,7 @@ export function FamilyPanel() {
 
       <div ref={bar} className={s.write}>
         {chatError && <p role="alert" className={s.error}>{chatError}</p>}
+        <FieldError id="family-over">{over ? overLongLine(over) : null}</FieldError>
         {recording ? (
           <div className={s.recorder}>
             <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={120} onSend={sendVoice} sendError={voiceError} />
@@ -277,8 +280,8 @@ export function FamilyPanel() {
         ) : (
           <form className={s.composer} onSubmit={(e) => void send(e)}>
             <button type="button" className={s.mic} aria-label="Record a voice note" onClick={() => setRecording(true)}><MicIcon size={20} /></button>
-            <textarea rows={1} aria-label="Message to your family" placeholder="Write to your family" maxLength={1000} value={draft} ref={box} onChange={(e) => setDraft(e.target.value)} />
-            <button type="submit" className={s.send} aria-label="Send" disabled={busy || !draft.trim()}><ShareIcon size={20} /></button>
+            <textarea rows={1} aria-label="Message to your family" placeholder="Write to your family" aria-invalid={over > 0 || undefined} aria-describedby={over ? 'family-over' : undefined} value={draft} ref={box} onChange={(e) => setDraft(e.target.value)} />
+            <button type="submit" className={s.send} aria-label="Send" disabled={busy || !draft.trim() || over > 0}><ShareIcon size={20} /></button>
           </form>
         )}
       </div>

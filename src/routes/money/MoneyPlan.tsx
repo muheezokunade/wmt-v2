@@ -3,6 +3,7 @@ import { FieldHelp, SubHeader } from '../../components/ui';
 import { categoryLimits, ENTRY_TYPES, koboInput, labelMoneyMonth, moneyField, naira, optionalKobo, requiredKobo, type Money, type MoneyWrite } from '../../lib/money';
 import { MoneyField, MoneyForm } from './MoneyForm';
 import { AmountBar, NairaInput } from './Naira';
+import { LongText } from '../../components/LongText';
 import s from './Money.module.css';
 
 function Progress({ name, done, of, limit }: { name: string; done: string; of: number | bigint | null | undefined; limit?: boolean }) {
@@ -56,7 +57,7 @@ export function MoneyPlan({ money, back, save }: { money: Money; back: string; s
           {(id) => <NairaInput id={id} name="saving" defaultValue={koboInput(savings)} />}
         </MoneyField>
         <MoneyField label="Note (optional)">
-          {(id) => <textarea id={id} name="note" maxLength={2000} rows={2} defaultValue={money.plan?.note} />}
+          {(id) => <LongText id={id} name="note" rows={2} defaultValue={money.plan?.note} />}
         </MoneyField>
       </MoneyForm>
 
