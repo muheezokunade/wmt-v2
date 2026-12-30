@@ -10,3 +10,13 @@
   src: url('../../assets/fonts/amiri-quran.woff2?inline') format('woff2');
   font-display: block;
 }
+
+/*
+ * The Mushaf's own font for running text. Declared here, where every screen that draws the Qur'an gets it: it was in the
+ * reader's CSS module, which the build leaves out of a page that only imports it for its fonts, so revision never had it.
+ */
+@font-face {
+  font-family: 'Quran Foundation Hafs';
+  src: url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2');
+  font-display: swap;
+}
