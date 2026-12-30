@@ -173,21 +173,23 @@ create temp table w_missed as select user_id, day from w_results where status::t
 select pg_temp.read_as(a.user_id, 'missed_day_page', format('select public.missed_day_page($1, $2, %L)::text', d.user_id), d.day, a.space_id)
   from w_members a join w_missed d on d.user_id <> a.user_id where a.role in ('admin', 'owner');
 -- Notices: a notice queued during the walk may name a prayer only if it is one of the member's own about her own day
--- (the morning list, the last call, the evening and morning notices of the start date). Any other that names one (a
+-- (the morning list, the last call, the evening and morning notices of the start date, and a newcomer's "Tomorrow counts:
+-- ... from Fajr", known by its key and its exact title). Any other that names one (a
 -- missed-day notice, a voice note waiting, anything sent about someone else) is a "no", to be read. A list of the kinds
 -- that may, not of those that mustn't, so a new kind of notice is asked about rather than let through.
 create temp table c6n as
-select n.user_id, n.kind, coalesce(n.topic, '-') as topic,
+select n.user_id, n.kind, coalesce(n.topic, '-') as topic, n.title,
        (n.title ~* '\m(fajr|dhuhr|zuhr|asr|maghrib|isha|jumu.?ah)\M' or coalesce(n.body, '') ~* '\m(fajr|dhuhr|zuhr|asr|maghrib|isha|jumu.?ah)\M')
-       and not (n.kind in ('morning', 'last_call') or (n.kind = 'system' and n.topic is null and n.title ~* '\mprayers\M')) as names_one
+       and not (n.kind in ('morning', 'last_call') or (n.kind = 'system' and n.topic is null and n.title ~* '\mprayers\M')
+                or (n.kind = 'system' and n.topic is null and n.dedupe_key like 'firstday:%' and n.title = 'Tomorrow counts')) as names_one
   from public.notifications n
   join w_space w on w.space_id = n.space_id
  where not exists (select 1 from walk_guard.notes_before b where b.id = n.id);
 \qecho '-- 6. a family, buddy or admin reader, or a notice about someone else, that names a prayer'
 select who, reader, day, at_key from c6 where names_one order by 1, 2, 3;
-select user_id, kind, topic from c6n where names_one order by 1, 2;
-\qecho '-- 6. notices the walk queued (kind, topic, counts)'
-select kind, topic, count(*) from c6n group by 1, 2 order by 1, 2;
+select user_id, kind, topic, title from c6n where names_one order by 1, 2, 4;
+\qecho '-- 6. notices the walk queued (kind, topic, title, counts)'
+select kind, topic, title, count(*) from c6n group by 1, 2, 3 order by 1, 2, 3;
 \qecho '-- 6. readers that refused (code, counts): expected for someone outside a family, or not an admin'
 select reader, code, count(*) from c6 where code is not null group by 1, 2 order by 1, 2;
 \qecho '-- 6. readers read (counts)'
