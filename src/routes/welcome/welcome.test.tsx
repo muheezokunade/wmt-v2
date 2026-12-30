@@ -294,7 +294,8 @@ describe('First 10 days (D-11)', () => {
     expect(screen.getByRole('button', { name: /Walk for 20 minutes/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Looks good' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(3));
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 7);
+    // Tomorrow in the member's own time zone, as the app has it: in Lagos the day changes an hour before UTC.
+    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }).slice(0, 7);
     expect(vi.mocked(goals.saveGoal).mock.calls[0]?.[1].month).toBe(`${tomorrow}-01`);
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
   });
