@@ -85,7 +85,10 @@ select is_empty($$ select 1 from public.files where id = 'd4000000-0000-4000-800
 select results_eq($$ select kind from public.files where id in ('d4000000-0000-4000-8000-0000000000c2', 'd4000000-0000-4000-8000-0000000000c3') order by kind $$,
   $$ values ('donation_proof'), ('reflection_note') $$, 'but still gets missed-day voice notes and donation proofs (A-01)');
 select pg_temp.act_as('d4000000-0000-4000-8000-0000000000e1');
-select public.save_journal_entry(pg_temp.entry('2027-03-10', '{"share_with_family": true}'));
+-- SECOND-CLOSE (#1064): she shares the saved entry with her family, with the form showing it (`seen`). Without that (no connection, or an
+-- app from before it) the form can't show what's saved or who sees it, so a second save mustn't let more people see it.
+select public.save_journal_entry(pg_temp.entry('2027-03-10', '{"share_with_family": true}') || jsonb_build_object('changed', '["share_with"]'::jsonb,
+  'seen', (select jsonb_agg(client_id) from public.journal_entries where user_id = 'd4000000-0000-4000-8000-0000000000e1' and day = '2027-03-10')));
 select pg_temp.act_as('d4000000-0000-4000-8000-0000000000e2');
 select results_eq($$ select day from public.journal_entries where user_id = 'd4000000-0000-4000-8000-0000000000e1' $$,
   $$ values ('2027-03-10'::date) $$, 'her family sees the one she shared');
