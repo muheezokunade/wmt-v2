@@ -3,6 +3,8 @@ import { HowToSheet } from '../../components/HowTo';
 import { useHowToVideo } from '../../components/useHowToVideo';
 import { useSpace } from '../../app/space';
 import { howToFiles, howTosFor, type HowTo } from '../../lib/howto';
+import { apartOn, howToApartLine, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { isoDate } from '../../lib/goals';
 import s from './HowTo.module.css';
 
 /**
@@ -14,6 +16,9 @@ export function Component() {
   const isAdmin = space.role === 'owner' || space.role === 'admin';
   const { open, show, close } = useHowToVideo();
   const videos = howTosFor(isAdmin);
+  // SAYS-OTHERWISE 11 to 14 (Reviewer, c697): the videos keep their voice; from the start date, one line says what changed.
+  const apartFrom = usePrayersApartFrom(space.id).data;
+  const apart = apartFrom && apartOn(apartFrom, isoDate(new Date())) ? apartFrom : null;
   // P-42: the admin videos under their own heading, last, and only for admins.
   const members = videos.filter((v) => !v.admins);
   const admins = videos.filter((v) => v.admins);
@@ -42,6 +47,7 @@ export function Component() {
       <SubHeader title="How-to videos" subline="Signing in, Today, goals and more" backTo="/you" />
       <div className={s.body}>
         <p className={s.lead}>Short videos with subtitles, so you can watch without sound.</p>
+        {apart && <p className={s.lead}>{howToApartLine(apart)}</p>}
         {list(members, 'How-to videos')}
         {admins.length > 0 && (
           <section aria-labelledby="howto-admins">

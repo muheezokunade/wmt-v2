@@ -24,6 +24,19 @@ vi.mock('./supabase', () => ({
       };
       return query;
     },
+    // PRAYERS-APART: the % comes through admin_day_pcts, with the members and days as arguments.
+    rpc: (name: string, args: { p_members: string[]; p_days: string[] }) => {
+      let part: [number, number] = [0, 999];
+      server.inLists.push([name, args.p_members.length]);
+      const query = {
+        order: () => query,
+        range: (from: number, to: number) => { part = [from, Math.min(to, from + 999)]; return query; },
+        then: (done: (a: { data: Row[]; error: null }) => unknown) =>
+          Promise.resolve({ data: (server.tables.day_results ?? []).filter((r) => args.p_members.includes(r.user_id as string) && args.p_days.includes(r.day as string))
+            .map(({ user_id, day, pct }) => ({ user_id, day, pct })).slice(part[0], part[1] + 1), error: null }).then(done),
+      };
+      return query;
+    },
   }),
 }));
 afterEach(() => { server.tables = {}; server.inLists = []; });
