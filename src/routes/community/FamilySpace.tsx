@@ -10,6 +10,7 @@ import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { uploadFile } from '../../lib/files';
+import { forgetNote } from '../../lib/keptNote';
 import { useSpace } from '../../app/space';
 import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
@@ -127,6 +128,8 @@ export function FamilyPanel() {
   // SOLO: a buddy who isn't in this family is shown above it, with their day, never in its list.
   const buddyOut = mine.data?.buddy && !buddy ? mine.data.buddy : null;
   const count = family.data.members.length;
+  // A 5-minute note stays on this phone until it's sent, or cancelled.
+  const keepAs = `${me} family ${family.data.id}`;
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
   const note = owedNote(owed.data ?? [], buddy?.userId);
@@ -264,8 +267,8 @@ export function FamilyPanel() {
         {chatError && <p role="alert" className={s.error}>{chatError}</p>}
         {recording ? (
           <div className={s.recorder}>
-            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} onSend={sendVoice} sendError={voiceError} />
-            <Button variant="secondary" block onClick={() => setRecording(false)}>
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} keepAs={keepAs} onSend={sendVoice} sendError={voiceError} />
+            <Button variant="secondary" block onClick={() => { setRecording(false); void forgetNote(keepAs); }}>
               Cancel voice note
             </Button>
           </div>

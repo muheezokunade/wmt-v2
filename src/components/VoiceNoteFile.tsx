@@ -17,11 +17,15 @@ export function VoiceNoteFile({ id, label, seconds, errorClass }: { id: string; 
     setTapped(byTap);
     setState('loading');
     try {
-      setSrc(await fileLink(id));
+      const link = await fileLink(id);
+      // The same link again (two asked for in one second) wouldn't be loaded again, and Play would do nothing.
+      if (link === src) return failed();
+      setSrc(link);
       setState('ready');
     } catch {
       failed();
     }
+    return undefined;
   }
   function failed() {
     setSrc(null);

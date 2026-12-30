@@ -74,3 +74,13 @@ it('asks once for a new link when the file fails, then says so', async () => {
   expect(screen.getByRole('alert')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Play your voice note' })).toBeTruthy();
 });
+
+it('is never left dead by the same link twice: it says so, and the next tap plays', async () => {
+  render(<VoiceNoteFile id="a" label="your voice note" />);
+  await tap(/^Play your/);
+  await act(async () => { fireEvent.error(sounds()[0]!); });
+  expect(screen.getByRole('alert')).toBeTruthy();
+  await tap(/^Play your/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(play).toHaveBeenCalledTimes(2);
+});

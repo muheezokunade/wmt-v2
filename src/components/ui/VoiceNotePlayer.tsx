@@ -47,7 +47,7 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
 
   useEffect(() => {
     const el = audio.current;
-    if (!el) return;
+    if (!el) { setPlaying(false); return; } // its link was taken away
     const meta = () => {
       if (Number.isFinite(el.duration)) setDuration(el.duration);
       const back = place.current;

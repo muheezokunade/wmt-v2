@@ -8,6 +8,8 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { familyTitle } from '../../lib/families';
 import { uploadFile } from '../../lib/files';
+import { forgetNote, keptNote } from '../../lib/keptNote';
+import { useWakeLock } from '../../lib/wakeLock';
 import {
   MOODS,
   draftShare,
@@ -57,6 +59,18 @@ function CloseDay({ userId }: { userId: string | null }) {
   const [voiceId, setVoiceId] = useState<string | null>(null);
   // Bug 4: a note recorded but not sent yet is sent by Close my day, never dropped.
   const [voiceState, setVoiceState] = useState<{ recording: boolean; unsent: Recording | null }>({ recording: false, unsent: null });
+  /** The note on its way up, whichever button sent it: Close my day waits for it, and it never goes twice. */
+  const uploading = useRef<Promise<string> | null>(null);
+  const [sendingVoice, setSendingVoice] = useState(false);
+  useWakeLock(sendingVoice);
+  // A 5-minute note is a lot to say again: it stays on this phone until the day is closed with it. One name for each day.
+  const keepAs = d && userId ? `${userId} journal ${d.day}` : undefined;
+  useEffect(() => {
+    if (!keepAs) return undefined;
+    let here = true;
+    void keptNote(keepAs).then((note) => { if (here && note) setMode('record'); });
+    return () => { here = false; };
+  }, [keepAs]);
   const [closing, setClosing] = useState(false);
   // UI-MOTION: Close my day shows its own progress, then a tick.
   const tick = useTick();
@@ -108,16 +122,25 @@ function CloseDay({ userId }: { userId: string | null }) {
   const now = new Date();
   const lock = clockIn(d.time_zone, new Date(d.lock_at));
   // M-12: an empty form closes nothing. One answer is enough, and a recording counts.
-  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
+  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || sendingVoice || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
   // M-12: closing saves the entry; the day itself stays open until its lock.
   const saved = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`)).replace(',', '');
 
+  function upload(recording: Recording): Promise<string> {
+    if (uploading.current) return uploading.current;
+    setSendingVoice(true);
+    const going = uploadFile({ spaceId: space.id, kind: 'journal_note', blob: recording.blob, seconds: recording.seconds })
+      .then((file) => { setVoiceId(file.id); return file.id; })
+      .finally(() => { uploading.current = null; setSendingVoice(false); });
+    uploading.current = going;
+    return going;
+  }
+
   async function onVoice(recording: Recording) {
     setError(null);
     try {
-      const file = await uploadFile({ spaceId: space.id, kind: 'journal_note', blob: recording.blob, seconds: recording.seconds });
-      setVoiceId(file.id);
+      await upload(recording);
     } catch (err) {
       setError("We couldn't upload your voice note. Write it instead, or try again with a connection.");
       throw err;
@@ -128,16 +151,15 @@ function CloseDay({ userId }: { userId: string | null }) {
     if (!d || !userId) return;
     setError(null);
     let voice = voiceId;
-    if (mode === 'record' && !voice) {
-      if (voiceState.recording) {
+    if (!voice) {
+      if (mode === 'record' && voiceState.recording && !uploading.current) {
         setError('Stop your recording first, then close your day.');
         return;
       }
-      if (voiceState.unsent) {
+      const note = uploading.current ?? (mode === 'record' && voiceState.unsent ? upload(voiceState.unsent) : null);
+      if (note) {
         try {
-          const file = await uploadFile({ spaceId: space.id, kind: 'journal_note', blob: voiceState.unsent.blob, seconds: voiceState.unsent.seconds });
-          voice = file.id;
-          setVoiceId(file.id);
+          voice = await note;
         } catch {
           setError("We couldn't upload your voice note, so your day isn't closed yet. Try again, or write it instead.");
           return;
@@ -158,6 +180,7 @@ function CloseDay({ userId }: { userId: string | null }) {
         : "This day can't be closed any more.");
       return;
     }
+    if (voice && keepAs) void forgetNote(keepAs);
     setClosed({ streak: result.streak, offline: result.offline });
   }
 
@@ -242,7 +265,7 @@ function CloseDay({ userId }: { userId: string | null }) {
               Voice reflection saved. It goes with your entry.
             </p>
           ) : (
-            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} onSend={onVoice} sendError={error} onState={setVoiceState} />
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} keepAs={keepAs} keepOnSend onSend={onVoice} sendError={error} onState={setVoiceState} />
           )}
         </div>
 
