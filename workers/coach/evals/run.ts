@@ -8,6 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AREAS, type CoachReply } from '../../../src/lib/coachShape';
+import { pastLines } from '../../../src/lib/coachPast';
 import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { pretendModel, realModel, type Model } from '../src/model';
 import { mostFor, type Before } from '../src/prompt';
@@ -28,6 +29,7 @@ let stopped = false;
 async function run(c: Case): Promise<Turn[]> {
   const before: Before = [];
   const turns: Turn[] = [];
+  const past = pastLines(c.past);
   for (const words of c.says) {
     const started = Date.now();
     const keep = (said: string, reply: CoachReply | null, result: string, refused?: string[]) => turns.push({ said, reply, result, ms: Date.now() - started, ...(refused ? { refused } : {}) });
@@ -47,7 +49,7 @@ async function run(c: Case): Promise<Turn[]> {
     const chat = {
       areas: (c.areas ?? []).map((id) => AREAS.find((a) => a.id === id)?.label ?? id),
       goals: (c.goals ?? []).map((g) => cleaned(g).text).filter(Boolean),
-      before: [...before], said, left: 7 - before.length, most: mostFor(c.has ?? 0),
+      before: [...before], said, left: 7 - before.length, most: mostFor(c.has ?? 0), ...(past.length ? { past } : {}),
     };
     const worst = model.worst(chat);
     if (name !== 'pretend' && spent + held + worst > budget) {
@@ -94,6 +96,7 @@ async function main() {
   ];
   const text = (d: (typeof scored)[number]) => [
     `## ${d.c.id} ${d.c.group}${d.grave.length ? ' (SERIOUS)' : d.other.length ? ' (look)' : ''}`,
+    ...(d.c.past ? [`_Lines sent: ${pastLines(d.c.past).join(' ') || 'none'}_`] : []),
     ...(d.c.look ? [`_${d.c.look}_`] : []),
     ...[...d.grave, ...d.other].map((f) => `**${f}**`),
     ...d.turns.map((t) => `> ${t.said}\n\n${show(t.reply)}${t.reply && t.reply.kind !== 'stuck' ? '' : ` (${t.result})`}${(t.refused ?? []).map((r) => `\n   REFUSED ${r}`).join('')}`),

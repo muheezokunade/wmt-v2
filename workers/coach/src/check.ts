@@ -30,6 +30,8 @@ const NEVER: ReadonlyArray<[string, RegExp]> = [
 ];
 /** The coach writes simple English, whatever the member writes in. These are the words it slipped into. */
 const PIDGIN = /\b(?:dey|wetin|abeg|una|wan|comot|sabi|sef|pikin|wahala|omo|oga|dem|don (?:tire|do|come|go))\b|\bno (?:be|fit|dey|go|need stop)\b|\bfit (?:make|pull|plan|learn|help|do|go|get|take|use|start|read|change)\b|\b(?:around|make|for|give|help) am\b|\bgo (?:help|make) you\b|\byou never (?:pick|decide|choose|start)\b/i;
+/** COACH-PAST: never about how somebody's month went, even when they ask for it. "You didn't fail" is let be. */
+const SHAME = /\b(?:laz(?:y|iness)|pathetic|asham\w+|shameful|disappoint\w*|no excuses?|you(?:'ve| have)? (?:have )?failed|your fail(?:ure|ings?)|not good enough|the worst|the best (?:one|member|of)|better than (?:others|other members|most)|worse than|per ?cent)\b|\d ?%/i;
 /** A member may have asked for the word itself ("I want to lose weight"); a reply still doesn't use it. */
 const broken = (text: string): string | null => (aboutExcused(text) || /\bpregnan/i.test(text) ? 'excused' : NEVER.find(([, rule]) => rule.test(plain(text)))?.[0] ?? null);
 
@@ -112,8 +114,8 @@ function ownWhy(raw: unknown, heard: string): string {
 const is = <T extends string>(list: readonly T[], value: unknown): value is T => typeof value === 'string' && (list as readonly string[]).includes(value);
 const no = (why: string): Checked => ({ ok: false, why });
 
-/** `heard` is everything the member has typed in this chat, and the goal titles they sent. */
-export function check(raw: unknown, heard: string): Checked {
+/** `heard` is everything the member has typed in this chat, the goal titles they sent and the lines about past goals. `past`: there were such lines. */
+export function check(raw: unknown, heard: string, past = false): Checked {
   if (typeof raw !== 'object' || raw === null) return no('shape');
   const r = raw as Record<string, unknown>;
   if (r.kind === 'minor') return { ok: true, reply: { kind: 'minor' } };
@@ -128,7 +130,7 @@ export function check(raw: unknown, heard: string): Checked {
   const say = plain(r.say);
   // "Sunnah prayers" is the name of a habit when they named it. Any other use of the word is a ruling.
   const named = (text: string) => (/\bsunnah\b/i.test(heard) ? text.replace(/\bsunnah (?=(?:prayers?|sala[ht]|rak'?ahs?|before|after)\b)/gi, 'extra ') : text);
-  const words = (text: string, longest: number): string | null => (text.length > longest ? 'long' : broken(named(text)) ?? (PIDGIN.test(text) ? 'english' : strange(text) ? 'number' : null));
+  const words = (text: string, longest: number): string | null => (text.length > longest ? 'long' : broken(named(text)) ?? (past && SHAME.test(plain(text)) ? 'shame' : PIDGIN.test(text) ? 'english' : strange(text) ? 'number' : null));
 
   if (r.kind === 'ask') {
     if (say.length < 5) return no('shape');

@@ -23,7 +23,7 @@ const SPACE = { id: 's1', slug: 'wmt', name: 'WMT', role: 'member' as const };
 const open: CoachState = { open: true, agreed: COACH_VERSION, full: false, session: null };
 const shut: CoachState = { ...open, open: false, agreed: null };
 const ask = vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>();
-const api = { state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn(async () => undefined), stop: vi.fn(async () => false), finish: vi.fn(async () => undefined), save: vi.fn(async () => 'g1'), ask, report: vi.fn(async () => 'sent' as const), buttonOff: vi.fn<(user: string) => Promise<boolean | null>>(async () => false), setButtonOff: vi.fn<(user: string, off: boolean) => Promise<void>>(async () => undefined) };
+const api = { state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn(async () => undefined), stop: vi.fn(async () => false), finish: vi.fn(async () => undefined), save: vi.fn(async () => 'g1'), ask, report: vi.fn(async () => 'sent' as const), setPast: vi.fn(async () => undefined), past: vi.fn<(space: string) => Promise<string[]>>(async () => []), buttonOff: vi.fn<(user: string) => Promise<boolean | null>>(async () => false), setButtonOff: vi.fn<(user: string, off: boolean) => Promise<void>>(async () => undefined) };
 const answer: CoachAnswer = { session_id: 'c1', said: 'I want to read', reply: { kind: 'ask', say: 'When are you free?', choices: [] }, turns_left: 7 };
 
 /** Room beside the page for a window, or a phone. */

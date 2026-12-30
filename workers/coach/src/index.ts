@@ -1,7 +1,7 @@
 /**
  * The coach Worker (COACH): "Plan with me".
  *
- *   POST /v1/turn    { space, session, turn, month, areas, goals, text }  -> 200 { session_id, said, reply, turns_left } or { error }
+ *   POST /v1/turn    { space, session, turn, month, areas, goals, past, text }  -> 200 { session_id, said, reply, turns_left } or { error }
  *   POST /v1/report  { space, turn, reason, line, answer, version }          -> 200 { result } or { error }  (COACH-REPORT)
  *   GET  /v1/health                                                       -> 200, true or false only
  *
@@ -9,7 +9,8 @@
  *   1. Our own list for distress. Before the sign-in, the switches, the limits and the budget, so nothing can stop it.
  *      Then our list for a member who says they're under 18.
  *   2. Emails, numbers, links and anything about excused days come out. If nothing is left, nothing is kept or sent.
- *   3. Who they are, from their own sign-in.
+ *   3. Who they are, from their own sign-in. If they let us say how past goals went (COACH-PAST), the lines are made again here,
+ *      with that same sign-in: only a line they saw, left in, and that is still true goes on.
  *   4. The database says yes or no, and sets aside the most the call could cost (coach_turn_begin).
  *   5. The model answers, and our own rules check it (model.ts, check.ts).
  *   6. The real cost and the reply are kept (coach_turn_end).
@@ -17,6 +18,7 @@
  */
 import { AREAS as FOCUS, LONGEST, type CoachReply } from '../../../src/lib/coachShape';
 import { LINE_LONGEST, REPORT_REASONS, reportText } from '../../../src/lib/coachReport';
+import { MOST_LINES, pastLines } from '../../../src/lib/coachPast';
 import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { COACH_VERSION } from '../../../src/lib/coachWords';
 import { isSpaceOrigin } from '../../shared/spaceHost';
@@ -84,6 +86,19 @@ async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Pr
   return (await response.json().catch(() => null)) as T | null;
 }
 
+/** COACH-PAST: the lines as they are now, asked for as the member. Null when the database can't be reached. */
+async function pastOf(env: Env, token: string, space: string): Promise<string[] | null> {
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/my_coach_past`, {
+    method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ p_space: space }), signal: AbortSignal.timeout(DB_MS),
+  }).catch(() => null);
+  if (!response?.ok) {
+    note('coach_database', `my_coach_past ${response?.status ?? 'unreachable'}`);
+    return null;
+  }
+  return pastLines(await response.json().catch(() => null));
+}
+
 /** The model to use, or null when this Worker isn't set up to answer. */
 export function modelFor(env: Env): Model | null {
   if (!env.SUPABASE_SERVICE_KEY) return null;
@@ -91,7 +106,7 @@ export function modelFor(env: Env): Model | null {
   return env.COACH_MODEL && env.COACH_MODEL in PRICES && env.ANTHROPIC_API_KEY ? realModel(env.COACH_MODEL, env.ANTHROPIC_API_KEY) : null;
 }
 
-type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; text: string };
+type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; past: string[]; text: string };
 function read(body: unknown): Asked | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
@@ -99,9 +114,10 @@ function read(body: unknown): Asked | null {
   const list = (v: unknown, most: number) => (Array.isArray(v) && v.length <= most && v.every((x) => typeof x === 'string') ? (v as string[]) : null);
   const areas = list(b.areas, 10);
   const goals = list(b.goals, 20);
+  const past = b.past === undefined ? [] : list(b.past, MOST_LINES);
   if (!id(b.space) || !id(b.turn) || !(b.session === null || id(b.session)) || typeof b.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(b.month)) return null;
-  if (!areas || !goals?.every(id) || typeof b.text !== 'string' || !b.text.trim() || b.text.length > LONGEST) return null;
-  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, text: b.text };
+  if (!areas || !past || !goals?.every(id) || typeof b.text !== 'string' || !b.text.trim() || b.text.length > LONGEST) return null;
+  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, past, text: b.text };
 }
 
 type Begun = { error?: string; again?: boolean; session_id: string; said: string; reply: CoachReply; turns_left: number; actions: number; call: string; areas: string[]; goals: string[]; before: Before };
@@ -135,12 +151,17 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
   if (!token) return json(401, { error: 'not_signed_in' }, origin);
   const model = pick(env);
   if (!model) return json(503, { error: 'closed' }, origin);
-  const user = await memberOf(env, token);
+  const [user, lines] = await Promise.all([memberOf(env, token), asked.past.length ? pastOf(env, token, asked.space) : Promise.resolve<string[]>([])]);
   if (user === 'down') return json(502, { error: 'server' }, origin);
   if (!user) return json(401, { error: 'not_signed_in' }, origin);
 
+  if (!lines) return json(502, { error: 'server' }, origin);
+  // On the first message they've just read them: if one has changed since, nothing goes and the app shows the new ones. Later on, one that has changed is left out.
+  if (!asked.session && asked.past.some((l) => !lines.includes(l))) return json(409, { error: 'past_changed' }, origin);
+  const past = lines.filter((l) => asked.past.includes(l));
+
   // The most a chat of this length could ever need: eight full messages and replies, twenty titles.
-  const most = model.worst({ areas: [...AREAS.values()], goals: Array<string>(20).fill('ẹ'.repeat(130)), said: words.text, left: 0, most: 3,
+  const most = model.worst({ areas: [...AREAS.values()], goals: Array<string>(20).fill('ẹ'.repeat(130)), said: words.text, left: 0, most: 3, past,
     before: asked.session ? Array<Before[number]>(7).fill({ said: 'ẹ'.repeat(LONGEST), reply: { kind: 'ask', say: 'x'.repeat(3000), choices: [] } }) : [] });
   const begun = await rpc<Begun>(env, 'coach_turn_begin', {
     p_user: user, p_space: asked.space, p_session: asked.session, p_turn: asked.turn, p_month: asked.month, p_areas: asked.areas,
@@ -156,7 +177,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
     out = await model.answer({
       areas: begun.areas.map((a) => AREAS.get(a) ?? '').filter(Boolean),
       goals: begun.goals.map((g) => cleaned(g).text).filter((g) => g && !distressed(g)),
-      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions),
+      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions), ...(past.length ? { past } : {}),
     }, started + TURN_MS - DB_MS);
   } catch {
     out = { reply: null, result: 'failed', cost: null, usage: { input: 0, output: 0, cached: 0 } };
