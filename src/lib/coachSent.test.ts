@@ -17,5 +17,8 @@ it('COACH: the message that leaves the phone, byte for byte', async () => {
   const [url, init] = sent.mock.calls[0]!;
   expect(url).toBe('https://coach.test/v1/turn');
   expect(init.body).toBe('{"space":"s1","session":null,"turn":"t1","month":"2027-01-01","areas":["study"],"goals":["g1"],"text":"I want to read"}');
+  // The lines they left in go with it. Lost once in a merge: the screen said they went, and they didn't.
+  await ask({ spaceId: 's1', sessionId: null, turnId: 't1', month: '2027-01-01', areas: [], goalIds: ['g1'], past: ['P'], sums: ['S'], text: 'x' });
+  expect(sent.mock.calls[1]![1].body).toBe('{"space":"s1","session":null,"turn":"t1","month":"2027-01-01","areas":[],"goals":["g1"],"past":["P"],"sums":["S"],"text":"x"}');
   expect(init.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer token' });
 });

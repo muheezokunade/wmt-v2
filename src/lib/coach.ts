@@ -96,7 +96,8 @@ async function post(path: string, message: unknown): Promise<Response> {
 
 async function ask(turn: CoachAsk): Promise<CoachAnswer> {
   if (!coachUrl) throw new CoachError('closed');
-  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, text: turn.text });
+  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds,
+    ...(turn.past?.length ? { past: turn.past } : {}), ...(turn.sums?.length ? { sums: turn.sums } : {}), text: turn.text });
   const body = (await response.json().catch(() => null)) as (CoachAnswer & { error?: string }) | null;
   if (response.ok && body?.reply) return body;
   throw new CoachError(ANSWERS.find((a) => a === body?.error) ?? 'server');

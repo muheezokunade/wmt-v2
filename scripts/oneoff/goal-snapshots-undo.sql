@@ -6,6 +6,9 @@ declare
   def text := pg_get_functiondef('public.export_my_data()'::regprocedure);
   line text := chr(10) || '      (''goal_snapshots'',        ''user_id = $1''),           -- GOAL-SIM 3';
 begin
+  if to_regprocedure('public.my_coach_sums(uuid)') is not null then
+    raise exception 'GOAL-SIM 3 undo: the coach still reads this table. Run coach-sums-undo.sql first';
+  end if;
   if position(line in def) > 0 then execute replace(def, line, ''); end if;
   if pg_get_functiondef('public.export_my_data()'::regprocedure) like '%goal_snapshots%' then
     raise exception 'GOAL-SIM 3 undo: export_my_data still names goal_snapshots; take that line out by hand first';
