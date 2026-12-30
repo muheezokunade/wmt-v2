@@ -61,8 +61,8 @@ select is((select f.kind from public.files f join attached a on a.file = f.id wh
 select lives_ok($$ select migration.attach_rant_file('c5800000-0000-4000-8000-000000000002', 'p/2.jpg', 'image/jpeg', 500) $$,
   'a second image is attached too (Dec-54: up to 4 photos a post)');
 select throws_ok($$ insert into public.community_posts (id, space_id, author_id, kind, body, anonymous)
-  select gen_random_uuid(), id, 'a5800000-0000-4000-8000-0000000000e1', 'rant', repeat('x', 2100), false from public.spaces where slug = 'wmt' $$,
-  '23514', null, 'a new post still keeps the 2,000-character limit');
+  select gen_random_uuid(), id, 'a5800000-0000-4000-8000-0000000000e1', 'rant', repeat('x', 20001), false from public.spaces where slug = 'wmt' $$,
+  '23514', null, 'a new post holds up to 20,000 characters (NO-LIMITS)');
 
 -- The old journal voice note.
 insert into migration.old_journal_entries (id, user_id, entry_date, audio_path, audio_duration_seconds, audio_mime_type) values
