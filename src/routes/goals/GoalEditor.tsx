@@ -10,6 +10,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { EXCUSED_HELP } from '../../lib/excused';
 import type { Simulated } from '../../lib/simulator/handover';
+import { renamed } from '../../lib/simulator/renamed';
 import { SimulatorLine } from './SimulatorLine';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, sameGoal } from '../../lib/goalDrafts';
 import { useProfile } from '../../lib/you';
@@ -165,7 +166,8 @@ export function Component() {
     const at = simulated && !simApplied.current ? start.actions.findIndex((a) => a.id === simulated.actionId) : -1;
     if (at >= 0 && typeof simulated?.amount === 'number') {
       simApplied.current = true;
-      start.actions[at] = { ...start.actions[at]!, amount: simulated.amount, ...(simulated.schedule ? { schedule: simulated.schedule, days: simulated.days ?? null } : {}) };
+      const was = start.actions[at]!;
+      start.actions[at] = { ...was, title: renamed(was.title, was.amount ?? 1, simulated.amount), amount: simulated.amount, ...(simulated.schedule ? { schedule: simulated.schedule, days: simulated.days ?? null } : {}) };
       changed.current = true;
       setOpenAction(at);
       setFromSim(simulated.amount);

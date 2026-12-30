@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Simulated } from '../../lib/simulator/handover';
+import { renamed } from '../../lib/simulator/renamed';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
@@ -105,7 +106,7 @@ export function Component() {
   }
 
   const fromSim = simulated && simulated.actionId === action.id && typeof simulated.amount === 'number' ? simulated.amount : null;
-  const edited = draft ?? { ...action, ...(fromSim !== null ? { amount: fromSim, ...(simulated?.schedule ? { schedule: simulated.schedule, days: simulated.days ?? null } : {}) } : {}) };
+  const edited = draft ?? { ...action, ...(fromSim !== null ? { title: renamed(action.title, action.amount ?? 1, fromSim), amount: fromSim, ...(simulated?.schedule ? { schedule: simulated.schedule, days: simulated.days ?? null } : {}) } : {}) };
   const before = shapeOf(action);
   const after = shapeOf(edited);
   const diff = changes(before, after);
