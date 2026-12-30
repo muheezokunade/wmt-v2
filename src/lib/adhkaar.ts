@@ -40,8 +40,11 @@ export function setForNow(now: Date): 'morning' | 'evening' {
   return hour >= 3 && hour < 15 ? 'morning' : 'evening';
 }
 
-/** How far a set has got: the entry it's at, how many times each was said, and when it was last touched. */
-export type Place = { day: string; at: string | null; counts: Record<string, number>; touched: number };
+/**
+ * How far a set has got: the entry it's at, how many times each was said, and when it was last touched. `done`: every one was
+ * said that day, and it stays so while they're said again, which counts on its own.
+ */
+export type Place = { day: string; at: string | null; counts: Record<string, number>; touched: number; done?: true };
 type Kept = Partial<Record<AdhkaarSet, Place>>;
 const keyFor = (user: string) => `wmt.adhkaar.${user}`;
 /** Where the phone won't keep it (private browsing), it's kept for this visit. */
@@ -61,11 +64,17 @@ export const isSaid = (entry: Dhikr, place: Place) => saidOf(entry, place) >= en
 export const saidCount = (entries: Dhikr[], place: Place) => entries.filter((entry) => isSaid(entry, place)).length;
 export const isDone = (entries: Dhikr[], place: Place) => entries.length > 0 && saidCount(entries, place) === entries.length;
 
-/** Today's place in a set. After Salah is for one Salah: it starts again once it's done, or an hour after it was left. */
-export function placeIn(user: string, set: AdhkaarSet, now: Date): Place {
+/** Said to the end today, whether or not they're being said again. */
+export const doneToday = (entries: Dhikr[], place: Place) => entries.length > 0 && (place.done === true || isDone(entries, place));
+
+/**
+ * Today's place in a set. After Salah is for one Salah: it starts again once it's done, or an hour after it was left. `ended`:
+ * as it stood at its end, for the screen that says so.
+ */
+export function placeIn(user: string, set: AdhkaarSet, now: Date, ended = false): Place {
   const place = read(user)[set];
   if (!place || place.day !== adhkaarDay(now) || typeof place.counts !== 'object' || !place.counts) return fresh(now);
-  if (set === 'salah' && (now.getTime() - place.touched > HOUR || isDone(entriesOf('salah'), place))) return fresh(now);
+  if (set === 'salah' && (now.getTime() - place.touched > HOUR || (!ended && isDone(entriesOf('salah'), place)))) return fresh(now);
   return place;
 }
 

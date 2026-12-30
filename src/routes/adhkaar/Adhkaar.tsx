@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, EmptyState, Hero, Row, skyEnd } from '../../components/ui';
-import { entriesOf, isDone, placeIn, saidCount, setForNow, SET_NAME, type AdhkaarSet } from '../../lib/adhkaar';
+import { doneToday, entriesOf, isDone, placeIn, saidCount, setForNow, SET_NAME, type AdhkaarSet } from '../../lib/adhkaar';
 import { useAdhkaarAyat } from '../../lib/adhkaarAyat';
 import type { readerContent } from '../../lib/quranReader';
 import { ayatIn } from './ayatIn';
@@ -32,15 +32,16 @@ export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load }: P
   const others = ([first === 'morning' ? 'evening' : 'morning', 'salah', 'everyday'] as const).filter((set) => entriesOf(set, live).length);
   const entries = entriesOf(first, live);
   const place = placeIn(user, first, now);
-  const said = saidCount(entries, place);
-  const done = isDone(entries, place);
+  const done = doneToday(entries, place);
+  const said = done ? entries.length : saidCount(entries, place);
+  const begun = !isDone(entries, place) && entries.some((entry) => place.counts[entry.id]);
   if (!entries.length && !others.length) return <div className={s.body}><EmptyState art="saved">The adhkaar aren’t here yet.</EmptyState></div>;
   const line = (set: AdhkaarSet) => {
     if (set === 'everyday') return 'Eating, leaving home, travel, sleep';
     const list = entriesOf(set, live);
     const got = placeIn(user, set, now);
     const n = saidCount(list, got);
-    return n && !isDone(list, got) ? `${n} of ${list.length} said` : `${list.length} adhkaar`;
+    return n && !doneToday(list, got) ? `${n} of ${list.length} said` : `${list.length} adhkaar`;
   };
   return (
     <div className={s.page}>
@@ -49,7 +50,7 @@ export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load }: P
           <Hero tint="quran" label={SET_NAME[first]} value={said} unit={` of ${entries.length}`} progress={said / entries.length * 100}
             progressLabel={`${SET_NAME[first]}: ${said} of ${entries.length} said`} tone="good" line={done ? 'Done for today' : undefined}>
             <Button block className={done ? s.soft : s.big} variant={done ? 'soft' : 'primary'} onClick={() => go(`${base}/${first}`)}>
-              {done ? 'Say them again' : said || entries.some((entry) => place.counts[entry.id]) ? 'Carry on' : 'Start'}
+              {begun ? 'Carry on' : done ? 'Say them again' : 'Start'}
             </Button>
           </Hero>
         </div>
@@ -58,7 +59,7 @@ export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load }: P
         <section className={s.panel} aria-label="More adhkaar">
           {others.map((set) => (
             <Row key={set} leading={<Icon>{ICONS[set]}</Icon>} title={SET_NAME[set]} subline={line(set)} chevron
-              {...(set !== 'everyday' && isDone(entriesOf(set, live), placeIn(user, set, now)) ? { tag: 'done' as const } : {})} onClick={() => go(`${base}/${set}`)} />
+              {...(set !== 'everyday' && doneToday(entriesOf(set, live), placeIn(user, set, now)) ? { tag: 'done' as const } : {})} onClick={() => go(`${base}/${set}`)} />
           ))}
         </section>
       </div>
