@@ -38,10 +38,10 @@ const GOAL: Goal = {
 const reason = 'My new shift starts at 6am on weekdays.';
 const shape = (a: Goal['actions'][number]) => requests.shapeOf(a);
 
-function open(path: Parameters<typeof renderApp>[0], mine: requests.MyActionRequest[] = []) {
+function open(path: Parameters<typeof renderApp>[0], mine: requests.MyActionRequest[] = [], goal: Goal = GOAL) {
   const view = renderApp(path);
-  view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, MARCH), [GOAL]);
-  view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, monthStart(MID_MONTH)), [GOAL]);
+  view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, MARCH), [goal]);
+  view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, monthStart(MID_MONTH)), [goal]);
   view.queryClient.setQueryData(requests.myActionRequestsKey(TEST_SPACE.id), mine);
   return view;
 }
@@ -218,6 +218,25 @@ describe('GOAL-SIM (Claude 4\'s read, 1): "Apply to my goal" brings the amount',
     await screen.findByText(/From the simulator: 3 each time/);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Start again' }));
     expect(screen.queryByText(/From the simulator/)).toBeNull();
+  });
+
+  it('GOAL-SIM 2: the action’s name follows its amount, in the request and in the editor; another number is left alone', async () => {
+    const goal: Goal = { ...GOAL, actions: [{ ...GOAL.actions[0]!, title: 'Read 10 pages', amount: 10 }, { ...GOAL.actions[1]!, title: 'Read 2 pages of notes', amount: 5 }] };
+    const go = async (path: string, actionId: string) => {
+      const view = open({ pathname: path, search: `?month=${MARCH}`, state: { simulated: { actionId, amount: 15 } } }, [], goal);
+      await screen.findByText(/From the simulator: 15 each time/);
+      return view;
+    };
+    const request = await go('/goals/g1/change/t1', 't1');
+    expect(screen.getByDisplayValue('Read 15 pages')).toBeTruthy();
+    request.unmount();
+    const other = await go('/goals/g1/change/t2', 't2');
+    expect(screen.getByDisplayValue('Read 2 pages of notes')).toBeTruthy();
+    other.unmount();
+    vi.setSystemTime(new Date(2027, 1, 28, 13, 0)); // March's window is open, so the editor changes it
+    await go('/goals/g1/edit', 't1');
+    expect(await screen.findByDisplayValue('Read 15 pages')).toBeTruthy();
+    expect(requests.requestActionChange).not.toHaveBeenCalled();
   });
 
   it('no simulated amount: the editor opens as before', async () => {
