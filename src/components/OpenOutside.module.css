@@ -4,7 +4,7 @@
   display: grid;
   gap: 14px;
   padding: 16px;
-  border-radius: 18px;
+  border-radius: var(--pub-radius);
   background: #8080801f;
   background: color-mix(in srgb, currentColor 9%, transparent);
   font-size: 0.875rem;
@@ -31,9 +31,9 @@
 .steps li > span { padding-top: 1px; }
 .dots { display: inline-block; padding: 0 2px; font-weight: 700; letter-spacing: 0.06em; }
 .copy {
-  min-height: 44px;
+  min-height: var(--pub-button-h);
   border: 0;
-  border-radius: var(--radius-button);
+  border-radius: var(--pub-radius);
   background: #80808033;
   background: color-mix(in srgb, currentColor 14%, transparent);
   color: inherit;
