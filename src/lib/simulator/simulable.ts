@@ -54,13 +54,13 @@ export function simulable(action: SimAction, isPrayer: (title: string) => boolea
   return !action.builtin && !isPrayer(action.title);
 }
 
-/** An action's amount is saved as a whole number from 1 to 1,000 (`tasks.amount`). */
+/** An action's amount is saved as a whole number from 1 to 1,000,000 (`tasks.amount`; AMOUNT_TOP in goals.ts, kept the same by a test). */
 export const AMOUNT_MIN = 1;
-export const AMOUNT_MAX = 1000;
+export const AMOUNT_MAX = 1_000_000;
 
 /**
  * The nearest amount that can be saved, for "Apply to my goal". `exact` is false when it had to change (a half, or more
- * than 1,000), so the screen can say so plainly.
+ * than 1,000,000), so the screen can say so plainly.
  */
 export function savableAmount(amount: number): { amount: number; exact: boolean } {
   const near = Math.min(AMOUNT_MAX, Math.max(AMOUNT_MIN, Math.round(Number.isFinite(amount) ? amount : AMOUNT_MIN)));

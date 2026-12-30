@@ -1,7 +1,8 @@
 // GOAL-SIM: the plain extension and what may be simulated or saved.
 import { describe, expect, it } from 'vitest';
 import { addable, outcome, shown, unitKind } from './general';
-import { savableAmount, simulable } from './simulable';
+import { AMOUNT_TOP } from '../goals';
+import { AMOUNT_MAX, savableAmount, simulable } from './simulable';
 
 describe('GOAL-SIM general: units', () => {
   it('knows a free-text unit\'s kind, and adds only the same kind together', () => {
@@ -49,11 +50,13 @@ describe('GOAL-SIM: what may be simulated, and saved back', () => {
     expect(simulable({ title: 'Pray Isha' }, (t) => /^pray isha$/i.test(t))).toBe(false);
   });
 
-  it('a half, or more than 1,000, is saved as the nearest whole amount, and says it changed', () => {
+  it('a half, or more than 1,000,000, is saved as the nearest whole amount, and says it changed', () => {
     expect(savableAmount(3)).toEqual({ amount: 3, exact: true });
     expect(savableAmount(0.5)).toEqual({ amount: 1, exact: false });
     expect(savableAmount(2.5)).toEqual({ amount: 3, exact: false });
-    expect(savableAmount(5000)).toEqual({ amount: 1000, exact: false });
+    expect(savableAmount(5000)).toEqual({ amount: 5000, exact: true });
+    expect(savableAmount(5_000_000)).toEqual({ amount: AMOUNT_TOP, exact: false });
+    expect(AMOUNT_MAX).toBe(AMOUNT_TOP);
     expect(savableAmount(Number.NaN)).toEqual({ amount: 1, exact: false });
   });
 });
