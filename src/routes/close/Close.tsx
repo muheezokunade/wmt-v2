@@ -1,5 +1,5 @@
 import { notLoaded } from '../../lib/loaded';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useReducer, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ButtonLink, ScreenSkeleton, SegmentedControl, Sheet, SubHeader, Toggle, skyEnd, Tag } from '../../components/ui';
 import { useTick } from '../../lib/motion';
@@ -12,18 +12,19 @@ import { uploadFile } from '../../lib/files';
 import { useWakeLock } from '../../lib/wakeLock';
 import {
   MOODS,
-  draftShare,
   flushEntries,
   loadDraft,
+  pendingEntries,
   promptFor,
   queueEntry,
   saveDraft,
   useHasMentor,
+  useSavedEntry,
   tomorrowGroups,
   useTomorrowActions,
-  type Mood,
   type ShareTarget,
 } from '../../lib/journal';
+import { closeForm, EMPTY_FORM } from '../../lib/closeForm';
 import { clockIn, score, useMyDay } from '../../lib/today';
 import { PastEntries } from './PastEntries';
 import { LongText } from '../../components/LongText';
@@ -53,13 +54,15 @@ function CloseDay({ userId }: { userId: string | null }) {
   const d = day.data;
   const tomorrow = useTomorrowActions(space.id, Boolean(d));
 
-  const [mood, setMood] = useState<Mood | null>(null);
-  const [gratitude, setGratitude] = useState('');
-  const [reflection, setReflection] = useState('');
-  const [share, setShare] = useState<ShareTarget[]>([]);
+  /** SECOND-CLOSE (#1064): opened again, the form shows what they already wrote, and closing changes only what they changed. */
+  const [form, step] = useReducer(closeForm, EMPTY_FORM);
+  const { mood, gratitude, reflection, share } = form;
+  const saved = useSavedEntry(space.id, userId, d?.day).data;
   const hasMentor = useHasMentor(space.id, userId);
   const [offset, setOffset] = useState(0);
-  const [mode, setMode] = useState<'write' | 'record'>('write');
+  const [chosen, setMode] = useState<'write' | 'record' | null>(null);
+  // An entry that's only a voice note opens on it.
+  const mode = chosen ?? (form.voice && !reflection.trim() ? 'record' : 'write');
   const [voiceId, setVoiceId] = useState<string | null>(null);
   // Bug 4: a note recorded but not sent yet is sent by Close my day, never dropped.
   const [voiceState, setVoiceState] = useState<VoiceState>({ recording: false, unsent: null });
@@ -91,20 +94,21 @@ function CloseDay({ userId }: { userId: string | null }) {
     thanks.current?.focus({ preventScroll: true });
   }, [closed]);
 
-  // Pick up a draft for this day (a refresh or a lost connection keeps what was typed).
+  // Pick up a draft for this day (a refresh or a lost connection keeps what was typed), or else the entry waiting to be sent.
+  const today = d?.day;
   useEffect(() => {
-    if (!d || !userId) return;
-    const draft = loadDraft(userId, d.day);
-    if (draft) {
-      setMood((draft.mood as Mood | null) ?? null);
-      setGratitude(draft.gratitude ?? '');
-      setReflection(draft.reflection ?? '');
-      setShare(draftShare(draft));
+    if (!today || !userId) return;
+    step({ do: 'open', draft: loadDraft(userId, today), waiting: pendingEntries(userId).find((e) => e.space_id === space.id && e.day === today) ?? null });
+  }, [today, userId, space.id]);
+  // After the one above, so the saved entry only fills what isn't theirs already.
+  useEffect(() => {
+    if (saved) step({ do: 'saved', entry: saved });
+  }, [saved, today]);
+  useEffect(() => {
+    if (today && userId && form.edited) {
+      saveDraft(userId, { day: today, mood: form.mood, gratitude: form.gratitude, reflection: form.reflection, share_with: form.share, changed: form.changed, seen: form.seen });
     }
-  }, [d, userId]);
-  useEffect(() => {
-    if (d && userId) saveDraft(userId, { day: d.day, mood, gratitude, reflection, share_with: share });
-  }, [d, userId, mood, gratitude, reflection, share]);
+  }, [today, userId, form]);
 
   if (!d) {
     return (
@@ -124,13 +128,13 @@ function CloseDay({ userId }: { userId: string | null }) {
   ];
   const done = d.tasks.filter((t) => t.done).length;
   const sc = score(done, d.tasks.length, d.standard_pct);
-  const prompt = promptFor(d.day, offset);
+  const prompt = (offset === 0 && form.prompt) || promptFor(d.day, offset);
   const now = new Date();
   const lock = clockIn(d.time_zone, new Date(d.lock_at));
   // M-12: an empty form closes nothing. One answer is enough, and a recording counts.
-  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || sendingVoice || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
+  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || form.voice || sendingVoice || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
   // M-12: closing saves the entry; the day itself stays open until its lock.
-  const saved = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
+  const savedLine = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`)).replace(',', '');
 
   /** The same note is sent once, whichever button asks. Another note is a new upload, and the last one asked for counts. */
@@ -184,18 +188,22 @@ function CloseDay({ userId }: { userId: string | null }) {
     }
     if (!here.current) return false; // they left without it, and the day stays open
     setSaving(true);
-    queueEntry(userId, { space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share });
+    const { client_id: id } = queueEntry(userId, {
+      space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice ?? form.voice, prompt, share_with: share,
+      changed: voice ? [...new Set([...form.changed, 'voice_file_id' as const])] : form.changed, seen: form.seen,
+    });
+    step({ do: 'queued', id });
     const result = await flushEntries(userId).catch((why: unknown) => { setSaving(false); throw why; });
     // Today's entry joins the past entries and the gratitude count on the thanks screen.
     await Promise.all(
-      [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      [['journal-closed'], ['journal-day'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
     // Closing earns XP, and that can earn a belt: Today shows both when the member goes back, not up to a minute later.
     if (!result.offline) for (const queryKey of [['my-day', space.id], ['my-belt', space.id]]) void queryClient.invalidateQueries({ queryKey });
     if (result.refused) {
       setSaving(false);
       // The file can't go with it, but the recorder still has the note: it comes back, to send or record again.
-      if (result.refusedReason === 'wrong_file') setVoiceId(null);
+      if (result.refusedReason === 'wrong_file') { setVoiceId(null); step({ do: 'dropVoice' }); }
       setError(result.refusedReason === 'wrong_file'
         ? "Your voice note couldn't be attached. Record it again, or write it instead."
         : DAY_OVER);
@@ -223,8 +231,8 @@ function CloseDay({ userId }: { userId: string | null }) {
               {closed.offline
                 ? "Saved on this phone. It'll sync when you're back online."
                 : closed.streak
-                  ? `${saved} ${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude.`
-                  : saved}
+                  ? `${savedLine} ${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude.`
+                  : savedLine}
             </p>
             <ButtonLink to="/today" block>
               Back to Today
@@ -276,7 +284,7 @@ function CloseDay({ userId }: { userId: string | null }) {
           </h2>
           <div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
             {MOODS.map((m) => (
-              <button key={m.value} type="button" role="radio" aria-checked={mood === m.value} className={`${s.mood} ${mood === m.value ? s.moodOn : ''}`} onClick={() => setMood(m.value)}>
+              <button key={m.value} type="button" role="radio" aria-checked={mood === m.value} className={`${s.mood} ${mood === m.value ? s.moodOn : ''}`} onClick={() => step({ do: 'edit', to: { mood: m.value } })}>
                 {m.label}
               </button>
             ))}
@@ -287,7 +295,7 @@ function CloseDay({ userId }: { userId: string | null }) {
           <label className={s.h2} htmlFor="gratitude" style={{ display: 'block' }}>
             One thing you are grateful for
           </label>
-          <LongText grow id="gratitude" className={s.input} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
+          <LongText grow id="gratitude" className={s.input} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => step({ do: 'edit', to: { gratitude: e.target.value } })} />
         </div>
 
         <div className={`${s.lookCard} ${s.reflectionCard}`}>
@@ -303,13 +311,13 @@ function CloseDay({ userId }: { userId: string | null }) {
               options={[{ id: 'record', name: 'Record it' }, { id: 'write', name: 'Write it' }]} />
           </div>
           {mode === 'write' ? (
-            <LongText aria-label="Your reflection" placeholder="Write a few lines…" className={s.textarea} value={reflection} onChange={(e) => setReflection(e.target.value)} />
-          ) : voiceId ? (
+            <LongText aria-label="Your reflection" placeholder="Write a few lines…" className={s.textarea} value={reflection} onChange={(e) => { setMode('write'); step({ do: 'edit', to: { reflection: e.target.value } }); }} />
+          ) : voiceId || (form.voice && !voiceState.inHand) ? (
             <p className={s.muted} role="status">
               Voice reflection saved. It goes with your entry.
             </p>
           ) : null}
-          {recorder && (
+          {(recorder || mode === 'record') && (
             <div hidden={!recorderShown}>
               <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} onSend={onVoice} sendError={error} onState={setVoiceState}
                 away={!recorderShown} sending={sendingVoice} />
@@ -350,7 +358,7 @@ function CloseDay({ userId }: { userId: string | null }) {
                 title={t.title}
                 subline={t.subline}
                 checked={share.includes(t.id)}
-                onChange={(on) => setShare((cur) => (on ? [...cur.filter((x) => x !== t.id), t.id] : cur.filter((x) => x !== t.id)))}
+                onChange={(on) => step({ do: 'edit', to: { share: [...share.filter((x) => x !== t.id), ...(on ? [t.id] : [])] } })}
               />
             ))}
           </div>

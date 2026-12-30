@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import type { SavedEntry } from './closeForm';
 import { taskWhen } from './today';
 
 export { useClosedToday } from './closedToday';
@@ -32,7 +33,13 @@ export type JournalEntry = {
   share_with: ShareTarget[];
   /** Older drafts and queued entries (before D-18) said only this; the database still reads it. */
   share_with_family?: boolean;
+  /** SECOND-CLOSE (#1064): the answers the member changed; the database leaves the others as they are. */
+  changed?: Answer[];
+  /** The versions of the saved entry (their client ids) that the form had shown. */
+  seen?: string[];
 };
+
+export type Answer = 'mood' | 'gratitude' | 'reflection' | 'voice_file_id' | 'share_with';
 
 export type ShareTarget = 'family' | 'buddy' | 'mentor';
 export const SHARE_TARGETS: ShareTarget[] = ['family', 'buddy', 'mentor'];
@@ -102,6 +109,28 @@ export function useTomorrowActions(spaceId: string, enabled: boolean) {
       const { data, error } = await supabase().rpc('tomorrow_actions', { p_space: spaceId });
       if (error) throw error;
       return (data ?? []) as Tomorrow[];
+    },
+  });
+}
+
+export const savedEntryKey = (spaceId: string, userId: string, day: string) => ['journal-day', spaceId, userId, day] as const;
+
+/** SECOND-CLOSE (#1064): what's already saved for this day. Read afresh each time the form opens: another phone may have added to it. */
+export function useSavedEntry(spaceId: string, userId: string | null, day: string | undefined) {
+  return useQuery({
+    queryKey: savedEntryKey(spaceId, userId ?? 'none', day ?? 'none'),
+    enabled: Boolean(userId && day),
+    refetchOnMount: 'always',
+    queryFn: async () => {
+      const { data, error } = await supabase()
+        .from('journal_entries')
+        .select('client_id, mood, gratitude, reflection, voice_file_id, prompt, share_with')
+        .eq('space_id', spaceId)
+        .eq('user_id', userId as string)
+        .eq('day', day as string)
+        .maybeSingle();
+      if (error) throw error;
+      return data as SavedEntry | null;
     },
   });
 }
