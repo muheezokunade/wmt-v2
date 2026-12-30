@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_BUTTON?: string;
   /** B-17: the Google web client ID (public), the same one Supabase's Google provider uses. */
   readonly VITE_GOOGLE_CLIENT_ID?: string;
+  /** MEMORISE-PLACES: where a memorised portion is, and what's memorised by surah and juz; off unless "true". */
+  readonly VITE_MEMORISE_PLACES?: string;
   /** G-18: 3D medals on You, off unless "true". */
   readonly VITE_MEDALS?: string;
   /** GOAL-SIM: the goal simulator. Off unless 'true'. */

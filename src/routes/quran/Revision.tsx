@@ -5,6 +5,8 @@ import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { ayahName } from '../../lib/surahNames';
 import { LogMemorisation } from './Personal';
 import { Field } from './QuranForms';
+import { PlaceQuestions } from './Places';
+import { placesOn } from '../../lib/memorisePlaces';
 import s from './Quran.module.css';
 
 const shortDay = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
@@ -60,6 +62,7 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
   const [adding, setAdding] = useState(false);
   const [logged, setLogged] = useState('');
   const { today } = progress;
+  const places = placesOn();
   const bank = revisionBank(logs, today);
   const latestChecks = new Map([...checks.filter((check) => check.member_id === user)].reverse().map((check) => [check.portion.toLowerCase(), check]));
   const dueOn = (log: { portion: string; due: string; lastDay: string }) => {
@@ -104,6 +107,8 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
       </Hero>
     </div>
     {logged && <p role="status">{logged}</p>}
+    {/* MEMORISE-PLACES (switched off unless VITE_MEMORISE_PLACES): one old portion's place at a time, at the top. */}
+    {places && <PlaceQuestions logs={logs} save={async (id, place) => { await save('set_quran_hifdh_place', { p_id: id, p_first: place.first, p_last: place.last }); }} />}
     {empty && <section className={s.block}>
       <p>Log what you’ve memorised and it will come back here for revision.</p>
       <Button block variant={none ? 'primary' : 'secondary'} onClick={() => setAdding(true)}>Log memorisation</Button>
