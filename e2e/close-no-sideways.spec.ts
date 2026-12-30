@@ -21,7 +21,7 @@ test('Close your day never scrolls sideways, with a voice-note entry and long co
   await expect(page.getByRole('button', { name: /Play your voice note/ }).first()).toBeVisible();
   expect(await fits(page)).toBe(true);
   await page.getByRole('radio', { name: 'Good', exact: true }).click(); // M-12: an empty form can't be closed
-  await page.getByRole('radio', { name: 'Record it' }).click();
+  await page.getByRole('radio', { name: 'Record 60 seconds' }).click();
   expect(await fits(page)).toBe(true);
   await page.getByRole('button', { name: 'Close my day' }).click();
   await expect(page.getByText('Jazaakumullahu khayran for showing up today.')).toBeVisible();

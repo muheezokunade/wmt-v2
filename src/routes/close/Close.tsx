@@ -8,7 +8,6 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { familyTitle } from '../../lib/families';
 import { uploadFile } from '../../lib/files';
-import { forgetNote, keptNote } from '../../lib/keptNote';
 import { useWakeLock } from '../../lib/wakeLock';
 import {
   MOODS,
@@ -30,7 +29,7 @@ import s from './Close.module.css';
 
 /**
  * Close your day (D-04; 07 C4; canvas "Today › Close your day"): about a minute at the end of the
- * day. How was today, one thing you're grateful for, your reflection (typed or a voice
+ * day. How was today, one thing you're grateful for, your reflection (typed or a 60-second voice
  * note) with a rotating muhasabah prompt, tomorrow's first actions, and an optional share with
  * any of your family, buddy and mentor (D-18, Dec-40). Private by default, never seen by admins.
  * Works offline: it saves here and syncs when the connection is back. Your past entries are below
@@ -60,17 +59,9 @@ function CloseDay({ userId }: { userId: string | null }) {
   // Bug 4: a note recorded but not sent yet is sent by Close my day, never dropped.
   const [voiceState, setVoiceState] = useState<{ recording: boolean; unsent: Recording | null }>({ recording: false, unsent: null });
   /** The note on its way up, whichever button sent it: Close my day waits for it, and it never goes twice. */
-  const uploading = useRef<Promise<string> | null>(null);
+  const uploading = useRef<{ blob: Blob; going: Promise<string> } | null>(null);
   const [sendingVoice, setSendingVoice] = useState(false);
   useWakeLock(sendingVoice);
-  // A 5-minute note is a lot to say again: it stays on this phone until the day is closed with it. One name for each day.
-  const keepAs = d && userId ? `${userId} journal ${d.day}` : undefined;
-  useEffect(() => {
-    if (!keepAs) return undefined;
-    let here = true;
-    void keptNote(keepAs).then((note) => { if (here && note) setMode('record'); });
-    return () => { here = false; };
-  }, [keepAs]);
   const [closing, setClosing] = useState(false);
   // UI-MOTION: Close my day shows its own progress, then a tick.
   const tick = useTick();
@@ -127,14 +118,20 @@ function CloseDay({ userId }: { userId: string | null }) {
   const saved = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`)).replace(',', '');
 
+  /** The same note is sent once, whichever button asks. Another note is a new upload, and the last one asked for counts. */
   function upload(recording: Recording): Promise<string> {
-    if (uploading.current) return uploading.current;
+    if (uploading.current?.blob === recording.blob) return uploading.current.going;
     setSendingVoice(true);
-    const going = uploadFile({ spaceId: space.id, kind: 'journal_note', blob: recording.blob, seconds: recording.seconds })
-      .then((file) => { setVoiceId(file.id); return file.id; })
-      .finally(() => { uploading.current = null; setSendingVoice(false); });
-    uploading.current = going;
-    return going;
+    const mine = { blob: recording.blob, going: uploadFile({ spaceId: space.id, kind: 'journal_note', blob: recording.blob, seconds: recording.seconds }).then((file) => file.id) };
+    uploading.current = mine;
+    const over = (id?: string) => {
+      if (uploading.current !== mine) return;
+      uploading.current = null;
+      setSendingVoice(false);
+      if (id) setVoiceId(id);
+    };
+    void mine.going.then(over, () => over());
+    return mine.going;
   }
 
   async function onVoice(recording: Recording) {
@@ -152,11 +149,11 @@ function CloseDay({ userId }: { userId: string | null }) {
     setError(null);
     let voice = voiceId;
     if (!voice) {
-      if (mode === 'record' && voiceState.recording && !uploading.current) {
+      if (mode === 'record' && voiceState.recording) {
         setError('Stop your recording first, then close your day.');
         return;
       }
-      const note = uploading.current ?? (mode === 'record' && voiceState.unsent ? upload(voiceState.unsent) : null);
+      const note = mode === 'record' && voiceState.unsent ? upload(voiceState.unsent) : uploading.current?.going;
       if (note) {
         try {
           voice = await note;
@@ -180,7 +177,6 @@ function CloseDay({ userId }: { userId: string | null }) {
         : "This day can't be closed any more.");
       return;
     }
-    if (voice && keepAs) void forgetNote(keepAs);
     setClosed({ streak: result.streak, offline: result.offline });
   }
 
@@ -256,7 +252,7 @@ function CloseDay({ userId }: { userId: string | null }) {
           </div>
           <div className={s.modes}>
             <SegmentedControl label="How to reflect" value={mode} onChange={setMode}
-              options={[{ id: 'record', name: 'Record it' }, { id: 'write', name: 'Write it' }]} />
+              options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
           </div>
           {mode === 'write' ? (
             <textarea aria-label="Your reflection" placeholder="Write a few lines…" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
@@ -265,7 +261,7 @@ function CloseDay({ userId }: { userId: string | null }) {
               Voice reflection saved. It goes with your entry.
             </p>
           ) : (
-            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} keepAs={keepAs} keepOnSend onSend={onVoice} sendError={error} onState={setVoiceState} />
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} onState={setVoiceState} />
           )}
         </div>
 
