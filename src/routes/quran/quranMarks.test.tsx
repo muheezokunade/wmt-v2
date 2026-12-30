@@ -20,16 +20,21 @@ const { AyahSheet } = await import('./AyahSheet');
 
 /** The page's fonts, with the Mushaf's own still on its way. */
 type Face = { family: string; status: string; loaded: Promise<unknown> };
-let arrive: () => void; let fail: () => void;
+let arrive: () => void; let fail: () => void; let forget: () => void; let done: () => void;
+const listening = new Set<() => void>();
 beforeEach(() => {
   const face: Face = { family: '"Quran Foundation Hafs"', status: 'loading', loaded: Promise.resolve() };
   face.loaded = new Promise((resolve, reject) => {
     arrive = () => { face.status = 'loaded'; resolve(face); };
     fail = () => { face.status = 'error'; reject(new Error('network')); };
+    // What a new stylesheet does in Chromium: for an instant the font counts as new, and then the page says it's done loading.
+    forget = () => { face.status = 'unloaded'; };
+    done = () => { face.status = 'loaded'; listening.forEach((heard) => heard()); };
   });
   const faces = [{ family: 'Amiri', status: 'loaded', loaded: Promise.resolve() }, face];
   Object.defineProperty(document, 'fonts', { configurable: true, value: {
     add: vi.fn(), ready: Promise.resolve(), load: () => Promise.resolve([]), check: () => false, forEach: (each: (face: Face) => void) => faces.forEach(each),
+    addEventListener: (kind: string, heard: () => void) => { if (kind === 'loadingdone') listening.add(heard); }, removeEventListener: (_: string, heard: () => void) => { listening.delete(heard); },
   } });
   // The printed page's own glyph font never comes, so the page stays text.
   vi.stubGlobal('FontFace', class { load() { return new Promise(() => undefined); } });
@@ -67,6 +72,21 @@ it.each(['printed page', 'running text', 'ayah by ayah'])('the reader, %s: Amiri
   expect(text()).toBe(AMIRI);
   await settled(arrive);
   expect(text()).toBe(SENT);
+});
+
+it('drawn again in the instant the font counts as new: the text as it came is back by itself, and nothing goes on listening', async () => {
+  const reader = () => <ReaderText data={{ ...page, lines: undefined } as never} settings={{ ...defaultReaderSettings, script: 'uthmani' }} playing={null} />;
+  const view = render(reader());
+  const text = () => shown(view.container.querySelector('[data-script="uthmani"]'));
+  await settled(arrive);
+  expect(text()).toBe(SENT);
+  forget();
+  view.rerender(reader());
+  expect(text()).toBe(AMIRI);
+  await settled(done);
+  expect(text()).toBe(SENT);
+  view.unmount();
+  expect(listening.size).toBe(0);
 });
 
 it('the reader: Amiri’s marks for good when the font can’t be had, and what a screen reader hears is the text as it came', async () => {
