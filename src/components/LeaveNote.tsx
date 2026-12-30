@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { useBlocker } from 'react-router-dom';
+import { Button, Sheet } from './ui';
+
+/**
+ * FIVE-MINUTES: a voice note isn't kept on the phone, so going to another page with one in hand asks first. Leaving means
+ * it's gone, even half sent. (A closed tab asks in the browser's own words;
+ * iPhones don't.)
+ */
+export function LeaveNote({ when, busy = false, onLeave, children }: {
+  when: boolean;
+  /** It's being saved this moment: too late to leave without it, and too soon to say it's safe. */
+  busy?: boolean;
+  /** At the tap, not when the page closes: the next page can take a moment, and a send could land in it. */
+  onLeave: () => void;
+  children: string;
+}) {
+  const blocker = useBlocker(({ currentLocation: a, nextLocation: b }) => when && (a.pathname !== b.pathname || a.search !== b.search));
+  useEffect(() => {
+    if (!when) return undefined;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [when]);
+  // It was sent while they were being asked: nothing to lose, so they go where they were going.
+  useEffect(() => { if (!when && blocker.state === 'blocked') blocker.proceed(); }, [when, blocker]);
+  if (!when || blocker.state !== 'blocked') return null;
+  return (
+    <Sheet title="Leave without your voice note?" onClose={() => blocker.reset()} closeLabel="Stay here"
+      instead={<Button variant="secondary" block disabled={busy} onClick={() => { onLeave(); blocker.proceed(); }}>Leave without it</Button>}>
+      <p>{children}</p>
+    </Sheet>
+  );
+}

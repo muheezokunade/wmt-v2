@@ -1,5 +1,5 @@
 import { dayKey } from '../../lib/dayKey';
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { laterFirstDay } from '../../lib/firstDay';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
 import { useNavigate } from 'react-router-dom';
@@ -8,7 +8,8 @@ import { EmptyState, Button, ButtonLink, FieldError, STORY_WORD, ScreenSkeleton,
 import { MicIcon, ShareIcon } from '../../components/ui/feedIcons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
-import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
+import { LeaveNote } from '../../components/LeaveNote';
+import { VoiceRecorder, type Recording, type VoiceState } from '../../components/VoiceRecorder';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useSpaceRules } from '../../lib/onboarding';
@@ -107,7 +108,12 @@ export function FamilyPanel() {
   const { share, sheet } = useShareCard();
   const [notice, setNotice] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
-  const uploaded = useRef<{ blob: Blob; id: string } | null>(null);
+  const uploaded = useRef<{ blob: Blob; id: string; tried: boolean } | null>(null);
+  const [voiceState, setVoiceState] = useState<VoiceState | null>(null);
+  const [posting, setPosting] = useState(false);
+  /** The send under way. Cancel and leaving empty it, and then nothing is posted. */
+  const sendingNote = useRef<object | null>(null);
+  useEffect(() => () => { sendingNote.current = null; }, []);
   const sending = useRef<{ body: string; id: string } | null>(null);
 
   if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
@@ -155,16 +161,42 @@ export function FamilyPanel() {
     }
   }
 
-  // D-13 follow-up: a voice note to the family (up to 2 minutes), sent as its own post.
+  function stopRecording() {
+    sendingNote.current = null;
+    setPosting(false);
+    setVoiceError(null);
+    setVoiceState(null);
+    setRecording(false);
+  }
+
+  // D-13 follow-up: a voice note to the family (up to 5 minutes), sent as its own post. Cancel, or leaving, before it's posted means gone.
   async function sendVoice(note: Recording) {
     setVoiceError(null);
+    const mine = {};
+    sendingNote.current = mine;
     try {
       // OWN-IDS: sending the same recording again uses the file that already went up.
-      if (uploaded.current?.blob !== note.blob) uploaded.current = { blob: note.blob, id: (await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds })).id };
-      await postFamilyVoice(space.id, uploaded.current.id);
-      setRecording(false);
+      if (uploaded.current?.blob !== note.blob) {
+        const { id } = await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds });
+        if (sendingNote.current !== mine) return;
+        uploaded.current = { blob: note.blob, id, tried: false };
+      }
+      const file = uploaded.current;
+      // The answer to an earlier try may have been lost: it goes again only if it isn't in the chat.
+      if (file.tried) {
+        const { data, error } = await thread.refetch();
+        if (sendingNote.current !== mine) return;
+        if (error) throw error;
+        if (data?.some((p) => p.voice_file_id === file.id)) return stopRecording();
+      }
+      file.tried = true;
+      setPosting(true);
+      await postFamilyVoice(space.id, file.id);
+      stopRecording();
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
     } catch (err) {
+      if (sendingNote.current !== mine) return;
+      setPosting(false);
       setVoiceError(tooMany(err) ? TOO_MANY : "Couldn't send your voice note. Check your connection and try again.");
       throw err;
     }
@@ -267,13 +299,16 @@ export function FamilyPanel() {
           }} />
       </section>
 
+      <LeaveNote when={Boolean(voiceState?.inHand)} busy={posting} onLeave={stopRecording}>
+        Your voice note hasn&apos;t been sent to your family yet. If you leave now, it will be lost.
+      </LeaveNote>
       <div ref={bar} className={s.write}>
         {chatError && <p role="alert" className={s.error}>{chatError}</p>}
         <FieldError id="family-over">{over ? overLongLine(over) : null}</FieldError>
         {recording ? (
           <div className={s.recorder}>
-            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={120} onSend={sendVoice} sendError={voiceError} />
-            <Button variant="secondary" block onClick={() => setRecording(false)}>
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={300} onSend={sendVoice} sendError={voiceError} onState={setVoiceState} />
+            <Button variant="secondary" block disabled={posting} onClick={stopRecording}>
               Cancel voice note
             </Button>
           </div>

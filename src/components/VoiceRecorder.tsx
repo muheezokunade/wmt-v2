@@ -11,6 +11,8 @@ const BARS = 34;
 /** Light bars still to record, as on the canvas. */
 const IDLE_LEVELS = [0.33, 0.52, 0.3, 0.2, 0.41, 0.28, 0.17, 0.14];
 
+/** `inHand`: there's a note, or part of one, that would be lost with the recorder; also while it's being sent. */
+export type VoiceState = { recording: boolean; unsent: Recording | null; inHand?: boolean };
 export type Recording = { blob: Blob; seconds: number; type: string };
 
 type Phase = 'idle' | 'starting' | 'recording' | 'paused' | 'finishing' | 'recorded' | 'sending' | 'blocked' | 'failed' | 'unsupported';
@@ -50,7 +52,11 @@ type VoiceRecorderProps = {
    * Bug 4: tells the screen whether a note is being recorded, and the recorded note not yet sent,
    * so a screen with its own Save (Close my day) can send it first instead of losing it.
    */
-  onState?: (state: { recording: boolean; unsent: Recording | null }) => void;
+  onState?: (state: VoiceState) => void;
+  /** The screen has put it out of sight: recording pauses (nobody is recorded without seeing it), and the note stays. */
+  away?: boolean;
+  /** The screen's own button is sending the note: the same as Send, so it can't be thrown away meanwhile. */
+  sending?: boolean;
 };
 
 const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
@@ -66,8 +72,9 @@ const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
  * TEN-MINUTES (#830, 24 Dec): a call pauses it and they carry on in the same note, the screen stays on, and with
  * `keepAs` a note that wasn't sent is here when they come back.
  */
-export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, keepAs, keepOnSend = false, sendError, onState }: VoiceRecorderProps) {
-  const [phase, setPhase] = useState<Phase>(() => (canRecord() ? 'idle' : 'unsupported'));
+export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, keepAs, keepOnSend = false, sendError, onState, away = false, sending = false }: VoiceRecorderProps) {
+  const [step, setPhase] = useState<Phase>(() => (canRecord() ? 'idle' : 'unsupported'));
+  const phase: Phase = sending && step === 'recorded' ? 'sending' : step;
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
   const [recording, setRecording] = useState<Recording | null>(null);
@@ -96,9 +103,10 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
   useEffect(() => {
     onState?.({
       recording: phase === 'starting' || phase === 'recording' || phase === 'paused' || phase === 'finishing',
-      unsent: phase === 'recorded' ? recording : null,
+      unsent: step === 'recorded' ? recording : null,
+      inHand: busy,
     });
-  }, [phase, recording, onState]);
+  }, [phase, step, recording, busy, onState]);
 
   const stopCapture = useCallback(() => {
     live.current = false;
@@ -283,6 +291,14 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
     setElapsed(engine.current.seconds());
     setPhase('paused');
   }
+
+  useEffect(() => {
+    if (!away) return;
+    pause();
+    player.current?.pause();
+    setPlaying(false);
+    // Also when it only starts once they've gone (the phone was still asking for the microphone).
+  }, [away, step]);
 
   function watchMicrophone(context: AudioContext, media: MediaStream) {
     context.onstatechange = () => { if (context.state !== 'running' && context.state !== 'closed') pause(); };
