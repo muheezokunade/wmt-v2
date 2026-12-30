@@ -167,7 +167,8 @@ describe('Family space (D-07)', () => {
       { id: 'v1', author_id: others[0]!.userId, kind: 'text', body: '', created_at: '2027-03-11T08:00:00Z',
         voice_file_id: 'file-1', voice: { duration_seconds: 42 } },
     ]);
-    expect(await screen.findByRole('button', { name: new RegExp(`Play voice note from ${others[0]!.firstName}, 0:42`) })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: new RegExp(`^Play ${others[0]!.firstName}’s voice note`) })).toBeTruthy();
+    expect(screen.getByText('0:42')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Record a voice note' }));
     expect(screen.getByRole('button', { name: 'Cancel voice note' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel voice note' }));

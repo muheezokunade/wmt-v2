@@ -103,7 +103,7 @@ describe('a family message', () => {
   const msg = (id: string, author_id: string | null, more: Partial<FamilyPost> = {}): FamilyPost => ({ id, author_id, kind: 'text', body: `Message ${id}`, created_at: '2026-12-30T20:00:00Z', ...more });
   const chat = (canHide: boolean, onReport = vi.fn(async () => undefined), onModerate = vi.fn(async () => undefined)) => {
     render(<FamilyMessages posts={[msg('1', 'yusuf'), msg('2', 'me', { hidden_at: '2026-12-30T21:00:00Z' }), msg('3', null, { kind: 'prompt' })]} me="me" names={new Map([['yusuf', 'Yusuf'], ['me', 'You']])}
-      dayOf={() => 'Today'} canHide={canHide} onPlay={vi.fn()} onReport={onReport} onModerate={onModerate} />);
+      dayOf={() => 'Today'} canHide={canHide} onReport={onReport} onModerate={onModerate} />);
     return { onReport, onModerate };
   };
 
@@ -148,13 +148,11 @@ describe('a family message', () => {
 it('the queue has reported family messages, and what was hidden lately with Show again', async () => {
   const user = userEvent.setup();
   const write = vi.fn(async () => undefined);
-  const play = vi.fn(async () => undefined);
-  render(<MemoryRouter><ModerationView write={write} play={play} posts={[{ what: 'family', id: 'f', family: 'Sabr', body: '', author: 'Yusuf', anonymous: false, reasons: ['Unkind'], voice: 'v', seconds: 9 }]}
+  render(<MemoryRouter><ModerationView write={write} posts={[{ what: 'family', id: 'f', family: 'Sabr', body: '', author: 'Yusuf', anonymous: false, reasons: ['Unkind'], voice: 'v', seconds: 9 }]}
     hidden={[{ what: 'comment', id: 'c', body: 'Gone', author: 'Tunde', anonymous: false, family: null, hidden_at: '2026-12-30T10:00:00Z', can_show: true },
       { what: 'post', id: 'p', body: 'Mine', author: 'Hafsa', anonymous: false, family: null, hidden_at: '2026-12-30T10:00:00Z', can_show: false }]} /></MemoryRouter>);
   expect(screen.getByText('In the Sabr family’s private chat')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: /^Play voice note from Yusuf/ }));
-  expect(play).toHaveBeenCalledWith('v');
+  expect(screen.getByRole('button', { name: 'Play Yusuf’s voice note' })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Keep message' }));
   expect(write).toHaveBeenLastCalledWith('moderate_message', { p_what: 'family', p_id: 'f', p_do: 'keep' });
   expect(screen.getAllByRole('button', { name: /^Show again/ })).toHaveLength(1);

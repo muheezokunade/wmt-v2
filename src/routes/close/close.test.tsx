@@ -141,7 +141,8 @@ describe('Close your day (D-04)', () => {
     expect(screen.getByRole('button', { name: 'Next month' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('Tue 9 Mar')).toBeTruthy();
     expect(screen.getByText('Where did my time go today?')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Play voice note from you, 0:42/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play your voice note from Tue 9 Mar' })).toBeTruthy();
+    expect(screen.getByText('0:42')).toBeTruthy();
     expect(screen.getByText('Shared with your buddy')).toBeTruthy();
     expect(screen.getByText('A hard day, but I prayed.')).toBeTruthy();
     expect(screen.getByText('Private')).toBeTruthy();

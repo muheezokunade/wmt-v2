@@ -16,7 +16,7 @@ let nowPlaying: HTMLAudioElement | null = null;
  * UI audit 6 Dec, finding 25: a voice note plays in the app's own bubble (Qur'an tint, a 44px play
  * button, a waveform that fills as it plays, the time left), not the browser's audio player.
  */
-export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = false, busy = false, onNeed, onExpired }: {
+export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = false, busy = false, onNeed, onExpired, onFailed }: {
   /** Null until it's asked for, with `onNeed`. */
   src: string | null;
   label: string;
@@ -28,6 +28,8 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
   onNeed?: () => void;
   /** The link ran out (it lasts 10 minutes, and so can a note): ask for a new one, and it goes on from the same second. */
   onExpired?: () => void;
+  /** The new link didn't play either. */
+  onFailed?: () => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -39,6 +41,8 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
   const place = useRef<{ at: number; playing: boolean; speed: number } | null>(null);
   const expired = useRef(onExpired);
   expired.current = onExpired;
+  const gaveUp = useRef(onFailed);
+  gaveUp.current = onFailed;
   const wanted = useRef(false);
 
   useEffect(() => {
@@ -54,7 +58,7 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
       if (back.playing) void el.play()?.then(() => setPlaying(true)).catch(() => setPlaying(false));
     };
     const failed = () => {
-      if (!expired.current || place.current) return; // the new link didn't work either
+      if (!expired.current || place.current) { setPlaying(false); gaveUp.current?.(); return; } // the new link didn't work either
       place.current = { at: el.currentTime, playing: wanted.current, speed: el.playbackRate };
       expired.current();
     };
@@ -63,6 +67,7 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
     const pause = () => { if (!el.error) wanted.current = false; setPlaying(false); };
     const start = () => {
       wanted.current = true;
+      setPlaying(true); // at once, so a slow line doesn't look like a tap that did nothing
       if (nowPlaying !== el) nowPlaying?.pause();
       nowPlaying = el;
     };
