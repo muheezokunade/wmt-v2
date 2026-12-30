@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { leftByChoice, signOut } from '../../lib/auth';
 import { setNext } from '../../app/next';
+import { signedInHere } from '../../lib/auth/storage';
 import { AuthScreen } from './AuthScreen';
 import { askServer, openAfresh } from '../../lib/reload';
 import { APP_HOST } from '../../lib/spaceHost';
@@ -82,6 +83,13 @@ export function NotConfigured() {
   );
 }
 
+/** ADHKAAR: the one part of WMT that works with no connection at all, from the screens that say there isn't one. */
+function SayAdhkaar() {
+  const navigate = useNavigate();
+  if (import.meta.env.VITE_ADHKAAR !== 'true' || !signedInHere()) return null;
+  return <button type="button" className={`${s.button} ${s.glassButton}`} onClick={() => navigate('/grow/adhkaar')}>Say your adhkaar</button>;
+}
+
 /** Something failed loading the member's Spaces. */
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   return (
@@ -90,6 +98,7 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
         <button type="button" className={s.button} onClick={onRetry}>
           Try again
         </button>
+        <SayAdhkaar />
       </div>
     </AuthScreen>
   );
@@ -149,6 +158,7 @@ export function Reconnecting({ carriesOn = false }: { /** The app goes on by its
         <button type="button" className={s.button} disabled={trying} onClick={() => void again()}>
           {trying ? 'Trying…' : 'Try again'}
         </button>
+        <SayAdhkaar />
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
