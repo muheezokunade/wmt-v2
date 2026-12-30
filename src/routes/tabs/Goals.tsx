@@ -1,3 +1,4 @@
+import { simulable } from '../../lib/simulator/simulable';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
@@ -318,6 +319,12 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
           <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
             Edit goal
           </Link>
+          {/* GOAL-SIM: left out of the build while the switch is off, so Goals and Today don't grow. */}
+          {import.meta.env.VITE_GOAL_SIMULATOR === 'true' && goal.actions.some((a) => (a.amount ?? 0) > 0 && simulable({ title: a.title })) && (
+            <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink} style={{ display: 'block', width: 'fit-content' }}>
+              Simulate my future
+            </Link>
+          )}
         </div>
       )}
     </article>

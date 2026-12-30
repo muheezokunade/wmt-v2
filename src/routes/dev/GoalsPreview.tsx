@@ -124,7 +124,11 @@ export function GoalsPreview() {
     const today = new Date();
     const moved = new URLSearchParams(window.location.search).has('moved');
     const big = new URLSearchParams(window.location.search).has('big');
-    qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)).map((g) =>
+    // GOAL-SIM: ?sim gives the Qur'an and walking actions amounts, so a goal can be simulated.
+    const sim = new URLSearchParams(window.location.search).has('sim');
+    const simmed = (g: Goal): Goal => !sim ? g : g.id === 'g1' ? { ...g, pillar: 'learning' as const, title: 'Read more books', target_value: 90, target_unit: 'pages', actions: g.actions.filter((a) => a.id === 'a2').map((a) => ({ ...a, title: 'Read 3 pages of a book', anchor: 'evening' as const, amount: 3 })) }
+      : g.id === 'g2' ? { ...g, target_unit: 'minutes', target_value: 600, actions: g.actions.map((a) => ({ ...a, title: 'Walk 20 minutes after Asr', amount: 20 })) } : g;
+    qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)).map(simmed).map((g) =>
       !big ? g : g.id === 'g1' ? { ...g, title: 'Save for the house', pillar: 'work' as const, target_value: 100_000_000, target_unit: 'naira saved' }
         : g.id === 'g2' ? { ...g, title: 'Walk 10,000 steps a day', target_value: 300_000, target_unit: 'steps', actions: g.actions.map((a) => ({ ...a, amount: 10_000 })) } : g));
     // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.

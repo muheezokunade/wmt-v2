@@ -38,7 +38,7 @@ const GOAL: Goal = {
 const reason = 'My new shift starts at 6am on weekdays.';
 const shape = (a: Goal['actions'][number]) => requests.shapeOf(a);
 
-function open(path: string, mine: requests.MyActionRequest[] = []) {
+function open(path: Parameters<typeof renderApp>[0], mine: requests.MyActionRequest[] = []) {
   const view = renderApp(path);
   view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, MARCH), [GOAL]);
   view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, monthStart(MID_MONTH)), [GOAL]);
@@ -174,5 +174,55 @@ describe('CHANGE-REQUEST: Admin › Requests', () => {
     expect(screen.getByRole('region', { name: 'Sam: delete request' }).textContent).toContain('Their past days stay.');
     expect(screen.getByText('He cancelled it')).toBeTruthy();
     expect(screen.getByText('She cancelled it')).toBeTruthy();
+  });
+});
+
+describe('GOAL-SIM (Claude 4\'s read, 1): "Apply to my goal" brings the amount', () => {
+  it('the editor opens with the simulated amount filled in and one line saying where it came from; nothing is saved', async () => {
+    vi.setSystemTime(new Date(2027, 1, 28, 13, 0)); // 28 Feb, 13:00: March's window is open, so the action can be changed here
+    open({ pathname: '/goals/g1/edit', search: `?month=${MARCH}`, state: { simulated: { actionId: 't1', amount: 3 } } });
+    expect(await screen.findByText('From the simulator: 3 each time. Nothing changes until you tap Save.')).toBeTruthy();
+    // The action opens; "Each tick counts as" is under More options.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /More options/ }));
+    await waitFor(() => expect((document.querySelector('#action-amount') as HTMLInputElement | null)?.value).toBe('3'));
+    expect(requests.requestActionChange).not.toHaveBeenCalled();
+  });
+
+  it('a running action outside the window: the request opens with the amount filled in, and only sends on its own button', async () => {
+    open({ pathname: '/goals/g1/change/t1', search: `?month=${MARCH}`, state: { simulated: { actionId: 't1', amount: 3 } } });
+    expect(await screen.findByText('From the simulator: 3 each time. Nothing changes until an admin says yes.')).toBeTruthy();
+    expect(requests.requestActionChange).not.toHaveBeenCalled();
+  });
+
+  it('used once: the amount leaves the page\'s history, so going back or reloading doesn\'t fill it in again (Reviewer 14:18, C)', async () => {
+    vi.setSystemTime(new Date(2027, 1, 28, 13, 0));
+    const view = open({ pathname: '/goals/g1/edit', search: `?month=${MARCH}`, state: { simulated: { actionId: 't1', amount: 3 } } });
+    await screen.findByText(/From the simulator: 3 each time/);
+    await waitFor(() => expect(view.router.state.location.state).toBeNull());
+    expect(view.router.state.location.pathname).toBe('/goals/g1/edit');
+    expect(view.router.state.location.search).toBe(`?month=${MARCH}`);
+  });
+
+  it('the request screen takes it out of the history too, and keeps the amount', async () => {
+    const view = open({ pathname: '/goals/g1/change/t1', search: `?month=${MARCH}`, state: { simulated: { actionId: 't1', amount: 3 } } });
+    expect(await screen.findByText(/From the simulator: 3 each time/)).toBeTruthy();
+    await waitFor(() => expect(view.router.state.location.state).toBeNull());
+    expect(screen.getByText(/From the simulator: 3 each time/)).toBeTruthy();
+  });
+
+  it('after Start again, the line goes too', async () => {
+    vi.setSystemTime(new Date(2027, 1, 28, 13, 0));
+    const { keepGoalDraft, goalDraftKey } = await import('../../lib/goalDrafts');
+    keepGoalDraft(goalDraftKey(TEST_USER.id, TEST_SPACE.id, 'g1'), { ...GOAL, title: 'Closer to the Quran, kept' }, GOAL);
+    open({ pathname: '/goals/g1/edit', search: `?month=${MARCH}`, state: { simulated: { actionId: 't1', amount: 3 } } });
+    await screen.findByText(/From the simulator: 3 each time/);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Start again' }));
+    expect(screen.queryByText(/From the simulator/)).toBeNull();
+  });
+
+  it('no simulated amount: the editor opens as before', async () => {
+    open(`/goals/g1/edit?month=${MARCH}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/From the simulator/)).toBeNull();
   });
 });
