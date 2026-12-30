@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { asMembersSeeIt, EVERY_CLUSTER, fontsThatDrew, readerWithout, wordsInAnotherFont } from './helpers/quran-letters';
+import { asMembersSeeIt, EVERY_CLUSTER, EVERY_CLUSTER_STANDING_IN, fontsThatDrew, readerWithout, wordsInAnotherFont } from './helpers/quran-letters';
 
 // #27, 17 Dec: on page 604, قُلۡ showed as قُ. The text was right; the machine's own Arabic font had drawn it, and has no shape
 // for a letter with the Qur'an's sukun. No font of the machine's may ever draw the Qur'an, whatever happens to the network.
@@ -46,7 +46,7 @@ test('the font that stands in can draw every letter, mark and sign of the Hafs t
     box.style.fontFamily = "'Amiri'";
     for (const text of clusters) { const span = document.createElement('span'); span.textContent = text; box.append(span, ' '); }
     document.body.append(box);
-  }, EVERY_CLUSTER);
+  }, EVERY_CLUSTER_STANDING_IN);
   await page.evaluate(() => document.fonts.ready);
   for (const { own, family, text } of await fontsThatDrew(page, '#clusters span')) expect(own, `${family} drew ${text}`).toBe(true);
 });
