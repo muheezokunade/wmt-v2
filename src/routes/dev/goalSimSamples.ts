@@ -22,15 +22,16 @@ export function sampleFutureGoals(month: string): Goal[] {
 
 export function sampleFutureLines(today: string, fresh: boolean): SimLines {
   const from = `${today.slice(0, 4)}-01-01`;
+  const off = [{ from: addDays(today, 40), to: addDays(today, 46) }];
   const line = (g: (typeof GOALS)[number]): SimLine => ({
     key: `goal:${g.id}`, goal: { id: g.id, title: g.title, pillar: g.pillar }, activity: g.activity ?? 'general', unit: g.unit,
-    recorded: { amount: fresh ? 0 : g.logged, from }, ownRate: fresh ? null : g.own, off: fresh ? [] : [{ from: addDays(today, 40), to: addDays(today, 46) }],
+    recorded: { amount: fresh ? 0 : g.logged, from }, ownRate: fresh ? null : g.own, off: fresh ? [] : off,
     counts: [{ series: g.act[0], title: g.act[1], amount: g.act[2], schedule: g.act[3] === 'days' ? { kind: 'days', days: g.act[4]! } : { kind: g.act[3] } }],
     ...(g.activity === 'quran-memorising' ? { most: 6236 - g.logged } : {}),
   });
-  if (fresh) return { today, lines: GOALS.map(line), asks: [] };
-  const tracker: SimLine = { key: 'page-tracker', goal: null, activity: 'quran-reading', unit: 'pages', recorded: { amount: 1096, from }, ownRate: null, ownPerDay: 3.2, counts: [] };
+  if (fresh) return { today, lines: GOALS.map(line), asks: [], off: [] };
+  const tracker: SimLine = { key: 'page-tracker', goal: null, activity: 'quran-reading', unit: 'pages', recorded: { amount: 1096, from }, ownRate: null, ownPerDay: 3.2, off, counts: [] };
   const ask: SimLine = { ...line(GOALS[2]!), key: 'goal:f6', goal: { id: 'f6', title: 'Read the Qur’an daily', pillar: 'faith' }, activity: 'quran-reading',
     counts: [{ series: 'fs6', title: 'Read 2 pages of Qur’an', amount: 2, schedule: { kind: 'daily' } }], recorded: { amount: 520, from } };
-  return { today, lines: [tracker, ...GOALS.map(line)], asks: [ask] };
+  return { today, lines: [tracker, ...GOALS.map(line)], asks: [ask], off };
 }

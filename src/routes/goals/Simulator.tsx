@@ -5,7 +5,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useProfile } from '../../lib/you';
 import { goalWindow, monthStart, useGoals, WEEKDAYS } from '../../lib/goals';
-import { project, todayFor, type SimPeriod, type SimSchedule } from '../../lib/simulator/core';
+import { project, todayFor, type SimPeriod, type SimSchedule, type SimSpan } from '../../lib/simulator/core';
 import { outcome, shown, BOOK_PAGES } from '../../lib/simulator/general';
 import { applyLeadsTo, savableAmount, simulable } from '../../lib/simulator/simulable';
 import { BOOKED_NOTE, PAUSES_NOTE } from '../../lib/simulator/words';
@@ -72,7 +72,7 @@ export function Component() {
   const record = useReadingRecord(space.id, auth.user?.id ?? null, quranAsked && !sample);
   // GOAL-SIM 2: their own pace, for a goal of theirs. Read once as the page opens; nothing is read while they move a control.
   const start = todayFor(today, profile.data?.time_zone);
-  const lines = useGoalSimLines(space.id, auth.user?.id ?? null, start, TWO && Boolean(goal && action) && !profile.isLoading);
+  const lines = useGoalSimLines(space.id, auth.user?.id ?? null, start, TWO && !quranAsked && !goals.isLoading && !profile.isLoading);
   const theirs = action?.series_id ? [...(lines.data?.lines ?? []), ...(lines.data?.asks ?? [])].find((l) => l.counts.some((c) => c.series === action.series_id)) : undefined;
   const own = theirs?.ownRate ?? null;
   const keep = chosen ?? own ?? 0.8;
@@ -82,7 +82,7 @@ export function Component() {
   const schedule: SimSchedule = how === 'days' ? { kind: 'days', days } : how === 'perWeek' ? { kind: 'perWeek', times } : { kind: how };
   const period: SimPeriod = span === '365' ? { kind: 'calendar', unit: 'year', count: 1 } : span === '1825' ? { kind: 'calendar', unit: 'year', count: 5 }
     : span === '90' ? { kind: 'calendar', unit: 'month', count: 3 } : { kind: 'days', count: span === 'custom' ? custom : Number(span) };
-  const pauses = theirs ? [...(theirs.off ?? []), ...(theirs.offFor?.[action?.series_id ?? ''] ?? [])] : [];
+  const pauses = [...(lines.data?.off ?? []), ...(theirs?.offFor?.[action?.series_id ?? ''] ?? [])];
   const r = project({ amount, schedule, start, period, pauses }, keep);
   // Qur'an reading has its own extension (1b): never books, never a second sum.
   const quran = !otherQuran && /qur.?an|mushaf|juz|ajza|khatm/i.test(`${goal?.title ?? ''} ${action?.title ?? ''} ${unit}`);
@@ -197,7 +197,7 @@ export function Component() {
         {SimulatorMore && (
           <Suspense fallback={null}>
             <SimulatorMore now={{ amount, schedule }} unit={unit} start={start} pauses={pauses} end={r.end} spanWords={spanWords} keep={keep} own={own}
-              line={lineNow(theirs, action?.series_id, { amount, schedule, unit }, start)}
+              line={lineNow(theirs, action?.series_id, { amount, schedule, unit }, start, pauses)}
               onChoose={(c) => {
                 setAmount(c.amount);
                 setHow(c.schedule.kind);
@@ -213,8 +213,8 @@ export function Component() {
 }
 
 /** The goal's own line with what's tried here in place of this action, or a line of its own when it isn't one of theirs. */
-function lineNow(theirs: SimLine | undefined, series: string | undefined, now: { amount: number; schedule: SimSchedule; unit: string }, today: string): SimLine {
+function lineNow(theirs: SimLine | undefined, series: string | undefined, now: { amount: number; schedule: SimSchedule; unit: string }, today: string, off: readonly SimSpan[]): SimLine {
   const { unit, ...how } = now;
   if (theirs && theirs.unit === unit) return { ...theirs, counts: theirs.counts.map((c) => (c.series === series ? { ...c, ...how } : c)) };
-  return { key: 'tried', goal: null, activity: 'general', unit, recorded: { amount: 0, from: today }, ownRate: null, counts: [{ series: '', title: '', ...how }] };
+  return { key: 'tried', goal: null, activity: 'general', unit, recorded: { amount: 0, from: today }, ownRate: null, off, counts: [{ series: '', title: '', ...how }] };
 }

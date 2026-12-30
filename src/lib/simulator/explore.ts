@@ -2,7 +2,7 @@
  * GOAL-SIM 2: comparing, working back from a target, and the dates on the way. Pure, on the core's sums. Nothing here says
  * "behind", promises a date, or puts 80% above someone who already keeps more than that.
  */
-import { addDays, daysBetween, finishDate, keepRate, opportunities, requiredFor, type SimSchedule } from './core';
+import { addDays, daysBetween, finishDate, keepRate, opportunities, requiredFor, type SimSchedule, type SimSpan } from './core';
 import { MARK, reachDate, type Keeping, type SimLine } from './projection';
 import { unitKind, type UnitKind } from './general';
 
@@ -67,6 +67,8 @@ export type Target = {
   to: string;
   schedule: SimSchedule;
   rate: number;
+  /** Booked pauses and days off still to come. */
+  off?: readonly SimSpan[];
   /** The most they'd do each time, if they said. */
   most?: number | null;
 };
@@ -87,7 +89,7 @@ export function workBack(t: Target): WorkedBack {
   if (t.target - Math.max(0, t.done) <= 0) return { state: 'reached' };
   if (daysBetween(t.from, t.to) <= 0) return { state: 'no-days' };
   if (keepRate(t.rate) <= 0) return { state: 'nothing-kept' };
-  const plan = { schedule: t.schedule, start: t.from, period: { kind: 'until', date: t.to }, done: t.done } as const;
+  const plan = { schedule: t.schedule, start: t.from, period: { kind: 'until', date: t.to }, done: t.done, pauses: t.off ?? [] } as const;
   const need = requiredFor(t.target, plan, t.rate);
   if (!need) return { state: 'no-days' };
   const amount = doable(t.unit, need.exact);
@@ -95,7 +97,7 @@ export function workBack(t: Target): WorkedBack {
   const tooMuch = most !== null && amount > most;
   const instead: Instead[] = [];
   if (most !== null && tooMuch) {
-    const date = finishDate({ amount: most, schedule: t.schedule, start: t.from, done: t.done }, t.rate, t.target);
+    const date = finishDate({ amount: most, schedule: t.schedule, start: t.from, done: t.done, pauses: t.off ?? [] }, t.rate, t.target);
     if (date) instead.push({ kind: 'later', date, amount: most });
     if (t.schedule.kind !== 'daily') {
       const daily = requiredFor(t.target, { ...plan, schedule: { kind: 'daily' } }, t.rate);

@@ -6,7 +6,7 @@ import { dayAtAge, daysForTimes, doable, milestones, otherWays, waysToKeep, week
 import { futureOf, type FutureChoices } from './future';
 import { newGoalFrom, savedSchedule } from './handover';
 import { linesFrom, type SimGoal, type SimRecords } from './lines';
-import type { SimLine } from './projection';
+import { projectLine, type SimLine } from './projection';
 import { aboutWords, amountWords, BOOKED_NOTE, keptWords, scheduleWords } from './words';
 
 const today = '2026-12-31';
@@ -50,6 +50,13 @@ describe('working back', () => {
       const r = workBack(t({ target, unit, rate, schedule: { kind: 'days', days: [1, 4] } }));
       expect(r.state === 'needs' && r.amount * r.times * rate).toBeGreaterThanOrEqual(target - 1e-6);
     }
+  });
+
+  it('a booked pause is left out of the days there are', () => {
+    const off = [{ from: '2027-02-01', to: '2027-03-31' }];
+    expect(workBack(t({ off }))).toMatchObject({ times: 306, amount: 21 });
+    const tracker = { ...line({ ownPerDay: 2, counts: [] }), off };
+    expect(projectLine(tracker, { kind: 'own', otherwise: 0.8 }, today, '2027-12-31').projected).toBe(612);
   });
 
   it('counts what’s done once, and says when it’s there already', () => {
@@ -160,6 +167,7 @@ describe('Your Future Self', () => {
     today,
     lines: [line({ key: 'a', ownRate: 0.5 }), line({ key: 'b', unit: 'minutes', goal: { id: 'g2', title: 'Walk', pillar: 'health' }, counts: [{ series: 'w', title: 'Walk', amount: 30, schedule: { kind: 'daily' } }] }),
       line({ key: 'c', unit: 'hours', goal: { id: 'g3', title: 'Sew', pillar: 'work' } })],
+    off: [],
     asks: [line({ key: 'x', goal: { id: 'g4', title: 'Reading', pillar: 'faith' } })],
   };
   const all = (r: ReturnType<typeof futureOf>) => r.pillars.flatMap((p) => p.lines);

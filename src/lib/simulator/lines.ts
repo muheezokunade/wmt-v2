@@ -36,6 +36,8 @@ export type SimLines = {
   lines: SimLine[];
   /** Reading in a goal that may be the reading the tracker already counts: asked about, and not in it until they say. */
   asks: SimLine[];
+  /** Booked pauses and days off still to come, for a goal that isn't saved yet. */
+  off: readonly SimSpan[];
 };
 
 /** The ticks a month would hold if every one were kept, near enough. */
@@ -79,7 +81,7 @@ export function linesFrom(goals: readonly SimGoal[], records: SimRecords, today:
   const asks: SimLine[] = [];
   const reads = tracker?.perDay != null && tracker.perDay > 0;
   if (tracker && reads) {
-    lines.push({ key: 'page-tracker', goal: null, activity: 'quran-reading', unit: 'pages', recorded: { amount: tracker.recorded, from }, counts: [], ownRate: null, ownPerDay: tracker.perDay! });
+    lines.push({ key: 'page-tracker', goal: null, activity: 'quran-reading', unit: 'pages', recorded: { amount: tracker.recorded, from }, counts: [], ownRate: null, ownPerDay: tracker.perDay!, off: records.off });
   }
   for (const goal of goals) {
     const actions = goal.actions.filter((a) => simulable({ title: a.title }) && (a.schedule !== 'days' || (a.days ?? []).length > 0)
@@ -95,7 +97,7 @@ export function linesFrom(goals: readonly SimGoal[], records: SimRecords, today:
     for (const a of actions) by.set(activityOf(a, goal), [...(by.get(activityOf(a, goal)) ?? []), a]);
     for (const [activity, some] of by) put(line(goal, some, activity, by.size === 1 ? `goal:${goal.id}` : `goal:${goal.id}:${activity}`, false));
   }
-  return { today, lines, asks };
+  return { today, lines, asks, off: records.off };
 }
 
 /** Where "recorded" begins: 1 January of the member's year. */

@@ -11,6 +11,7 @@ import { addDays, daysBetween, todayFor, type SimSchedule } from '../../lib/simu
 import { milestones, stepFor, workBack, type Instead } from '../../lib/simulator/explore';
 import { BOOK_PAGES } from '../../lib/simulator/general';
 import { newGoalFrom, savedSchedule, type Simulated } from '../../lib/simulator/handover';
+import type { SimLines } from '../../lib/simulator/lines';
 import type { SimLine } from '../../lib/simulator/projection';
 import { applyLeadsTo, isPrayerTitle, savableAmount, simulable } from '../../lib/simulator/simulable';
 import { aboutDate, aboutWords, amountWords, BOOKED_NOTE, keptWords, scheduleWords, wholeDate } from '../../lib/simulator/words';
@@ -40,8 +41,9 @@ export function Component() {
   const goals = useGoals(space.id, user, monthStart(now));
   const goal = goals.data?.find((g) => g.id === params.get('goal'));
   const action = goal?.actions.filter((a) => simulable({ title: a.title }))[Number(params.get('action') ?? 0)];
-  const lines = useGoalSimLines(space.id, user, today, Boolean(goal && action) && !profile.isLoading);
-  const line = action?.series_id ? [...(lines.data?.lines ?? []), ...(lines.data?.asks ?? [])].find((l) => l.counts.some((c) => c.series === action.series_id)) : undefined;
+  const lines = useGoalSimLines(space.id, user, today, !profile.isLoading);
+  const off = [...(lines.data?.off ?? []), ...(lineOf(lines.data, action?.series_id)?.offFor?.[action?.series_id ?? ''] ?? [])];
+  const line = lineOf(lines.data, action?.series_id);
   const own = line?.ownRate ?? null;
 
   const [typedUnit, setUnit] = useState<string | null>(null);
@@ -64,9 +66,9 @@ export function Component() {
   const target = (wanted ?? 0) * (books ? pages || BOOK_PAGES : 1);
   const from = addDays(today, 1);
   const prayers = isPrayerTitle(unit);
-  const back = wanted && !prayers ? workBack({ target, done, unit: each, from, to: date, schedule, rate, most }) : null;
+  const back = wanted && !prayers ? workBack({ target, done, unit: each, from, to: date, schedule, rate, off, most }) : null;
   const need = back?.state === 'needs' ? back : null;
-  const path: SimLine | null = need && { key: 'back', goal: null, activity: 'general', unit: each, recorded: { amount: done, from: today }, ownRate: null, counts: [{ series: '', title: '', amount: need.amount, schedule }] };
+  const path: SimLine | null = need && { key: 'back', goal: null, activity: 'general', unit: each, recorded: { amount: done, from: today }, ownRate: null, off, counts: [{ series: '', title: '', amount: need.amount, schedule }] };
   const marks = path ? milestones(path, { kind: 'rate', rate }, today, addDays(date, 31), { target }) : [];
   const limit = `${Number(today.slice(0, 4)) + 10}${today.slice(4, 8)}28`;
 
@@ -178,6 +180,9 @@ export function Component() {
     </>
   );
 }
+
+/** The line an action of theirs is in. */
+const lineOf = (found: SimLines | undefined, series: string | undefined) => (series ? [...(found?.lines ?? []), ...(found?.asks ?? [])].find((l) => l.counts.some((c) => c.series === series)) : undefined);
 
 /** The end of this year, or of next year when that's under 90 days away. */
 function yearOn(today: string): string {
