@@ -157,14 +157,15 @@ function CloseDay({ userId }: { userId: string | null }) {
 
   const recorderShown = mode === 'record' && !voiceId;
 
-  async function close() {
-    if (!d || !userId) return;
+  /** True once the day is closed. */
+  async function close(): Promise<boolean> {
+    if (!d || !userId) return false;
     setError(null);
     let voice = voiceId;
     if (!voice) {
       if (mode === 'record' && voiceState.recording) {
         setError('Stop your recording first, then close your day.');
-        return;
+        return false;
       }
       // In writing, only a note they sent goes with it.
       const note = mode === 'record' && voiceState.unsent ? upload(voiceState.unsent) : uploading.current?.going;
@@ -173,11 +174,11 @@ function CloseDay({ userId }: { userId: string | null }) {
           voice = await note;
         } catch {
           setError("We couldn't upload your voice note, so your day isn't closed yet. Try again, or write it instead.");
-          return;
+          return false;
         }
       }
     }
-    if (!here.current) return; // they left without it, and the day stays open
+    if (!here.current) return false; // they left without it, and the day stays open
     setSaving(true);
     queueEntry(userId, { space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share });
     const result = await flushEntries(userId).catch((why: unknown) => { setSaving(false); throw why; });
@@ -194,9 +195,10 @@ function CloseDay({ userId }: { userId: string | null }) {
       setError(result.refusedReason === 'wrong_file'
         ? "Your voice note couldn't be attached. Record it again, or write it instead."
         : DAY_OVER);
-      return;
+      return false;
     }
     setClosed({ streak: result.streak, offline: result.offline });
+    return true;
   }
 
   if (closed) {
@@ -225,7 +227,7 @@ function CloseDay({ userId }: { userId: string | null }) {
 
   function closeNow() {
     setClosing(true);
-    void close().then(() => tick.flash()).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
+    void close().then((done) => { if (done) tick.flash(); }).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
   }
 
   return (
@@ -347,7 +349,7 @@ function CloseDay({ userId }: { userId: string | null }) {
             {error}
           </p>
         )}
-        {error === DAY_OVER && <ButtonLink to="/today" variant="secondary" block>Back to Today</ButtonLink>}
+        {error === DAY_OVER && <ButtonLink to="/today" variant="secondary" block className={s.dayOver}>Back to Today</ButtonLink>}
         {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach.
             TH-01: the button comes before Past entries, as in the designs. */}
         <div className={s.actions}>

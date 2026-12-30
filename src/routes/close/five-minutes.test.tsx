@@ -2,13 +2,18 @@
 // and a stand-in microphone. One upload and one post for each note, and none is lost, or sent, without the member saying so.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthContext } from '../../lib/auth';
 import * as familySpace from '../../lib/familySpace';
 import * as files from '../../lib/files';
 import * as journal from '../../lib/journal';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
+const flash = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/motion', async (o) => ({ ...(await o<typeof import('../../lib/motion')>()), useTick: () => ({ done: false, flash }) }));
 vi.mock('../../lib/files', async (o) => ({ ...(await o<typeof import('../../lib/files')>()), uploadFile: vi.fn() }));
 vi.mock('../../lib/journal', async (o) => ({ ...(await o<typeof import('../../lib/journal')>()), flushEntries: vi.fn() }));
 vi.mock('../../lib/familySpace', async (o) => ({ ...(await o<typeof import('../../lib/familySpace')>()), postFamilyVoice: vi.fn() }));
@@ -117,6 +122,7 @@ describe('Close your day', () => {
     expect(await screen.findByText(/^Jazaakumullahu khayran/)).toBeTruthy();
     expect(uploads).toHaveLength(1);
     expect(saved()).toEqual([['v1', '']]);
+    await waitFor(() => expect(flash).toHaveBeenCalledTimes(1));
   });
 
   it('Redo means gone', async () => {
@@ -177,6 +183,7 @@ describe('Close your day', () => {
     await uploads[0]!.land('v1');
     expect((await screen.findByRole('alert')).textContent).toBe("This day can't be closed any more.");
     expect(screen.getByRole('link', { name: 'Back to Today' })).toBeTruthy();
+    expect(flash).not.toHaveBeenCalled(); // no "done" tick on a day that didn't close
   });
 
   it('leaving with a note asks first. Leaving while it is being sent leaves the day open', async () => {
@@ -194,6 +201,21 @@ describe('Close your day', () => {
     await uploads[0]!.land('v1');
     expect(saved()).toEqual([]);
     expect(journal.flushEntries).not.toHaveBeenCalled();
+  });
+
+  it('a session that ends with a note in hand goes to sign-in, even with the question open', async () => {
+    const user = userEvent.setup();
+    const { router, queryClient, rerender } = await openClose(user);
+    await record(user);
+    await act(async () => { await router.navigate('/you'); });
+    await screen.findByRole('dialog', { name: 'Leave without your voice note?' });
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={{ status: 'signed-out', user: null }}><RouterProvider router={router} /></AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/signin'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('with no note, and after closing with one, leaving asks nothing', async () => {
