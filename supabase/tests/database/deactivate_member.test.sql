@@ -5,6 +5,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(65);
+-- The restore test runs this on a copy of a live group too: other people's renewals mustn't be claimed first. Rolls back.
+update public.subscriptions set next_charge_at = null where next_charge_at is not null;
 create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
 -- PAUSED-DAYS: this file needs several days owed in a row, so its days closed before that rule began.
 update private.rule_dates set starts_at = 'infinity' where rule = 'paused_days_add_nothing';

@@ -6,6 +6,12 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(14);
+-- The restore test runs this on a copy of a live group too: only this test's old records count. Rolls back.
+do $$ declare t regclass; begin
+  for t in select oid from pg_class where relnamespace = 'migration'::regnamespace and relkind = 'r' loop
+    execute format('truncate %s cascade', t);
+  end loop;
+end $$;
 
 select set_config('wmt.test_now', '2026-12-04 09:00+00', true);
 -- v2 accounts (made through Supabase Auth's admin API in a real run).

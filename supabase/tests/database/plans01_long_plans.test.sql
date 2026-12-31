@@ -6,6 +6,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(54);
+-- The restore test runs this on a copy of a live group too, where the switch may be on. Only then is "made switched off" skipped: a fresh database still
+-- checks it, because it has no people. Rolls back.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'long_plans';
+-- On that copy other people's renewals mustn't be claimed first either.
+update public.subscriptions set next_charge_at = null where next_charge_at is not null;
 
 select set_config('wmt.test_now', now()::text, true) is null;
 insert into auth.users (id, email) values
@@ -36,7 +41,9 @@ grant all on plans_t to authenticated;
 grant execute on all functions in schema pg_temp to authenticated;
 
 -- Switched off ---------------------------------------------------------------------------------------------------
-select is((select enabled from public.platform_flags where key = 'long_plans'), false, 'PLANS-01: the flag starts off');
+select case when current_setting('wmt.live_on') = 'true' then skip('plans01_long_plans: long_plans has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'long_plans'), false, 'PLANS-01: the flag starts off') end;
+update public.platform_flags set enabled = false where key = 'long_plans';
 select is((select string_agg(interval_months || ':' || amount_kobo, ',' order by interval_months) from public.member_plans p
             join public.spaces s on s.id = p.space_id where s.slug = 'wmt' and p.offered), '3:1350000,6:2600000,12:5000000',
   'PLANS-01: WMT''s 3, 6 and 12-month prices are ready (N13,500, N26,000, N50,000)');

@@ -10,6 +10,9 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(33);
+-- The restore test runs this on a copy of a live group too, where a group may have it on. Only then is "no Space has it on" skipped: a fresh database
+-- still checks it, because it has no people. Rolls back.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and exists (select 1 from public.space_settings where weekly_review))::text, true);
 
 -- March 2027: Monday 1 March. The week under review is Monday 8 to Sunday 14 March.
 select set_config('wmt.test_now', '2027-03-14 11:00+00', true);   -- Sunday 14 March, 12:00 Lagos
@@ -55,7 +58,8 @@ end $$;
 -- Switched off: nothing shows and nothing saves.
 select is((select weekly_review from public.space_settings where space_id = 'a1e00000-0000-4000-8000-0000000000a1'), false,
   'switched off by default, for every Space');
-select is((select count(*)::int from public.space_settings where weekly_review), 0, 'no Space has it on, WMT included');
+select case when current_setting('wmt.live_on') = 'true' then skip('gwr_weekly_review: weekly_review has been switched on since it was made', 1) else
+  is((select count(*)::int from public.space_settings where weekly_review), 0, 'no Space has it on, WMT included') end;
 select pg_temp.act_as('a1e00000-0000-4000-8000-0000000000e1');
 select is((public.weekly_review('a1e00000-0000-4000-8000-0000000000a1') ->> 'enabled')::boolean, false, 'off: the screen is told it is off');
 select throws_ok($$ select public.save_weekly_review('a1e00000-0000-4000-8000-0000000000a1', '2027-03-08', '[]', 'x') $$, 'P0001', 'weekly_review_off',
