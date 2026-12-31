@@ -4,6 +4,11 @@
 /* The night over it lifts a little with each slide, so the year ends as day breaks. */
 .sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(13 12 36 / 84%), rgb(17 16 44 / 72%) 45%, rgb(13 12 36 / 86%)); opacity: calc(1 - var(--dawn) * .62); }
 .sky::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 38%, rgb(255 150 84 / 46%) 78%, rgb(255 190 112 / 30%)); opacity: var(--dawn); }
+/* On a wide screen the bright horizon sits behind the words, so the night lifts less there. */
+@media (min-width: 48rem) {
+  .sky::after { opacity: calc(1 - var(--dawn) * .22); }
+  .sky::before { opacity: calc(var(--dawn) * .4); }
+}
 .frame {
   position: relative; box-sizing: border-box; display: flex; flex-direction: column; min-height: 100%; max-width: 34rem; margin-inline: auto;
   padding: max(12px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
