@@ -82,6 +82,13 @@ seconds in the log. Record the run link, backup age and elapsed time after succe
 The pgTAP suite runs separately from the manifest's commit. If that commit is
 missing, stop and investigate. A PR dry run instead loads app data and applies pending migrations.
 
+**A run started by hand saves one project: the one chosen in `target`** (staging unless changed). The list of runs and the
+run's notice name it ("Saved production: production/…"), and a run that saved nothing fails.
+
+**"This backup is N update(s) behind its tests"** means it was saved after a merge and before that merge's updates were
+released. The tests of those updates then fail, so the run is red, and the restore itself can still be right. Make a new
+backup after the release and run the test again.
+
 Before anyone signs in, the restore is compared with the backup itself: the rows in every table, every member's
 coins, current and best streaks, coin ledger totals, the scheduled jobs, and every reference between tables. Any
 difference fails the run. For production the log says only whether they match. It never gives a number or a
