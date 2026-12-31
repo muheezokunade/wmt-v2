@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { drawShareCard } from '../../lib/drawShareCard';
 import { wrapYear } from '../../lib/wrapDay';
 import { wrapExtrasKey, type WrapExtras } from '../../lib/yearWrap';
+import { onboardingKey } from '../../lib/onboardingState';
 import { profileKey } from '../../lib/you';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -15,11 +16,12 @@ const FULL = { year: 2026, days_on_track: 280, days_counted: 330, perfect_days: 
 const EXTRAS: WrapExtras = { ticks: 1984, top: { title: 'Walk 8,000 steps', times: 212 }, months: [19, 22, 17, 24, 26, 21, 25, 28, 23, 26, 25, 24], comebacks: 14 };
 
 /** The page with the member's own reads already in. */
-function open(wrapped: object, extras: WrapExtras, { joined = '2026-03-02T09:00:00Z', family = null as object | null } = {}) {
+function open(wrapped: object, extras: WrapExtras, { joined = '2026-03-02T09:00:00Z', family = null as object | null, moved = false } = {}) {
   const view = renderApp('/goals/wrapped/2026');
   view.queryClient.setQueryData(['wrapped', TEST_SPACE.id, TEST_USER.id, 2026], wrapped);
   view.queryClient.setQueryData(wrapExtrasKey(TEST_SPACE.id, TEST_USER.id, 2026), extras);
   view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Umar', gender: 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: joined });
+  view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-12-31T09:00:00Z', from_old_app: moved });
   view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], family);
   return view;
 }
@@ -77,6 +79,14 @@ describe('YEAR-WRAP: the year, one moment to a slide', () => {
     expect(container.textContent).not.toMatch(/January|200/);
     expect(screen.queryByRole('button', { name: 'Share my year' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Done' })).toBeTruthy();
+  });
+
+  it('a member moved from the old app in December isn’t taken for someone new', async () => {
+    const user = userEvent.setup();
+    open({ ...FULL, days_on_track: 0, days_counted: 0, belts: [], goals_hit: 0 }, { ticks: 0, top: null, months: NONE, comebacks: 0 }, { joined: '2026-12-20T09:00:00Z', moved: true });
+    expect(await screen.findByText('Umar, you’re still here.')).toBeTruthy();
+    expect(await read(user)).toEqual(['Your 2026 in WMT', 'And now']);
+    expect(screen.queryByRole('button', { name: 'Share my year' })).toBeNull();
   });
 
   it('someone who joined after the year has none', async () => {

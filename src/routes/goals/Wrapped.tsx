@@ -9,6 +9,7 @@ import { BELTS } from '../../lib/beltDefinitions';
 import { myDays } from '../../lib/cardData';
 import { buddyOf, familyTitle, useMyFamily } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
+import { useOnboarding } from '../../lib/onboardingState';
 import { startedCard, wrappedCard } from '../../lib/shareCard';
 import { useProfile } from '../../lib/you';
 import { useWrapExtras, type WrapExtras } from '../../lib/yearWrap';
@@ -131,6 +132,7 @@ export function Component() {
   const extras = useWrapExtras(space.id, userId, year);
   const profile = useProfile(userId);
   const family = useMyFamily(space.id, userId);
+  const onboarding = useOnboarding(space.id, userId);
   const { share, sheet } = useShareCard();
   const y = query.data;
 
@@ -148,7 +150,8 @@ export function Component() {
   const hereThen = joined ? isoDate(new Date(joined)) <= `${year}-12-31` : false;
   if (!y.days_counted && !extras.data?.ticks && !hereThen) return page(<p className={s.empty}>No days counted in {year}.</p>);
 
-  const late = hereThen && joined !== undefined && isoDate(new Date(joined)) >= `${year}-12-01`;
+  // A member moved from the old app has a December account here, however long they've been in WMT. Not known yet: not late.
+  const late = hereThen && joined !== undefined && isoDate(new Date(joined)) >= `${year}-12-01` && onboarding.data?.from_old_app === false;
   const buddy = family.data && userId ? buddyOf(family.data, userId)?.firstName ?? null : null;
   const top = y.belts[y.belts.length - 1];
   const me: Me = { name: profile.data?.first_name ?? null, family: family.data ? familyTitle(family.data.name) : null, buddy, late, open: isoDate(new Date()) <= `${year}-12-31` };

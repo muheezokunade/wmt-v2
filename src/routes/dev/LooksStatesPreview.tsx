@@ -9,6 +9,7 @@ import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from
 import { monthRecapKey, type MonthRecap } from '../../lib/monthReview';
 import { defaultReaderSettings, type readerContent } from '../../lib/quranReader';
 import type { Wrapped } from '../../lib/wrapped';
+import { onboardingKey } from '../../lib/onboardingState';
 import { wrapExtrasKey, type WrapExtras } from '../../lib/yearWrap';
 import { profileKey } from '../../lib/you';
 import { DetailView } from '../feed/Pages';
@@ -47,6 +48,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     id: USER.id, first_name: LONG_NAME, gender: 'sister', time_zone: 'Africa/Lagos',
     family_visibility_at: iso(900), deletion_requested_at: null, created_at: params.has('new') ? '2026-12-30T09:00:00Z' : '2026-01-01T09:00:00Z',
   });
+  qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: iso(900), from_old_app: false });
   qc.setQueryData(['inbox-unread', USER.id], 3);
 
   const recap: MonthRecap = {
