@@ -24,6 +24,8 @@ const pages: RouteObject[] = [
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
   // EVENTS: every event is data (Admin › Events); Goal-Setting Night is the first.
   { path: '/events/:key', lazy: () => import('../routes/website/EventPage').then(({ EventPage }) => ({ Component: EventPage })) },
+  // EVENT-RECORDING: a few questions, then the recording, with the way to join under it.
+  { path: '/events/:key/recording', lazy: () => import('../routes/website/RecordingPage').then(({ RecordingPage }) => ({ Component: RecordingPage })) },
   { path: '/goal-setting-night', element: <Navigate to="/events/goal-setting-night-2027" replace /> },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.

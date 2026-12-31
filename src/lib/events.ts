@@ -14,6 +14,8 @@ export type EventScene = { title: string; text: string; image: string; chips?: s
 export type PublicEvent = {
   key: string; title: string; subline: string; description: string; starts_at: string; ends_at: string;
   hero_image: string; scenes: EventScene[]; status: 'draft' | 'open' | 'closed' | 'past'; ended: boolean;
+  /** EVENT-RECORDING: there's one to watch. Its link comes only after the feedback form. */
+  has_recording?: boolean;
 };
 export type AdminEventRow = PublicEvent & { published: boolean; meet_link: string | null; whatsapp_link: string | null; count: number };
 export type Registered = { title: string; starts_at: string; ends_at: string; meet_link: string | null; whatsapp_link: string | null; token: string };
@@ -131,6 +133,93 @@ export function registrationProblem(error: unknown) {
 }
 
 /** The calendar file for one registration: served by the Worker as text/calendar, with the links. */
+/** EVENT-RECORDING (Muheez, 31 Dec): what someone says about the night before its recording opens. */
+export type FeedbackForm = {
+  there: '' | 'yes' | 'no'; rating: string; takeaway: string; better: string; wmt: '' | 'in' | 'want' | 'not_now'; firstName: string; email: string;
+};
+export const emptyFeedback: FeedbackForm = { there: '', rating: '', takeaway: '', better: '', wmt: '', firstName: '', email: '' };
+export type FeedbackField = 'there' | 'rating' | 'wmt' | 'firstName' | 'email';
+export const FEEDBACK_FIELDS: FeedbackField[] = ['there', 'rating', 'wmt', 'firstName', 'email'];
+
+export function checkFeedback(form: FeedbackForm): Partial<Record<FeedbackField, string>> {
+  const problems: Partial<Record<FeedbackField, string>> = {};
+  if (!form.there) problems.there = 'Tell us if you were there.';
+  if (form.there === 'yes' && !form.rating) problems.rating = 'Tell us how it was.';
+  if (!form.wmt) problems.wmt = 'Choose one.';
+  if (!form.firstName.trim()) problems.firstName = 'Add your first name.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) problems.email = 'Check your email address.';
+  return problems;
+}
+
+/** Saves the answers through the registration Worker, which then says where the recording is. */
+export async function submitEventFeedback(key: string, form: FeedbackForm, send: typeof fetch = fetch): Promise<{ recording_url: string }> {
+  const endpoint = registrationEndpoint();
+  if (!endpoint) throw new EventRegistrationError('registration_unavailable');
+  let turnstile: string | undefined;
+  try {
+    turnstile = await joinRobotToken('event');
+  } catch {
+    throw new EventRegistrationError('robot_check');
+  }
+  const there = form.there === 'yes';
+  const response = await send(endpoint + '/v1/events/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      event: key,
+      firstName: form.firstName.trim().replace(/\s+/g, ' '),
+      email: form.email.trim().toLowerCase(),
+      wasThere: there,
+      rating: there ? Number(form.rating) : null,
+      takeaway: there ? form.takeaway.trim() : '',
+      better: there ? form.better.trim() : '',
+      wmt: form.wmt,
+      ...(turnstile ? { turnstile } : {}),
+    }),
+  });
+  if (!response.ok) {
+    const refused = response.status === 403 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : undefined;
+    throw new EventRegistrationError(response.status === 429 ? 'registration_rate_limited' : response.status === 400 ? 'invalid_registration'
+      : response.status === 404 ? 'no_recording' : refused === 'robot_check' ? 'robot_check' : 'registration_unavailable');
+  }
+  return await response.json() as { recording_url: string };
+}
+
+export function feedbackProblem(error: unknown) {
+  const word = error instanceof Error ? error.message : '';
+  if (word === 'no_recording') return 'The recording isn’t up yet. Come back a little later.';
+  if (word === 'registration_rate_limited' || word === 'invalid_registration' || word === 'robot_check') return registrationProblem(error);
+  return 'We couldn’t send your answers just now. Check your connection and try again.';
+}
+
+/** The player's address for a YouTube link, or null when it isn't one. */
+export function recordingEmbed(link: string): string | null {
+  try {
+    const url = new URL(link);
+    const host = url.hostname.replace(/^(?:www|m)\./, '');
+    const id = host === 'youtu.be' ? url.pathname.slice(1)
+      : host === 'youtube.com' ? url.searchParams.get('v') ?? /^\/(?:live|embed)\/([^/]+)/.exec(url.pathname)?.[1] : null;
+    return url.protocol === 'https:' && id && /^[\w-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kept on this device only, so someone who has answered doesn't answer again to finish watching. */
+export type KeptRecording = { url: string; name: string; wmt: FeedbackForm['wmt'] };
+const recordingKey = (key: string) => 'wmt.recording.' + key;
+export function rememberRecording(key: string, kept: KeptRecording) {
+  try { localStorage.setItem(recordingKey(key), JSON.stringify(kept)); } catch { /* A private window: it asks again next time. */ }
+}
+export function rememberedRecording(key: string): KeptRecording | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(recordingKey(key)) ?? 'null') as KeptRecording | null;
+    return kept && typeof kept.name === 'string' && recordingEmbed(kept.url) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
 export function calendarLink(key: string, token: string, endpoint = registrationEndpoint()) {
   return endpoint ? `${endpoint}/v1/events/calendar?key=${encodeURIComponent(key)}&t=${encodeURIComponent(token)}` : null;
 }
