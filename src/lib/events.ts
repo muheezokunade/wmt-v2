@@ -192,6 +192,10 @@ export function feedbackProblem(error: unknown) {
   return 'We couldn’t send your answers just now. Check your connection and try again.';
 }
 
+/** The short summary of an event to read instead of watching, for the events that have one (Muheez, 31 Dec). */
+const SUMMARIES: Record<string, string> = { 'goal-setting-night-2027': '/summaries/wmt-goal-setting-night-summary.pdf' };
+export const eventSummary = (key: string): string | null => (Object.hasOwn(SUMMARIES, key) ? SUMMARIES[key] ?? null : null);
+
 /** The player's address for a YouTube link, or null when it isn't one. */
 export function recordingEmbed(link: string): string | null {
   try {

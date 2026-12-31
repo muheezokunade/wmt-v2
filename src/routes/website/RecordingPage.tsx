@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { FieldError } from '../../components/ui';
 import {
-  FEEDBACK_FIELDS, checkFeedback, emptyFeedback, feedbackProblem, recordingEmbed, rememberedRecording, rememberRecording,
+  FEEDBACK_FIELDS, checkFeedback, emptyFeedback, eventSummary, feedbackProblem, recordingEmbed, rememberedRecording, rememberRecording,
   submitEventFeedback, useEventPage,
   type FeedbackField, type FeedbackForm, type PublicEvent,
 } from '../../lib/events';
@@ -137,6 +137,7 @@ export function RecordingView({ event, send, start }: { event: PublicEvent; send
   useEffect(() => { document.title = event.title + ' recording · WMT'; }, [event.title]);
   useEffect(() => { if (fresh) { window.scrollTo?.(0, 0); document.getElementById('recording-title')?.focus({ preventScroll: true }); } }, [fresh]);
   const player = open ? recordingEmbed(open.url) : null;
+  const summary = eventSummary(event.key);
   return (
     <div className={s.site}>
       <main id="main">
@@ -147,7 +148,7 @@ export function RecordingView({ event, send, start }: { event: PublicEvent; send
           <SiteNav />
           <div className={s.intro + ' ' + r.intro}>
             <h1 id="recording-title" tabIndex={-1}>{open ? (open.name ? 'Here you go, ' + open.name : 'Here you go') : <>Watch <span className={r.title}>{event.title}</span></>}</h1>
-            <p className={e.line}>{open ? event.title + ', from start to finish.' : 'Answer a few quick questions, and the recording opens right here.'}</p>
+            <p className={e.line}>{open ? 'The talks from ' + event.title + '.' : 'Answer a few quick questions, and the recording opens right here.'}</p>
           </div>
           <div className={r.body}>
             {open
@@ -155,6 +156,7 @@ export function RecordingView({ event, send, start }: { event: PublicEvent; send
                 {player
                   ? <div className={r.player}><iframe src={player} title={event.title + ' recording'} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
                   : <p className={e.notice}>The recording couldn’t open here. <a className={e.link} href={open.url} target="_blank" rel="noopener noreferrer">Watch it on YouTube</a></p>}
+                {summary && <p className={r.read}><a className={s.ghost} href={summary} target="_blank" rel="noopener">Read the summary (PDF)</a></p>}
                 <Next wmt={open.wmt} />
               </>
               : <Feedback event={event} send={send} onDone={(url, form) => {
