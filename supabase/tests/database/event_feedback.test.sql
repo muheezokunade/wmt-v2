@@ -9,6 +9,8 @@ create function pg_temp.u(n int) returns uuid language sql as $$ select ('ef0000
 insert into auth.users (id, email, email_confirmed_at) select pg_temp.u(n), 'ef-' || n || '@example.test', now() from generate_series(1, 4) n;
 insert into public.spaces (slug, name) select 'wmt', 'We Move Tomorrow' where not exists (select 1 from public.spaces where slug = 'wmt');
 insert into public.spaces (id, slug, name) values ('ef000000-0000-4000-8000-0000000000a2', 'ef-other', 'Other, disposable');
+-- A copy of a real database already has its owner, and a group has one: the test's owner stands in until the rollback.
+update public.memberships m set role = 'admin' from public.spaces s where s.id = m.space_id and s.slug = 'wmt' and m.role = 'owner';
 insert into public.memberships (space_id, user_id, role)
 select s.id, pg_temp.u(n), r::public.space_role from public.spaces s, (values (1, 'owner'), (2, 'admin'), (3, 'member')) v(n, r) where s.slug = 'wmt';
 insert into public.memberships (space_id, user_id, role) values ('ef000000-0000-4000-8000-0000000000a2', pg_temp.u(4), 'owner');
