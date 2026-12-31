@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { prayersApartFor } from '../../lib/prayersApart';
 import { Component as Privacy } from './Privacy';
 import { Component as Terms } from './Terms';
 
@@ -60,12 +61,21 @@ describe('PRIVACY-TRUTH: Terms', () => {
 
   it('explains I slept off: once a calendar month, above 80% clears, exactly 80% still owes (Reviewer, 22 Dec)', () => {
     expect(terms).toContain('I slept off: once a calendar month you can reopen one missed day');
-    expect(terms).toContain('If you get the day above 80%, anything still owed for it is cleared');
+    // PRAYERS-APART: from its start date the page says what "above 80%" means then (Terms.tsx, `apart`).
+    const above = prayersApartFor('') ? ' (all its due prayers ticked, and above 80% of your own tasks)' : '';
+    expect(terms).toContain(`If you get the day above 80%${above}, anything still owed for it is cleared`);
     expect(terms).toContain("At exactly 80% the day counts as met, but what's owed for it is still owed");
     expect(terms).not.toMatch(/reaches 80%/);
     expect(terms).toContain("doesn't carry over to the next month");
     expect(sql('d21_slept_off')).toMatch(/one voucher per member per calendar month/);
     // D-21b: at the standard exactly, the items stay owed.
     expect(sql('d21b_slept_off_above_80')).toMatch(/At the standard exactly, it still counts as met but its items stay owed/);
+  });
+});
+
+describe('PAUSE-FEE: Terms', () => {
+  it('says from when a new pause leaves the fee date alone, the same day as the database', () => {
+    expect(textOf('terms')).toContain("From 1 January 2027, a new pause doesn't move your fee date: your membership fee is still due while you're paused. In your first 10 days, if you haven't paid yet, a full pause moves the end of those days.");
+    expect(sql('pause_keeps_fee_date')).toContain("select date '2027-01-01'");
   });
 });

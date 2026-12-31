@@ -12,6 +12,7 @@ import { COVERS_SCREEN, imageSet } from './imageSet';
 import { Footer, SiteNav } from './WebsitePage';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
+import { everyDayLine } from '../../lib/prayersApart';
 
 /**
  * EVENTS (#27, Reviewer 20 Dec) and EVENTS-DESIGN (Muheez, 20 Dec, the design canvas): /events/:key in the home
@@ -146,7 +147,7 @@ function Done({ event, done, name }: { event: PublicEvent; done: Registered; nam
 }
 
 /** After the event, or once an admin has closed registration: what's next instead of the event's own scenes. */
-const NEXT = { title: 'Every day counts', text: 'Small tasks around your five prayers. Tick off 80% by 11pm.', image: 'day', chips: undefined };
+const next = () => ({ title: 'Every day counts', text: everyDayLine().replace('\n', ' '), image: 'day', chips: undefined });
 
 function JoinNext() {
   return <JoinLink className={s.button} />;
@@ -180,7 +181,7 @@ export function EventView({ event, register, going }: { event: PublicEvent; regi
   // "ended" from the database covers both an event that's over and one an admin has closed early.
   const over = event.status === 'past' || new Date(event.ends_at).getTime() <= Date.now();
   const hero = { title: event.title, text: eventWhen(event.starts_at), image: event.hero_image, chips: undefined };
-  const scenes = [hero, ...(event.ended ? [NEXT] : event.scenes)];
+  const scenes = [hero, ...(event.ended ? [next()] : event.scenes)];
   return (
     <div className={s.site}>
       <main id="main">

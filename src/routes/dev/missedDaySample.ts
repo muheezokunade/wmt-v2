@@ -46,6 +46,14 @@ export function seedMissedDay(qc: QueryClient, spaceId: string, params: URLSearc
       [...PLAN.map(([t, at, more]): Plan => [t, at, { ...more, must: false }]), ['Read Surah Al-Kahf (Juz 15 and 16) with tafsir before Jumu’ah, then call my parents and my grandmother', '21:00', { must: true }],
         ['Alhamdulillahirabbilalameen'.repeat(3), '21:10'], ['Stretch', '21:12'], ['Plan tomorrow', '21:15'], ['Sleep by 10:30pm', '22:35']]),
     none: () => null,
+    // PRAYERS-APART: ?why=prayer, every own action done and Asr left (her own page, with the prayers apart).
+    prayer: () => {
+      const page = build(day, ['Asr'], { reason: 'prayer', owed: { id: 'dev-donation', kind: 'donation' } },
+        { Asr: { must: true } });   // the MUST is for yesterday's app; this page ignores it
+      const own = page.tasks.filter((t) => !t.builtin);
+      return { ...page, done: own.filter((t) => t.state === 'done').length, total: own.length, pct: 100,
+        prayers: { due: 5, done: 4, left: ['asr'], compulsory: true } };
+    },
   };
   qc.setQueryData(missedDayKey(spaceId, day, null), (samples[params.get('why') ?? ''] ?? (() => build(day, MUST_LEFT, {}, saved)))());
 }

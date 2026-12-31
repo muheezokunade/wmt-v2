@@ -50,7 +50,7 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
   ];
   qc.setQueryData(myPauseRequestsKey(spaceId), mine);
   // ?booked: one she booked herself before pauses needed an admin.
-  const booked: BookedPause[] = params.has('booked') ? [{ id: 'b1', start_day: addDays(today, 9), end_day: addDays(today, 15) }] : [];
+  const booked: BookedPause[] = params.has('booked') ? [{ id: 'b1', start_day: addDays(today, 9), end_day: addDays(today, 15), created_at: new Date(Date.now() - 86_400_000).toISOString() }] : [];
   qc.setQueryData(bookedPausesKey(spaceId), booked);
   const admin: AdminPauseRequest[] = none ? [] : [
     {
