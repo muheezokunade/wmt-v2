@@ -27,7 +27,7 @@ describe('the words Muheez approved (docs/design/payment-email)', () => {
 Your payment is in. You’re paid up to 31 January.
 
 1 month of WMT: ₦5,000
-Paid on: Friday 1 January 2027
+Paid on: 1 January 2027
 Paid with: Visa ending 4242
 Covers: 1 to 31 January 2027
 
@@ -70,7 +70,7 @@ describe('the cases the picture doesn’t show', () => {
   });
   it('recorded by hand today, for 3 months: how, the last day, and the next payment at the plan’s own amount', () => {
     const text = paymentEmail({ ...THREE, paid_on: '2026-12-31', channel: 'other', by_hand: true }, ORIGIN).text;
-    for (const line of ['You’re paid up to 31 March.', '3 months of WMT: ₦13,500', 'Paid on: Thursday 31 December 2026', 'Paid with: Recorded by our team',
+    for (const line of ['You’re paid up to 31 March.', '3 months of WMT: ₦13,500', 'Paid on: 31 December 2026', 'Paid with: Recorded by our team',
       'Covers: 1 January to 31 March', 'Your next payment: Thursday 1 April, ₦13,500', 'You pay this one yourself in Membership.']) expect(text).toContain(line);
     expect(text).not.toMatch(/null|undefined|card/i);
     // Whatever way the database gives it: never a card, and never nothing.

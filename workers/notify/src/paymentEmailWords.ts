@@ -53,7 +53,7 @@ export function paymentWords(p: PaymentFacts) {
   // NEW: "Recorded by our team", for one the owner marked paid. It has no channel, and we don't know how the money came.
   const how = p.by_hand ? 'Recorded by our team' : p.card?.last4 ? cardName(p.card) : (p.channel && CHANNEL[p.channel]) || null;
   const rows: [string, string][] = [
-    ['Paid on', show(p.paid_on, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })],
+    ['Paid on', show(p.paid_on, { day: 'numeric', month: 'long', year: 'numeric' })],
     // A way of paying we have no word for isn't said, as on its receipt in the app.
     ...(how ? [['Paid with', how] as [string, string]] : []),
     ['Covers', covers(p.from, p.to, p.paid_on)],
@@ -91,7 +91,7 @@ export function paymentWords(p: PaymentFacts) {
 }
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-// A day never leaves its month on a narrow phone: "Monday", then "1 February".
+// A day never leaves its month on a narrow phone.
 const MONTH = 'January|February|March|April|May|June|July|August|September|October|November|December';
 const together = (text: string) => esc(text).replace(new RegExp(`(\\d{1,2}) (${MONTH})`, 'g'), '$1&nbsp;$2').replace(/ is in$/, ' is&nbsp;in');
 const TABLE = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
@@ -105,10 +105,20 @@ export function paymentEmail(p: PaymentFacts, origin: string, pictures = `${orig
   const from = esc(pictures);
   const row = ([label, value]: [string, string]) =>
     `<tr><td valign="top" style="font-size:15px;line-height:22px;color:#5c5e62;padding:12px 12px 0 0;white-space:nowrap;">${esc(label)}</td><td align="right" valign="top" style="font-size:15px;line-height:22px;padding-top:12px;">${together(value)}</td></tr>`;
+  // The day stays on one line at 360 px, so its size grows with the screen (.day, .sum). A long one ("Wednesday 10 February") has no
+  // room beside the amount, so the amount moves up, beside the words above it.
+  const label = `<div style="font-size:14px;line-height:20px;color:#6b5320;font-weight:600;">${esc(w.box.label)}</div>`;
+  const day = `<div class="day" style="font-size:17px;line-height:30px;font-weight:700;">${together(w.box.day).replace(' ', '&nbsp;')}</div>`;
+  const beside = (words: string) => (w.box.amount
+    ? `${TABLE}><tr><td valign="top">${words}</td><td class="sum" align="right" valign="top" style="font-size:17px;line-height:${words === day ? 30 : 20}px;font-weight:700;padding-left:8px;white-space:nowrap;">${esc(w.box.amount)}</td></tr></table>` : words);
+  const next = w.box.day.length > 17 ? beside(label) + day : label + beside(day);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><meta name="format-detection" content="telephone=no, date=no, address=no, email=no"><title>${esc(w.subject)}</title><style>
 a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font:inherit!important}
 u + .body .stay-a{background:#000;mix-blend-mode:screen}
 u + .body .stay-b{background:#000;mix-blend-mode:difference}
+@media (max-width:340px){.day,.sum{font-size:15px!important}}
+@media (min-width:385px){.day,.sum{font-size:19px!important}}
+@media (min-width:504px){.day{font-size:22px!important}}
 </style></head>
 <body class="body" style="margin:0;padding:0;background:#fff8ec;color:#171a20;font-family:Manrope,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 ${TABLE} bgcolor="#fff8ec" style="background:#fff8ec;"><tr><td align="center" style="padding:16px 12px 28px;">
@@ -121,9 +131,8 @@ ${TABLE} style="max-width:480px;">
 ${TABLE}>
 <tr><td style="font-size:16px;line-height:24px;font-weight:600;white-space:nowrap;">${esc(w.bought)}</td><td align="right" style="font-size:20px;line-height:24px;font-weight:700;">${esc(w.amount)}</td></tr>
 ${w.rows.map(row).join('')}</table>
-${w.moves ? `<div style="font-size:15px;line-height:22px;color:#5c5e62;padding-top:12px;">${esc(w.moves)}</div>` : ''}${TABLE} style="margin-top:24px;"><tr><td bgcolor="#fff1d3" style="background:#fff1d3;border-radius:18px;padding:18px 20px;">
-<div style="font-size:14px;line-height:20px;color:#6b5320;font-weight:600;">${esc(w.box.label)}</div>
-${TABLE}><tr><td style="font-size:22px;line-height:30px;font-weight:700;">${together(w.box.day)}</td>${w.box.amount ? `<td align="right" valign="top" style="font-size:18px;line-height:30px;font-weight:700;padding-left:12px;">${esc(w.box.amount)}</td>` : ''}</tr></table>
+${w.moves ? `<div style="font-size:15px;line-height:22px;color:#5c5e62;padding-top:12px;">${esc(w.moves)}</div>` : ''}${TABLE} style="margin-top:24px;"><tr><td bgcolor="#fff1d3" style="background:#fff1d3;border-radius:18px;padding:18px 16px;">
+${next}
 <div style="font-size:15px;line-height:22px;color:#3d4146;padding-top:6px;">${esc(w.box.body)}</div></td></tr></table>
 ${TABLE} style="margin-top:20px;"><tr><td align="center" bgcolor="#171a20" style="background:#171a20;border-radius:18px;"><a href="${site}/you/membership" style="display:block;padding:15px;font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none;">${esc(w.button)}</a></td></tr></table>
 <div style="font-size:15px;line-height:23px;color:#3d4146;padding-top:22px;">${esc(w.thanks)}</div></td></tr>

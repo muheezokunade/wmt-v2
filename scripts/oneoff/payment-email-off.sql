@@ -5,7 +5,7 @@
 begin;
 do $$
 begin
-  update public.platform_flags set enabled = false, reason = 'Off again: the email after a membership payment', updated_at = now()
+  update public.platform_flags set enabled = false, reason = 'Off again: a message after each membership payment', updated_at = now()
    where key = 'payment_email' and enabled;
   if found then
     insert into public.audit_log (space_id, actor_id, action, target_table, details)

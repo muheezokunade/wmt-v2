@@ -318,6 +318,16 @@ jobs:
           bash scripts/go-live/private-log.sh psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
 
       # ---- oneoff: a reviewed SQL file from scripts/oneoff/ ------------------------------------
+      # PAYMENT-EMAIL: a missing file answers 200 with the app's own page, so the kind counts too.
+      - name: The payment email's pictures are on our address
+        if: inputs.step == 'oneoff' && inputs.script == 'payment-email-on.sql'
+        run: |
+          for want in "payment-sky.jpg image/jpeg" "payment-logo.png image/png"; do
+            read -r file kind <<< "$want"
+            got=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{content_type}' "https://app.wemovetomorrow.com/email/${file}" || true)
+            [ "$got" = "200 ${kind}" ] || { echo "::error::/email/${file} answers '${got}', not a picture. Release the app first; the email stays off."; exit 1; }
+            echo "/email/${file}: ${got}"
+          done
       - name: Run a one-off SQL file on production
         if: inputs.step == 'oneoff'
         env:
