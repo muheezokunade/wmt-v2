@@ -8,7 +8,7 @@ import { graceKey } from '../../lib/grace';
 import { isoDate, monthStart, useGoals } from '../../lib/goals';
 import { useMembership } from '../../lib/membership';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, PRAYERS_COUNT, PRAYERS_TOO, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, requestPause,
+  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, PRAYERS_COUNT, PRAYERS_TOO, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, pauseMovesFee, requestPause,
   useBookedPauses, useMyPauseRequests, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
 import s from './Grace.module.css';
@@ -87,7 +87,7 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // UX Auditor (22 Dec): a pause can't be put back without an admin, so cancelling one asks first.
-  const [asking, setAsking] = useState<{ cancel: () => Promise<unknown>; feeDays: number; start?: string; end?: string } | null>(null);
+  const [asking, setAsking] = useState<{ cancel: () => Promise<unknown>; feeDays: number; start?: string; end?: string; made?: string } | null>(null);
   const membership = useMembership(space.id, userId);
   const end = addDays(start || tomorrow, days - 1);
   // Her actions in the month the pause starts, grouped by goal.
@@ -140,7 +140,7 @@ export function Component() {
       <SubHeader title="Request a pause" subline="An admin approves it" backTo="/you/grace" />
       {asking && (
         <Sheet title="Cancel this pause?" closeLabel="Keep it" onClose={() => setAsking(null)}>
-          <p>To pause again, you’ll need to ask an admin.{asking.feeDays > 0 && feeMoveLine(membership.data?.subscription, asking.feeDays, { start: asking.start, end: asking.end, trialDays: membership.data?.plan?.trial_days })}</p>
+          <p>To pause again, you’ll need to ask an admin.{asking.feeDays > 0 && feeMoveLine(membership.data?.subscription, asking.feeDays, { start: asking.start, end: asking.end, made: asking.made, trialDays: membership.data?.plan?.trial_days })}</p>
           <Button block onClick={() => { setAsking(null); void run(asking.cancel, 'Pause cancelled.'); }}>Cancel the pause</Button>
         </Sheet>
       )}
@@ -154,7 +154,7 @@ export function Component() {
           <>
             <h2 className={s.h2}>Already booked</h2>
             {(booked.data ?? []).map((p) => (
-              <BookedCard key={p.id} p={p} today={today} busy={busy} onCancel={(id) => setAsking({ cancel: () => cancelBookedPause(id), feeDays: pauseLength(p.start_day, p.end_day), start: p.start_day, end: p.end_day })} />
+              <BookedCard key={p.id} p={p} today={today} busy={busy} onCancel={(id) => setAsking({ cancel: () => cancelBookedPause(id), feeDays: pauseLength(p.start_day, p.end_day), start: p.start_day, end: p.end_day, made: p.created_at })} />
             ))}
           </>
         )}
@@ -167,7 +167,7 @@ export function Component() {
               <RequestCard key={r.id} r={r} today={today} busy={busy}
                 onCancel={(id) => {
                   if (r.status === 'waiting') void run(() => cancelPauseRequest(id), 'Request cancelled.');
-                  else setAsking({ cancel: () => cancelPauseRequest(id), feeDays: r.all_actions ? pauseLength(r.effective_from ?? r.start_day, r.end_day) : 0, start: r.effective_from ?? r.start_day, end: r.end_day });
+                  else setAsking({ cancel: () => cancelPauseRequest(id), feeDays: r.all_actions ? pauseLength(r.effective_from ?? r.start_day, r.end_day) : 0, start: r.effective_from ?? r.start_day, end: r.end_day, made: r.decided_at ?? r.created_at });
                 }} />
             ))}
           </>
@@ -197,7 +197,7 @@ export function Component() {
         </select>
         <p className={s.help} role="status">
           Your pause ends on {pauseDates(end, end)}. You start again on {pauseDates(addDays(end, 1), addDays(end, 1))}.
-          {' '}{scope === 'all' ? feePausedLine(membership.data?.subscription, days, { start, end, trialDays: membership.data?.plan?.trial_days }) : 'Pausing some actions doesn’t change when your fee is due.'}
+          {' '}{scope === 'all' ? feePausedLine(membership.data?.subscription, days, { start, end, trialDays: membership.data?.plan?.trial_days }) : (pauseMovesFee() || membership.data?.subscription?.status === 'trialing') && 'Pausing some actions doesn’t change when your fee is due.'}
         </p>
 
         <div className={s.helpRow}>

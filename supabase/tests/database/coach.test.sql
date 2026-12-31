@@ -39,7 +39,7 @@ create function pg_temp.as_postgres() returns void language plpgsql as $$ begin 
 create function pg_temp.send(u text, p_turn text, p_session uuid default null, p_text text default 'I want to read more', p_goals uuid[] default '{}', p_reserve bigint default 100000, p_space text default '1')
 returns jsonb language sql as $$
   select public.coach_turn_begin(('c0ac0000-0000-4000-8000-0000000000e' || u)::uuid, ('c0ac0000-0000-4000-8000-0000000000a' || p_space)::uuid, p_session,
-    ('c0ac0000-0000-4000-9000-00000000' || p_turn)::uuid, date_trunc('month', now())::date, '{Study}', p_goals, p_text, 'pretend', p_reserve) $$;
+    ('c0ac0000-0000-4000-9000-00000000' || p_turn)::uuid, date_trunc('month', now() at time zone 'Africa/Lagos')::date, '{Study}', p_goals, p_text, 'pretend', p_reserve) $$;
 create function pg_temp.answer(p jsonb, p_turn text, p_reply jsonb default '{"kind":"ask","say":"When are you free?","choices":[]}', p_cost bigint default 5000)
 returns jsonb language sql as $$
   select public.coach_turn_end((p ->> 'call')::uuid, ('c0ac0000-0000-4000-9000-00000000' || p_turn)::uuid, p_reply, p_cost, case when p_reply is null then 'failed' else 'ok' end) $$;
@@ -60,7 +60,7 @@ delete from public.coach_consents;
 delete from private.coach_people;
 delete from private.coach_calls;
 update private.coach_settings set calls_on = default, budget_micros = default, budget_period = default, max_members = default;
-update public.platform_flags set enabled = false where key = 'coach';
+update public.platform_flags set enabled = false where key in ('coach', 'coach_report');
 select throws_ok('update private.coach_settings set budget_micros = 85000001', '23514', null, 'nobody can set more than $85');
 select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e1');
 select is(public.my_coach(), '{"open":false,"shut":false,"agreed":null,"full":false,"session":null}'::jsonb, 'a member is told it is closed');
@@ -123,6 +123,9 @@ update private.coach_settings set calls_on = true;
 select pg_temp.as_worker();
 insert into kept select 'one', pg_temp.send('1', '0001', null, 'I want to read more', '{c0ac0000-0000-4000-8000-0000000000b1,c0ac0000-0000-4000-8000-0000000000b2}');
 select ok((select v ? 'call' from kept where name = 'one'), 'now a call may be made');
+-- COACH-FULL-BOX: the app and the Worker hold a message to 1,000 characters because the database takes no more.
+select throws_ok($$ select pg_temp.send('2', '0901', null, repeat('x', 1001)) $$, '22023', 'bad_request', '1,001 characters are refused');
+select ok(exists (select 1 from pg_constraint where conrelid = 'public.coach_turns'::regclass and pg_get_constraintdef(oid) like '%char_length(said) <= 1000%'), 'and 1,000 are kept');
 select is((select v -> 'goals' from kept where name = 'one'), '["Walk every day"]'::jsonb, 'with the titles of their own goals only, never another member''s');
 select is((select v ->> 'turns_left' from kept where name = 'one'), '7', 'seven answers left after it');
 select is((select array_agg(k order by k) from kept, jsonb_object_keys(v) k where name = 'one'), '{actions,areas,before,call,goals,session_id,turns_left}'::text[], 'and nothing else about them');
@@ -225,6 +228,7 @@ update private.coach_settings set budget_micros = 15000000;
 -- Stopping while it is answering, and what's left behind ------------------------------------------------------------------------
 select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e2');
 select lives_ok('select public.coach_stop()', 'one tap stops it');
+select is(public.coach_stop(), false, 'a second tap, when the answer to the first was lost, ends the same way');
 select is((select count(*)::int from public.coach_sessions) + (select count(*)::int from public.coach_turns), 0, 'their chats are gone at once');
 select is((select count(*)::int from public.coach_consents where stopped_at is not null and version = '2026-12-28'), 1, 'only the version and the two dates stay');
 select is(public.my_coach() ->> 'agreed', null, 'and they would have to agree again');
