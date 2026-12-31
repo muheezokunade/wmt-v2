@@ -27,6 +27,7 @@ Each task has one owner: **Claude 8**, **Claude 9**, the **Reviewer** or **Muhee
    - DB: a pgTAP file in `supabase/tests/database/` proving the task's **Done when**; RLS for every new table; `01_space_isolation` covers new tables.
    - App: unit tests (Vitest) for logic and screens; a `/dev/...` preview with sample data for any new screen.
    - Dates: a new test about dates, app or DB, is run with the clock at 00:30 on the 1st, 23:30 on the last day and 12:00 mid-month (Lagos) before it's called ready. If its days are made up, stamp every row by them, never by the real `now()`.
+   - Switches: the database tests also run on a restored copy, where a switch may be on and other rows exist. A test that says a switch is made off sets `wmt.live_on`, skips only that line when it's true, then sets the switch off (see `mt05_platform_console.test.sql`). Count only the test's own rows.
    - Screens must work at **390, 820 and 1440 px** with no sideways scroll and no console errors (e2e checks these).
 4. **Open the PR** with: what's in it, the Done when and how it's proven, anything for Muheez, and the merge order. Then add the label **`ready-for-review`** and post one line on #830.
 5. **Review:** the reviewer comments; `changes-requested` means fix it, then relabel `ready-for-review`. **Never merge your own PR.**

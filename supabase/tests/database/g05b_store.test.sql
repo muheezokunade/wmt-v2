@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(78);
+-- The switch may be on in a restored copy. Only there is "made switched off" skipped: a fresh database has no people, and still checks it.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'merch_store';
 set local wmt.test_now = '2027-03-01T09:00:00Z';
 
 insert into auth.users (id, email) values ('d0500000-0000-4000-8000-000000000001', 'g05b-owner@example.test'), ('d0500000-0000-4000-8000-000000000002', 'g05b-member@example.test'), ('d0500000-0000-4000-8000-000000000003', 'g05b-other@example.test');
@@ -21,7 +23,9 @@ create function pg_temp.left_of(n text) returns integer language sql security de
 create function pg_temp.buyer(e text default 'buyer@example.test') returns jsonb language sql as $$ select jsonb_build_object('name', 'Sample Buyer', 'email', e, 'phone', '0800 000 0000', 'address', '5 Sample Street, Ikeja') $$;
 create function pg_temp.bag(p text, v text, q integer) returns jsonb language sql as $$ select jsonb_build_array(jsonb_build_object('product_id', pg_temp.id(p), 'variant_ids', jsonb_build_array(pg_temp.id(v)), 'quantity', q)) $$;
 
-select is((select enabled from public.platform_flags where key = 'merch_store'), false, 'G-05b: it starts closed');
+select case when current_setting('wmt.live_on') = 'true' then skip('g05b_store: merch_store has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'merch_store'), false, 'G-05b: it starts closed') end;
+update public.platform_flags set enabled = false where key = 'merch_store';
 select ok(exists (select 1 from public.platform_flags where key = 'move_me'), 'G-05b: the other switches are still there');
 select is((select count(*)::int from public.store_products) + (select count(*)::int from public.store_delivery), 0, 'G-05b: no product, price or delivery option comes with it');
 
