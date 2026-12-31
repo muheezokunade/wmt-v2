@@ -5,6 +5,7 @@ together, where each rule lives, and what we know is weak. It points at code and
 copying them. The rules themselves are in **07 App Spec Part C** and the **Decisions tab** of the tracker;
 a decision overrides this page. `scripts/engineering/architecture-check.mjs` fails CI when a Worker,
 a workflow or an app area exists that this page doesn't name, or when a section below is missing.
+Who owns what: [ownership.md](ownership.md).
 
 ## System
 
@@ -49,7 +50,8 @@ downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200
 - **The day engine** (`20261209090000_day_engine.sql` and later): `task_days` hold ticks (each with a
   `mutation_id`, so a retry never counts twice); `private.close_member_day` scores a day into `day_results`
   (perfect, met at the Space standard, missed, or leave/free/no tasks), pays day coins and XP, and raises
-  missed-day items (`miss_items`). A late tick (synced within 2 hours of the cutoff, AUD-01; DEC-22 allowed 14 days) re-scores with reversing rows.
+  missed-day items (`miss_items`). A late tick (made before the day's lock and
+  arriving within 14 days of it, SYNC-LATER) re-scores with reversing rows, and never turns a day that counted into a miss.
 - **Functions** are `security definer`, `set search_path = ''`, check the caller and revoke `public` and
   `anon` (`docs/security/f19-definer-inventory.md`; `f19-anon-execute.yml` fails if a definer function
   in `public` is executable by `anon`).
@@ -68,7 +70,7 @@ downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200
   (`miss_items`, DEC-14); bail-outs, pardons (panel, DEC-18), extensions (owner only, Dec-52) and grace
   (`src/routes/grace`) change them; overdue items pause ticking (DEC-21).
 - **Notifications:** `private.queue_due_notifications` (pg_cron) writes the outbox (`notifications`, one
-  row per dedupe key; quiet hours; 4 a day except urgent) → the notify Worker claims, pushes (VAPID web
+  row per dedupe key; quiet hours; 3 in any 24 hours except urgent) → the notify Worker claims, pushes (VAPID web
   push) and reports. The inbox reads the same rows.
 - **Files** (voice notes, images): the app asks the files Worker for a signed upload to R2; rows in
   `files`; 90-day retention unless starred (Dec-54).
@@ -128,6 +130,7 @@ downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200
 | pg_cron | `trial_payments`, `block_lapsed_memberships`, `renewal_reminders`, `expire_pardons`, `queue_learn_milestones`, `post_family_prompts` (each Space's own Monday and Thursday morning, F-20) | hourly |
 | pg_cron | `expire_extension_requests` | every 10 minutes |
 | pg_cron | `end_cancelled_memberships` | daily |
+| pg_cron | clean-up: `wmt-coach-cleanup` (coach conversations over 30 days old, 03:45 UTC), `wmt-a06-prune` (job receipts over 30 days old, 04:25 UTC), `wmt-aud08-cron-history` (pg_cron's own history, 04:35 UTC); see `docs/runbooks/a06-database.md` | daily |
 | pg_cron, staging only | the same jobs on lighter schedules (`scripts/staging/light-cron.sql`, `staging-cron.yml`) | hourly for the day close |
 | Worker cron (production only, A-03) | notify: claim and push; payments: one job per minute (retries, renewals, sweep, reconcile at 00:32 UTC) | every minute |
 | Worker cron (staging and production) | watchdog: `read_job_health()`, and Sentry emails Muheez when a job is late or failing (AUD-05) | every 5 minutes |
@@ -176,12 +179,14 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 - **Postgres does the rules (RLS, triggers, definer functions) instead of an API server.** One place to
   enforce, testable with pgTAP, no server to run. Cost: SQL that is long and harder to review; migrations
   that redefine functions (see Known debt).
-- **Free tiers until go-live** (Dec-01, Workers Free, Supabase Free on staging): 5 crons per account and
-  50 subrequests per Worker run shape the jobs (A-03, AP-08); production moves to Supabase Pro.
+- **Free tiers where they're enough** (Dec-01, Workers Free, Supabase Free on staging): 5 crons per account and
+  50 subrequests per Worker run shape the jobs (A-03, AP-08). Production has been on Supabase Pro since
+  15 December 2026; staging stays on Free and every Worker on Workers Free (`docs/engineering/scale-gates.md`).
 - **Ledgers, not balances** (G-03): exact rebuilds and audits; costs more rows (retention, A-06).
-- **Offline-first ticks with a 2-hour sync window** (DEC-22, narrowed from 14 days by AUD-01): the phone's
-  tick time can't be checked, so a 14-day window let a member backdate a missed day to perfect. A tick
-  made before the cutoff still counts if it syncs within 2 hours; older days reopen only through I slept off.
+- **Offline-first ticks with a 14-day sync window** (DEC-22; AUD-01 cut it to 2 hours, SYNC-LATER put it back on
+  27 Dec 2026): a tick made before the day's lock counts if it arrives within 14 days of it. One made after the lock is
+  refused unless I slept off reopened the day. The phone sends its present time too, so a clock more than 5 minutes out is
+  corrected. A tick time made up on purpose still can't be ruled out, so admins see every late tick from the last 90 days.
 - **Web push, not native apps:** one codebase; iPhone needs the Home Screen install (iOS 16.4+).
 - **One Paystack account, owners paid outside the app** (Dec-55): no subaccounts to manage; manual payouts.
 - **Synthetic e2e members per PR and per run** instead of shared fixtures: no races between PRs; costs
@@ -189,7 +194,7 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 
 ## Known debt
 
-From the codebase review for F-16 (13 Dec). Each has a file reference; the first two have a guard in CI.
+From the codebase review for F-16 (13 Dec). Each has a file reference; the first three have a guard in CI.
 
 1. **Import cycle in the payments Worker: fixed (MT-03).** `rpc`, `serviceHeaders`, `verify` and `Env` moved to `backend.ts`.
    `scripts/engineering/import-cycles.mjs` carries no known cycle now and fails on any new one.
@@ -197,7 +202,8 @@ From the codebase review for F-16 (13 Dec). Each has a file reference; the first
    `src/lib/belts.contract.test.ts`, which fails when they differ.
 3. **The day score is computed twice:** `score()` in `src/lib/today.ts` for the instant ring and
    `private.close_member_day` for the real result. Same rule (perfect, the Space standard, a missed MUST),
-   two languages. A contract test like the belts one would guard it.
+   two languages. Guarded by one table of cases that both sides run: `src/lib/score.contract.test.ts` and
+   `supabase/tests/database/f16_day_score_contract.test.sql`.
 4. **Worker HTTP helpers copied per Worker:** the preview-origin check (in `workers/registration`,
    `workers/files`, `workers/payments`, `workers/quran`, `scripts/preview-smoke.mjs`), CORS replies and
    the Supabase service-key headers (`workers/payments/src/handler.ts`, `reconcile.ts`,
@@ -245,7 +251,7 @@ and `workers/shared` (code shared by the Workers: Sentry).
 | Group | Workflows |
 |---|---|
 | Build and deploy | `ci.yml`, `deploy.yml`, `undo-release.yml` (by hand: puts an earlier release of the app back), `sign-in-timing.yml` (by hand: how long Supabase takes to answer a code request), `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `watchdog-worker.yml`, `migrations.yml`, `db-functions.yml` (each function's current body, on the `db-functions` branch), `race-tests.yml` (every two-session test, on each migration), `pretend-day.yml` (one made-up day on the release's own database, by hand before a release), `go-live.yml`, `e2e-local.yml` (three parts of the browser suite and a pictures job, each with its own local Supabase from `.github/actions/e2e-local-stack`, joined by the required check), `e2e-report.yml` (its result comment and screenshots, after it ends), `th01-pictures.yml` (TH-01's captures, after `th01-states.yml` ends) |
-| Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml`, `production-readiness.yml` (AUD2-10: run by hand, read-only: production's secrets by name, Workers, watchdog, newest backup, migrations dry run and sign-in settings, as one pass/fail table), `actionlint.yml` (AUD3-ACTIONLINT: lints every workflow when one changes, so one GitHub would refuse fails its pull request) |
+| Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `slow-queries.yml` (AP-05: once a week, the slowest queries on staging, by our own names), `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml`, `production-readiness.yml` (AUD2-10: run by hand, read-only: production's secrets by name, Workers, watchdog, newest backup, migrations dry run and sign-in settings, as one pass/fail table), `actionlint.yml` (AUD3-ACTIONLINT: lints every workflow when one changes, so one GitHub would refuse fails its pull request) |
 | Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml`, `staging-cron.yml` (lighter schedules), `staging-auth-triage.yml` (read-only), `load-staging.yml` (the 1,000-member load test, by hand, on the Reviewer's word), `qf-tafsir-range-check.yml` (the range and length of Ibn Kathir's passage for Al-Humazah and Al-Feel: ranges only, by hand), `qf-sync-check.yml` (whether Quran Foundation's Content Sync answers our staging client: status codes only, by hand) |
 | Migration from the old app | `address-check.yml` (the main address on the morning of 29 December, by hand: `before` and `after`, reads only, DNS as same or changed; `docs/runbooks/main-address.md` part F), `migration-dry-run.yml`, `mg02-compare.yml`, `rest-move.yml` (REST-MOVE on made-up people, in a local database: the old app's deactivated accounts with real records, switched off), `move-me.yml` (production, by hand, Muheez approves each run), `update-rehearsal.yml` (a night's database updates on a throwaway copy of staging or production first; counts, times and error codes only), `old-app-lookup.yml` (by hand: one reviewed read-only file on the old app, its output encrypted), `old-app-copy.yml` (OLD-COPY: the old app's full private copy, encrypted, with a proof; practice on made-up data on each change, the real one by hand from `main` in production, counts only) |
 | Measurement | `reader-speed.yml` (the Qur'an reader on slow 4G), `th01-states.yml` (Dawn and Dusk: unseen states, admin, Safari's engine and accessibility), `coach-walk-staging.yml` (the coach from start to end on a PR's staging preview, by the label `coach-walk`), `ui-check-staging.yml` (every page at 390 px on a PR's staging preview, as a synthetic member and admin, in Dawn, Dusk, Plain and Auto; and every sheet and pop-up in Dawn, Dusk and Plain, sending staging nothing but reads), `regression-walk.yml` (run by hand before each go-live and launch step: switched-off features stay hidden and refused on a PR's staging preview, for a synthetic member and admin at 390 px) |

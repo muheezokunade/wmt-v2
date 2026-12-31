@@ -4,7 +4,7 @@
 
 ## What was done (24 December)
 
-- **The sending address:** `send.wemovetomorrow.com` is authenticated in Brevo. Its records were only added, never changed or removed: Brevo's code (TXT), two signing records (CNAME `brevo1` and `brevo2._domainkey.send`), a DMARC for `send` (Brevo wouldn't authenticate without it), and three for Brevo's branding (`mail.send`, `r.mail.send`, `img.mail.send`). Resend's records are still there. Since the copy to Cloudflare (`main-address.md`, part C0) every one is in both places, DNS only; until two days after the nameserver change, any change goes in both.
+- **The sending address:** `send.wemovetomorrow.com` is authenticated in Brevo. (**31 December:** so is `wemovetomorrow.com`: the Reviewer asked Brevo itself, and it took two test emails from `info@wemovetomorrow.com`. The email after a payment goes from there: `docs/engineering/payment-email.md`.) Its records were only added, never changed or removed: Brevo's code (TXT), two signing records (CNAME `brevo1` and `brevo2._domainkey.send`), a DMARC for `send` (Brevo wouldn't authenticate without it), and three for Brevo's branding (`mail.send`, `r.mail.send`, `img.mail.send`). Resend's records are still there. Since the copy to Cloudflare (`main-address.md`, part C0) every one is in both places, DNS only; until two days after the nameserver change, any change goes in both.
 - **Supabase, both projects:** Host `smtp-relay.brevo.com`, Port `587`, Username Brevo's Login, and a separate SMTP key for each project, pasted by Muheez. The sender (`no-reply@send.wemovetomorrow.com`), its name and every other setting stayed the same.
 - **Tested:** one code each to Muheez's Gmail, staging at 18:21 and production at 18:28: delivered, in the inbox.
 

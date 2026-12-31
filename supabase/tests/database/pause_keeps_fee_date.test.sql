@@ -11,6 +11,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
+-- Dates below are written as timestamps, so they mean UTC, whatever time zone the server is in (CI and Supabase are in UTC).
+set local timezone = 'UTC';
 select plan(68);
 
 -- Pauses are saved with the real clock (created_at), so these set the start date instead of waiting for it. Long past: the rule holds.

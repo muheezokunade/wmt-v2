@@ -184,8 +184,9 @@ export function Component() {
           deleted. If you delete your account before then, we keep them without your name, email or card details.
         </li>
         <li>
-          Sign-ups for WMT 2027 or an event are kept until you delete your account, which also deletes the ones made with its
-          email address. If you don&apos;t have an account, or used another address, contact us and we&apos;ll delete them.
+          Sign-ups for WMT 2027 or an event, and feedback you send about an event, are kept until you delete your account,
+          which also deletes the ones made with its email address. If you don&apos;t have an account, or used another address,
+          contact us and we&apos;ll delete them.
         </li>
         <li>
           If you cancel your membership or leave a group, we keep what you did there, so it&apos;s here if you come back. The

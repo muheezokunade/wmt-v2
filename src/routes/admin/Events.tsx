@@ -3,9 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
 import { LoadError, Button, FieldError, ScreenSkeleton, SubHeader } from '../../components/ui';
 import {
-  EVENT_PHOTOS, adminEventsKey, checkEventDraft, draftFromEvent, emptyEventDraft, eventWhen, eventsKey, registrationsCsv,
-  saveEvent, searchRegistrations, setEvent, slugify, useAdminEvents, useEventRegistrations,
-  type AdminEventRow, type DraftField, type EventDraft, type EventRegistrations, type PublicEvent,
+  EVENT_PHOTOS, adminEventsKey, checkEventDraft, draftFromEvent, emptyEventDraft, eventWhen, eventsKey, feedbackCsv, registrationsCsv,
+  saveEvent, searchRegistrations, setEvent, slugify, useAdminEvents, useEventFeedback, useEventRegistrations, FEEDBACK_WMT,
+  type AdminEventRow, type DraftField, type EventDraft, type EventFeedback, type EventFeedbackRow, type EventRegistrations, type PublicEvent,
 } from '../../lib/events';
 import a from './Admin.module.css';
 import s from './Events.module.css';
@@ -26,8 +26,8 @@ const STATUS: Record<PublicEvent['status'], string> = { draft: 'Draft', open: 'T
 const errorText = (cause: unknown) => (cause instanceof Error && cause.message === 'invalid_event'
   ? 'Check the event’s details: something isn’t allowed.' : 'We couldn’t save that. Check your connection and try again.');
 
-function EventCard({ event, actions, onEdit, onRegistrations }: {
-  event: AdminEventRow; actions: EventsActions; onEdit: () => void; onRegistrations: () => void;
+function EventCard({ event, actions, onEdit, onRegistrations, onFeedback }: {
+  event: AdminEventRow; actions: EventsActions; onEdit: () => void; onRegistrations: () => void; onFeedback: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -64,6 +64,7 @@ function EventCard({ event, actions, onEdit, onRegistrations }: {
       <div className={s.cardActions}>
         <Button variant="secondary" onClick={onEdit} disabled={busy}>Edit</Button>
         <Button variant="secondary" onClick={onRegistrations} disabled={busy}>Registrations</Button>
+        <Button variant="secondary" onClick={onFeedback} disabled={busy}>Feedback</Button>
       </div>
       {/* N-111: the two that change what people see, quieter and on their own row, each saying what it does. The
           pair is named alike both ways: Close event / Reopen event. */}
@@ -126,7 +127,7 @@ export function EventEditor({ initial, isNew, onSave, onCancel }: {
   async function save() {
     const found = checkEventDraft(draft, isNew);
     setProblems(found);
-    const first = (['key', 'title', 'startsAt', 'endsAt', 'meetLink', 'whatsappLink'] as DraftField[]).find((f) => found[f]);
+    const first = (['key', 'title', 'startsAt', 'endsAt', 'meetLink', 'whatsappLink', 'recordingLink'] as DraftField[]).find((f) => found[f]);
     if (first) document.getElementById('event-' + first)?.focus();
     if (Object.keys(found).length) return;
     setBusy(true);
@@ -163,6 +164,9 @@ export function EventEditor({ initial, isNew, onSave, onCancel }: {
       {field('whatsappLink', 'WhatsApp group link', <input {...props('whatsappLink', true)} type="url" inputMode="url" value={draft.whatsappLink}
         placeholder="https://chat.whatsapp.com/…" onChange={(e) => set({ whatsappLink: e.target.value })} />,
         'Shown only after registering.')}
+      {field('recordingLink', 'Recording link', <input {...props('recordingLink', true)} type="url" inputMode="url" value={draft.recordingLink}
+        placeholder="https://youtu.be/…" onChange={(e) => set({ recordingLink: e.target.value })} />,
+        'The YouTube video. People see it after they send their feedback.')}
       <PhotoChoice name="hero" legend="Main photo" value={draft.heroImage} onChange={(heroImage) => set({ heroImage })} />
       <fieldset className={s.scenes}>
         <legend className={a.label}>More scenes (optional, up to 3)</legend>
@@ -236,21 +240,70 @@ export function RegistrationsPanel({ title, data, onExport, owner = true }: { ti
   );
 }
 
-function download(key: string, data: EventRegistrations) {
-  const blob = new Blob(['\uFEFF', registrationsCsv(data.registrations)], { type: 'text/csv;charset=utf-8' });
+/** EVENT-RECORDING: what people said before watching. The counts are for owners and admins; who said what is the owner's. */
+export function FeedbackPanel({ title, data, onExport, owner = true }: { title: string; data: EventFeedback; onExport: () => void; owner?: boolean }) {
+  const counts: [string, number][] = [
+    ...([4, 3, 2, 1] as const).map((n): [string, number] => [`Rated it ${n} of 4`, data.ratings[n]]),
+    ['Weren’t there', data.not_there],
+  ];
+  return (
+    <div className={a.body}>
+      <h2 className={s.h2}>{title}</h2>
+      <p className={s.count}><strong>{data.count}</strong> {data.count === 1 ? 'person has' : 'people have'} sent feedback</p>
+      {data.count === 0 ? <p className={a.empty}>No one has sent feedback yet.</p> : (
+        <>
+          <div className={s.tallies}>
+            <Tally name="The event" rows={counts} />
+            <Tally name="WMT 2027" rows={(['in', 'want', 'not_now'] as const).map((k) => [FEEDBACK_WMT[k], data.wmt[k]])} />
+          </div>
+          {owner ? <Button variant="secondary" onClick={onExport}>Export CSV</Button>
+            : <p className={a.muted}>Who sent it, and what they wrote, is for the owner.</p>}
+        </>
+      )}
+      {data.feedback.length > 0 && (
+        <ul className={s.list} aria-label="Feedback">{data.feedback.map((f) => <Answer key={f.email} f={f} />)}</ul>
+      )}
+    </div>
+  );
+}
+
+function Tally({ name, rows }: { name: string; rows: [string, number][] }) {
+  return (
+    <section className={s.tally} aria-label={name}>
+      <h3>{name}</h3>
+      <dl>{rows.map(([label, n]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}</dl>
+    </section>
+  );
+}
+
+function Answer({ f }: { f: EventFeedbackRow }) {
+  return (
+    <li>
+      <span className={s.name}>{f.first_name}</span>
+      <span className={s.line}>{f.email}</span>
+      <span className={s.line}>{f.rating === null ? 'Wasn’t there' : `Rated it ${f.rating} of 4`} · {FEEDBACK_WMT[f.wmt]}</span>
+      {f.takeaway && <p className={s.said}><strong>Takeaway:</strong> {f.takeaway}</p>}
+      {f.better && <p className={s.said}><strong>What would be better:</strong> {f.better}</p>}
+    </li>
+  );
+}
+
+function download(name: string, csv: string) {
+  const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'wmt-' + key + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+  link.download = 'wmt-' + name + '-' + new Date().toISOString().slice(0, 10) + '.csv';
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-type View = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; key: string } | { kind: 'registrations'; key: string };
+type View = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; key: string } | { kind: 'registrations'; key: string } | { kind: 'feedback'; key: string };
 
 /** The whole screen, also used by tests and the /dev preview. */
-export function EventsAdmin({ events, actions, registrations }: {
+export function EventsAdmin({ events, actions, registrations, feedback }: {
   events: AdminEventRow[]; actions: EventsActions; registrations: (event: AdminEventRow) => ReactNode;
+  feedback: (event: AdminEventRow) => ReactNode;
 }) {
   const [view, setView] = useState<View>({ kind: 'list' });
   const back = () => setView({ kind: 'list' });
@@ -272,6 +325,14 @@ export function EventsAdmin({ events, actions, registrations }: {
       </>
     );
   }
+  if (view.kind === 'feedback' && current) {
+    return (
+      <>
+        <SubHeader title="Feedback" subline={current.title} onBack={back} />
+        {feedback(current)}
+      </>
+    );
+  }
   return (
     <>
       <SubHeader title="Events" subline="Set up events and see who registered" backTo="/you" />
@@ -285,7 +346,8 @@ export function EventsAdmin({ events, actions, registrations }: {
           {events.map((event) => (
             <EventCard key={event.key} event={event} actions={actions}
               onEdit={() => setView({ kind: 'edit', key: event.key })}
-              onRegistrations={() => setView({ kind: 'registrations', key: event.key })} />
+              onRegistrations={() => setView({ kind: 'registrations', key: event.key })}
+              onFeedback={() => setView({ kind: 'feedback', key: event.key })} />
           ))}
         </ul>
       </div>
@@ -298,7 +360,15 @@ function LiveRegistrations({ event }: { event: AdminEventRow }) {
   const list = useEventRegistrations(event.key, true);
   if (list.isPending) return <ScreenSkeleton label="Loading registrations" hero={false} rows={4} />;
   if (list.isError) return <div className={a.body}><LoadError what="the registrations" reads={[list]} /></div>;
-  return <RegistrationsPanel title={event.title} data={list.data} onExport={() => download(event.key, list.data)} owner={owner} />;
+  return <RegistrationsPanel title={event.title} data={list.data} onExport={() => download(event.key, registrationsCsv(list.data.registrations))} owner={owner} />;
+}
+
+function LiveFeedback({ event }: { event: AdminEventRow }) {
+  const owner = useSpace().role === 'owner';
+  const list = useEventFeedback(event.key);
+  if (list.isPending) return <ScreenSkeleton label="Loading feedback" hero={false} rows={4} />;
+  if (list.isError) return <div className={a.body}><LoadError what="the feedback" reads={[list]} /></div>;
+  return <FeedbackPanel title={event.title} data={list.data} onExport={() => download(event.key + '-feedback', feedbackCsv(list.data.feedback))} owner={owner} />;
 }
 
 /** /admin/events */
@@ -326,5 +396,6 @@ export function Component() {
       </>
     );
   }
-  return <EventsAdmin events={list.data} actions={actions} registrations={(event) => <LiveRegistrations event={event} />} />;
+  return <EventsAdmin events={list.data} actions={actions} registrations={(event) => <LiveRegistrations event={event} />}
+    feedback={(event) => <LiveFeedback event={event} />} />;
 }

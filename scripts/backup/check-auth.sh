@@ -2,11 +2,18 @@
 # Only inside the disposable stack. Rotate a synthetic account's password locally.
 set -euo pipefail
 local_db="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
+if [ "$1" != staging ]; then
+  # Production: yes or no, never how many (the log is public).
+  test "$(psql "$local_db" -XAt -v ON_ERROR_STOP=1 -c "
+    select exists (select from auth.users) and exists (select from auth.identities) and exists (select from cron.job)")" = t ||
+    { echo 'Accounts, sign-in methods or jobs are missing'; exit 1; }
+  echo 'Accounts, sign-in methods and jobs are present.'
+  exit 0
+fi
 psql "$local_db" -XAt -v ON_ERROR_STOP=1 -c "
   select 'users', count(*) from auth.users union all
   select 'identities', count(*) from auth.identities union all
   select 'jobs', count(*) from cron.job"
-if [ "$1" != staging ]; then exit 0; fi
 anon=$(supabase status -o json 2>/dev/null | jq -er '.ANON_KEY')
 password=$(openssl rand -hex 24)
 member=$(psql "$local_db" -XqAt -v ON_ERROR_STOP=1 <<SQL

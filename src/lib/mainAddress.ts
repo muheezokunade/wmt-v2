@@ -11,7 +11,7 @@ export const APP_ORIGIN = 'https://app.wemovetomorrow.com';
 /** The main address, with www or without. Never app., a group's own address, staging or a preview. */
 export const onMainAddress = (hostname: string): boolean => /^(?:www\.)?wemovetomorrow\.com$/i.test(hostname);
 
-const READ_HERE = /^\/(?:|about|how-it-works|rules|manifesto|privacy|terms|contact|goal-setting-night|events\/[^/]+)$/;
+const READ_HERE = /^\/(?:|about|how-it-works|rules|manifesto|privacy|terms|contact|goal-setting-night|events\/[^/]+(?:\/recording)?)$/;
 /** The old app's public pages that have another name now. */
 const RENAMED: Record<string, string> = {
   '/belt-system': '/how-it-works#belts', '/resources': '/how-it-works', '/muslim-accountability-community': '/about',

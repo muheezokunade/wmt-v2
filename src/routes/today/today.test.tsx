@@ -2,6 +2,7 @@ import { finishLater, onboardingKey } from '../../lib/onboarding';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { goalsKey } from '../../lib/goals';
 import * as ticks from '../../lib/ticks';
 import { missItemsKey, type MissItem } from '../../lib/missed';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, type MyDay } from '../../lib/today';
@@ -343,6 +344,24 @@ describe('Today (D-02)', () => {
     open(day({ has_goals: false, tasks: [] }));
     expect(await screen.findByText('You have no goals for March yet. Add one: its actions start tomorrow.')).toBeTruthy();
     expect(screen.getByText('Add a goal and its daily actions show here.')).toBeTruthy();
+  });
+
+  it('GOAL-SAVED: no goals this month, and next month’s saved on its last day: says they are, and doesn’t ask again', async () => {
+    const april = { id: 'g-april', month: '2027-04-01', pillar: 'health', title: 'Walk', why: '', target_value: 30, target_unit: 'walks', position: 0, dropped_from: null, actions: [] };
+    for (const [last, saved] of [[true, true], [true, false], [false, true]]) {
+      const on = last ? '2027-03-31' : '2027-03-30';
+      const view = open(day({ day: on, now: `${on}T12:00:00Z`, lock_at: `${on}T22:00:00Z`, has_goals: false, tasks: [] }));
+      view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, '2027-04-01'), saved ? [april] : []);
+      if (last && saved) {
+        expect(await screen.findByText('Your April goals are saved. They start tomorrow.')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'See my goals' }).getAttribute('href')).toBe('/goals');
+        expect(screen.queryByText(/You have no goals for March yet/)).toBeNull();
+      } else {
+        expect(await screen.findByText('You have no goals for March yet. Add one: its actions start tomorrow.')).toBeTruthy();
+        expect(screen.queryByText(/goals are saved/)).toBeNull();
+      }
+      view.unmount();
+    }
   });
 
   it('puts an overdue missed-day item first and pauses ticking (D-05)', async () => {
