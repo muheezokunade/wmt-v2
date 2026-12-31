@@ -1,6 +1,6 @@
 -- FEE-WATCH's own test (Reviewer, #830 28 Dec 14:45): a small made-up group runs through 1 to 10 January on the jobs as they
 -- run live (the notice sweep, free days, lapsed fees and renewals, reminders), so everything in it is as the rules say:
--- the watch finds nothing. Then sixteen things are broken one at a time, and each must be caught. Rolls back. Prints TAP.
+-- the watch finds nothing. Then eighteen things are broken one at a time, and each must be caught. Rolls back. Prints TAP.
 -- psql -X -v ON_ERROR_STOP=1 -f scripts/fee-watch/fee-watch.test.sql (a throwaway local database with every migration).
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -71,6 +71,15 @@ begin
   end loop;
 end $$;
 select pg_temp.at('2027-01-10 12:00+00');
+-- 18 to 21 are newcomers who haven't ticked, so none has a membership yet: 18 has only the group's free day (30 December)
+-- before Day 1; 19 has days that counted, all missed; 20 only days that didn't count. 21 moved from the old app, with days
+-- that didn't count.
+insert into auth.users (id, email) select pg_temp.u(x), 'fw-test-' || x || '@example.test' from unnest(array['18','19','20','21']) x;
+insert into public.memberships (space_id, user_id) select pg_temp.s(), pg_temp.u(x) from unnest(array['18','19','20','21']) x;
+insert into migration.id_map (old_table, old_id, new_id) values ('users', 'fee-watch-test-21', pg_temp.u('21'));
+insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked)
+select pg_temp.s(), pg_temp.u(x), d::date, st::public.day_status, 0, 0, 0, false, false from (values ('18', '2026-12-30', 'free'), ('18', '2026-12-31', 'no_tasks'),
+  ('19', '2026-12-30', 'free'), ('19', '2027-01-01', 'missed'), ('19', '2027-01-02', 'missed'), ('20', '2027-01-01', 'no_tasks'), ('21', '2026-12-30', 'free')) v (x, d, st);
 
 create temp table checks (n serial, name text, ok boolean, detail text) on commit drop;
 create function pg_temp.found() returns text language sql as $$
@@ -117,7 +126,14 @@ insert into breaks values
    $b$insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked) values (pg_temp.s(), pg_temp.u('11'), '2027-01-09', 'met', 5, 4, 80, false, false);
       update public.subscriptions set status = 'ended' where user_id = pg_temp.u('11')$b$),
   (16, 'a month over with nothing due', 'month over, nothing due',
-   $b$update public.subscriptions set current_period_end = private.rules_now() - interval '3 hours', next_charge_at = null where user_id = pg_temp.u('11')$b$);
+   $b$update public.subscriptions set current_period_end = private.rules_now() - interval '3 hours', next_charge_at = null where user_id = pg_temp.u('11')$b$),
+  (17, 'a newcomer who ticked, and whose free days never started', 'no membership at all',
+   $b$set local session_replication_role = replica;
+      insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+      select t.space_id, t.id, t.owner_id, '2027-01-10', true, private.rules_now(), gen_random_uuid() from public.tasks t where t.owner_id = pg_temp.u('18') limit 1;
+      set local session_replication_role = origin$b$),
+  (18, 'someone from the old app whose membership didn''t come with them', 'no membership at all',
+   $b$update public.day_results set status = 'missed' where user_id = pg_temp.u('21')$b$);
 create function pg_temp.try_break(p_n int) returns text language plpgsql as $$
 declare v text;
 begin

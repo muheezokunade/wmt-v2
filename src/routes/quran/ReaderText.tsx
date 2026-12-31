@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import { forAmiri, useQuranText } from '../../lib/quranFont';
 import type { MushafPage, ReaderSettings } from '../../lib/quranReader';
 import { surahName } from '../../lib/surahNames';
 import { MushafLines } from './MushafLines';
@@ -54,6 +55,10 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
     return () => { mounted = false; };
   }, [wantsIndoPak, indoPakIn]);
 
+  // A preview is always drawn by Amiri.
+  const drawnNow = useQuranText();
+  const drawn = preview ? forAmiri : drawnNow;
+
   const formattedPage = qpc && font === data.page;
   // Bug 5: the page keeps its 15 lines in Uthmani too, and while the page's glyph font loads.
   const textLines = settings.mode === 'mushaf' && !formattedPage && settings.script !== 'indopak' &&
@@ -67,7 +72,7 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
 
   const verses = data.verses.map((verse) => {
     const indoPak = settings.script === 'indopak' && (preview || indoPakIn) && verse.indoPak;
-    return { ...verse, arabic: indoPak || verse.text, script: indoPak ? 'indopak' : 'uthmani' };
+    return { ...verse, arabic: indoPak || drawn(verse.text), script: indoPak ? 'indopak' : 'uthmani' };
   });
   // A surah's banner and basmalah, as layout before its first ayah: the ayah text itself is unchanged.
   const surahStart = (key: string) => {
@@ -126,7 +131,7 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
           data-ayah-end={(word.text !== undefined && AYAH_NUMBER.test(word.text)) || undefined}
           data-playing={playing === word.key || undefined}
           data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>
-          {formattedPage ? decodeGlyph(word.glyph) : word.text}</span>)}
+          {formattedPage ? decodeGlyph(word.glyph) : word.text && drawn(word.text)}</span>)}
       </div>} />
     </> : verses.map((verse) => <Fragment key={verse.key}>
       {surahStart(verse.key)}
