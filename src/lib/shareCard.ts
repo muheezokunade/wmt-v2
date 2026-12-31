@@ -134,17 +134,22 @@ export function monthCard(month: string, r: { onTrack: number; counted: number; 
   };
 }
 
-/** G-13: the year Wrapped. */
-export function wrappedCard(w: { year: number; onTrack: number; counted: number; bestStreak: number; perfect: number; belt?: string }, days: CardDay[] = []): ShareCard {
+/** G-13: the year's Wrap. YEAR-WRAP (31 Dec): the days kept, with no "out of": it's what they did. */
+export function wrappedCard(w: { year: number; onTrack: number; bestStreak: number; perfect: number; belt?: string }, days: CardDay[] = []): ShareCard {
   const months = Array.from({ length: 12 }, (_, i) => {
     const mine = days.filter((d) => Number(d.day.slice(0, 4)) === w.year && Number(d.day.slice(5, 7)) === i + 1 && (onTrack(d.status) || d.status === 'missed'));
     return { letter: 'JFMAMJJASOND'[i]!, pct: percent(mine.filter((d) => onTrack(d.status)).length, mine.length) };
   });
   return {
-    sky: 'dusk', label: `MY ${w.year} WRAPPED`, value: n(w.onTrack), unit: `/${n(w.counted)}`, line: `${plural(w.onTrack, 'day')} on track.`,
+    sky: 'dusk', label: `MY ${w.year} WRAP`, value: n(w.onTrack), line: `${plural(w.onTrack, 'day')} on track.`,
     ...(months.some((m) => m.pct > 0) ? { visual: { kind: 'bars' as const, values: months } } : {}),
-    stats: stats({ value: n(w.bestStreak), label: 'longest run' }, { value: n(w.perfect), label: `perfect ${plural(w.perfect, 'day')}` }, w.belt && { value: w.belt, label: 'belt' }),
+    stats: stats(w.bestStreak > 0 && { value: n(w.bestStreak), label: 'longest run' }, w.perfect > 0 && { value: n(w.perfect), label: `perfect ${plural(w.perfect, 'day')}` }, w.belt && { value: w.belt, label: 'belt' }),
   };
+}
+
+/** YEAR-WRAP: for someone who joined as the year was ending, with no days yet. */
+export function startedCard(year: number): ShareCard {
+  return { sky: 'dusk', label: `MY ${year} WRAP`, title: 'I started.', titleSize: 150, line: 'I didn’t wait for January.' };
 }
 
 export const PILLAR: Record<Pillar, { name: string; colour: string }> = {

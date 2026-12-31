@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
+import { wrapYear } from '../../lib/wrapDay';
 import { keptPlan } from '../../lib/planDraft';
 import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
@@ -85,12 +86,12 @@ export function Component() {
   // looks-off keep main's link.
   const wrapped = themed ? (
     <div className={s.wrappedRow}>
-      <Row title={`Your ${today.getFullYear()} Wrapped`} subline="Your year in WMT" to={`/goals/wrapped/${today.getFullYear()}`} />
+      <Row title={`Your ${wrapYear(today)} Wrap`} subline="Your year in WMT" to={`/goals/wrapped/${wrapYear(today)}`} />
     </div>
   ) : (
     <p className={s.empty}>
-      <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
-        Your {today.getFullYear()} Wrapped
+      <Link to={`/goals/wrapped/${wrapYear(today)}`} className={s.textLink}>
+        Your {wrapYear(today)} Wrap
       </Link>
     </p>
   );

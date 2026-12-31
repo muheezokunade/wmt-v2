@@ -2,76 +2,97 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { drawShareCard } from '../../lib/drawShareCard';
+import { wrapYear } from '../../lib/wrapDay';
+import { wrapExtrasKey, type WrapExtras } from '../../lib/yearWrap';
+import { profileKey } from '../../lib/you';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/drawShareCard', () => ({ drawShareCard: vi.fn(() => Promise.resolve(new Blob(['png'], { type: 'image/png' }))) }));
 Object.assign(URL, { createObjectURL: () => 'blob:card', revokeObjectURL: () => undefined });
 
-describe('Year Wrapped (G-13)', () => {
-  const next = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Next' }));
-  const kicker = () => screen.getByRole('heading', { level: 1 }).textContent;
+const NONE = Array.from({ length: 12 }, () => 0);
+const FULL = { year: 2026, days_on_track: 280, days_counted: 330, perfect_days: 64, best_streak: 41, xp: 12400, belts: ['yellow', 'green', 'blue'], goals_set: 30, goals_hit: 21 };
+const EXTRAS: WrapExtras = { ticks: 1984, top: { title: 'Walk 8,000 steps', times: 212 }, months: [19, 22, 17, 24, 26, 21, 25, 28, 23, 26, 25, 24], comebacks: 14 };
 
-  it('M-11: shows the year one number at a time and ends on the belt, with Share there', async () => {
-    const user = userEvent.setup();
-    const view = renderApp('/goals/wrapped/2027');
-    view.queryClient.setQueryData(['wrapped', TEST_SPACE.id, TEST_USER.id, 2027], {
-      year: 2027, days_on_track: 280, days_counted: 330, perfect_days: 64, best_streak: 41, xp: 12400,
-      belts: ['yellow', 'green', 'blue'], goals_set: 30, goals_hit: 21,
-    });
-    expect(await screen.findByText('280')).toBeTruthy();
-    expect(screen.getByText('of 330 days on track')).toBeTruthy();
-    expect(screen.queryByText('41')).toBeNull();
-    for (const value of ['41', '64', '21', '12,400', 'Blue']) {
-      expect(screen.queryByRole('button', { name: 'Share my year' })).toBeNull();
-      await next(user);
-      expect(screen.getByText(value)).toBeTruthy();
+/** The page with the member's own reads already in. */
+function open(wrapped: object, extras: WrapExtras, { joined = '2026-03-02T09:00:00Z', family = null as object | null } = {}) {
+  const view = renderApp('/goals/wrapped/2026');
+  view.queryClient.setQueryData(['wrapped', TEST_SPACE.id, TEST_USER.id, 2026], wrapped);
+  view.queryClient.setQueryData(wrapExtrasKey(TEST_SPACE.id, TEST_USER.id, 2026), extras);
+  view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Umar', gender: 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: joined });
+  view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], family);
+  return view;
+}
+
+describe('YEAR-WRAP: the year, one moment to a slide', () => {
+  const kicker = () => screen.getByRole('heading', { level: 1 }).textContent;
+  /** Every slide's words, from the first to the last. */
+  async function read(user: ReturnType<typeof userEvent.setup>) {
+    const seen = [];
+    await screen.findByRole('button', { name: 'Start' });
+    for (let next: HTMLElement | null = screen.getByRole('button', { name: 'Start' }); next; next = screen.queryByRole('button', { name: 'Next' })) {
+      seen.push(kicker());
+      await user.click(next);
       expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     }
-    expect(kicker()).toBe('6 of 6 · Your belts');
-    expect(screen.getByText('This year: Yellow, Green, Blue.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Share my year' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Slide 2: Your longest run' }));
-    expect(screen.getByText('41')).toBeTruthy();
+    return [...seen, kicker()];
+  }
+
+  it('says what they did, ends with the year ahead, and never says how many days were missed', async () => {
+    const user = userEvent.setup();
+    const { container } = open(FULL, EXTRAS, { family: { id: 'f', name: 'Family Falah', members: [{ userId: TEST_USER.id, firstName: 'Umar' }, { userId: 'b', firstName: 'Bilal' }], pairs: [{ id: 'p', a: 'b', b: TEST_USER.id, kind: 'buddy' }] } });
+    expect(await screen.findByText('Umar, this was your year.')).toBeTruthy();
+    expect(await read(user)).toEqual(['Your 2026 in WMT', 'The small things', 'You kept coming back to', 'You kept your word', 'Your strongest month', 'Your longest run', 'You came back', 'You finished what you started', 'Your belt', 'You didn’t do it alone', 'And now']);
+    for (const [slide, words] of [['Slide 2: The small things', '1,984'], ['Slide 3: You kept coming back to', 'Walk 8,000 steps'], ['Slide 4: You kept your word', '280'], ['Slide 5: Your strongest month', 'August'],
+      ['Slide 6: Your longest run', '41'], ['Slide 7: You came back', '14'], ['Slide 8: You finished what you started', '21'], ['Slide 9: Your belt', 'Blue'], ['Slide 10: You didn’t do it alone', 'And Bilal, your buddy.']] as const) {
+      await user.click(screen.getByRole('button', { name: slide }));
+      expect(screen.getByText(words)).toBeTruthy();
+      expect(container.textContent).not.toMatch(/330|\b50\b/);
+    }
   });
 
-  it('M-36: counts one of anything as one, and a year with no days yet has nothing to share', async () => {
+  it('has no slide for a number of nothing, and counts one of anything as one', async () => {
     const user = userEvent.setup();
-    const view = renderApp('/goals/wrapped/2027');
-    const key = ['wrapped', TEST_SPACE.id, TEST_USER.id, 2027];
-    const year = { year: 2027, days_on_track: 1, days_counted: 2, perfect_days: 1, best_streak: 1, xp: 0, belts: [], goals_set: 1, goals_hit: 0 };
-    view.queryClient.setQueryData(key, year);
-    expect(await screen.findByText('of 2 days on track')).toBeTruthy();
-    for (const line of ['day on track in a row', 'perfect day', 'of 1 goal hit']) {
-      await next(user);
+    open({ ...FULL, days_on_track: 1, days_counted: 2, perfect_days: 0, best_streak: 1, belts: [], goals_hit: 1 }, { ticks: 1, top: null, months: [...NONE.slice(1), 1], comebacks: 1 });
+    expect(await read(user)).toEqual(['Your 2026 in WMT', 'The small things', 'You kept your word', 'You came back', 'You finished what you started', 'And now']);
+    for (const [slide, line] of [[/^Slide 2/, 'thing ticked, one at a time.'], [/^Slide 3/, 'day on track.'], [/^Slide 4/, 'time you missed, then showed up again.'], [/^Slide 5/, 'goal hit.']] as const) {
+      await user.click(screen.getByRole('button', { name: slide }));
       expect(screen.getByText(line)).toBeTruthy();
     }
-    expect(kicker(), 'no slide for no XP, or for no belt').toBe('4 of 4 · Your goals');
-    view.queryClient.setQueryData(key, { ...year, days_on_track: 0, days_counted: 0 });
-    expect(await screen.findByText('Your 2027 Wrapped fills in as you go.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Share my year' })).toBeNull();
   });
 
-  it('shares the year as a card (CARD-02)', async () => {
+  it('someone who joined as the year was ending has one too, and its own card', async () => {
     const user = userEvent.setup();
-    const view = renderApp('/goals/wrapped/2027');
-    view.queryClient.setQueryData(['wrapped', TEST_SPACE.id, TEST_USER.id, 2027], {
-      year: 2027, days_on_track: 280, days_counted: 330, perfect_days: 64, best_streak: 41, xp: 12400,
-      belts: ['green', 'blue'], goals_set: 30, goals_hit: 21,
-    });
-    await user.click(await screen.findByRole('button', { name: 'Slide 6: Your belts' }));
+    open({ ...FULL, days_on_track: 0, days_counted: 0, perfect_days: 0, best_streak: 0, belts: [], goals_hit: 0 }, { ticks: 0, top: null, months: NONE, comebacks: 0 }, { joined: '2026-12-31T20:00:00Z' });
+    expect(await read(user)).toEqual(['Your 2026 in WMT', 'Your first move', 'And now']);
+    await user.click(screen.getByRole('button', { name: 'Share my year' }));
+    await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({ label: 'MY 2026 WRAP', title: 'I started.' }), expect.anything()));
+  });
+
+  it('someone who joined after the year has none', async () => {
+    open({ ...FULL, days_on_track: 0, days_counted: 0 }, { ticks: 0, top: null, months: NONE, comebacks: 0 }, { joined: '2027-01-03T09:00:00Z' });
+    expect(await screen.findByText('No days counted in 2026.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+
+  it('shares the year as a card (CARD-02), without the days it’s out of', async () => {
+    const user = userEvent.setup();
+    open(FULL, EXTRAS);
+    await user.click(await screen.findByRole('button', { name: /And now$/ }));
     await user.click(screen.getByRole('button', { name: 'Share my year' }));
     await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({
-      label: 'MY 2027 WRAPPED', value: '280', unit: '/330', line: 'days on track.',
+      label: 'MY 2026 WRAP', value: '280', line: 'days on track.',
       stats: [{ value: '41', label: 'longest run' }, { value: '64', label: 'perfect days' }, { value: 'Blue', label: 'belt' }],
     }), expect.anything()));
+    expect(vi.mocked(drawShareCard).mock.lastCall![0]).not.toHaveProperty('unit');
   });
 
   it('UI-03b: Goals, Year opens the Wrapped from a row with a chevron in Dawn and Dusk, so it reads as something to tap', async () => {
     document.documentElement.dataset.look = 'dawn';
     try {
       renderApp('/goals/year');
-      const year = new Date().getFullYear();
-      const link = await screen.findByRole('link', { name: new RegExp(`Your ${year} Wrapped`) });
+      const year = wrapYear(new Date());
+      const link = await screen.findByRole('link', { name: new RegExp(`Your ${year} Wrap`) });
       expect(link.getAttribute('href')).toBe(`/goals/wrapped/${year}`);
       expect(link.textContent).toContain('Your year in WMT');
       expect(link.querySelector('svg'), 'a chevron').not.toBeNull();

@@ -44,7 +44,7 @@ describe('share cards (CARD-02)', () => {
     expect(monthCard('2027-02-01', { ...r, goals: 0 }).stats).toEqual([{ value: '1', label: 'perfect day' }]); // no goals, and no days to find a run in
   });
   it('wraps a year month by month, from that year’s days only', () => {
-    const card = wrappedCard({ year: 2027, onTrack: 3, counted: 4, bestStreak: 2, perfect: 1, belt: 'Blue' }, [...days('2027-01-30', '1012'), ...days('2026-03-01', '1111')]);
+    const card = wrappedCard({ year: 2027, onTrack: 3, bestStreak: 2, perfect: 1, belt: 'Blue' }, [...days('2027-01-30', '1012'), ...days('2026-03-01', '1111')]);
     expect(card.visual).toMatchObject({ kind: 'bars' });
     expect((card.visual as { values: { pct: number }[] }).values.map((m) => m.pct)).toEqual([50, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
@@ -102,9 +102,8 @@ describe('share cards (CARD-02)', () => {
 describe('WhatsApp status (N-54, N-56)', () => {
   it('keeps the first 220 and last 250 of the 1,920 clear of words', () => expect(STATUS).toEqual({ top: 220, bottom: 250 }));
   it('says each figure once', () => {
-    for (const card of [monthCard('2027-02-01', { onTrack: 22, counted: 30, perfect: 1, hit: 1, goals: 2 }), wrappedCard({ year: 2027, onTrack: 280, counted: 330, bestStreak: 2, perfect: 1 })]) {
+    for (const card of [monthCard('2027-02-01', { onTrack: 22, counted: 30, perfect: 1, hit: 1, goals: 2 }), wrappedCard({ year: 2027, onTrack: 280, bestStreak: 2, perfect: 1 })]) {
       expect(card.line).toBe('days on track.');
-      expect(card.unit).toMatch(/^\/3[03]0?$/);
     }
   });
 });

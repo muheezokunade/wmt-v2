@@ -42,6 +42,7 @@ import howToStyle from '../../components/HowTo.module.css';
 import { PlaceActionsCard } from './PlaceActionsCard';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
+import { wrapOnToday } from '../../lib/wrapDay';
 import { useUnreadCount } from '../../lib/inbox';
 import { repeatsTitle } from '../../lib/repeatsTitle';
 
@@ -50,6 +51,8 @@ import { repeatsTitle } from '../../lib/repeatsTitle';
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// YEAR-WRAP (Muheez, 31 Dec): from 31 December to 10 January. Its room is kept while it comes.
+const WrapCard = quietLazy(() => import('./WrapCard').then((m) => m.WrapCard), () => <div style={{ height: 92, margin: '16px 0' }} />);
 // TODAY-ROOM (Reviewer, #830 27 Dec): the excused-days card (below the rows, sisters only) comes once the page has painted.
 const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.ExcusedDays));
 // And "Watch how", with its video sheet. Meanwhile a stand-in of the same size holds its place, so nothing above the rows
@@ -842,6 +845,7 @@ export function Component() {
   ) : prayerTimes.data?.stale ? (
     <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
   ) : null;
+  const wrap = wrapOnToday(data.day, profile.data?.created_at);
   return (
     <>
       {/* TODAY-BACK (Reviewer, 24 Dec): the old header: the logo in Dawn and Dusk, and the day's status ("4 to go"). The group
@@ -925,6 +929,8 @@ export function Component() {
             </div>
           )}
         </section>
+
+        {wrap && <Suspense fallback={null}><WrapCard year={wrap} /></Suspense>}
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
         {/* SOLO: a solo member isn't waiting for a family: only the buddy card. NEWCOMERS: or while they practise. */}
