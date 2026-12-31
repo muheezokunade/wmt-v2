@@ -181,7 +181,7 @@ export function Component() {
         <>
           <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
           {/* ?dayfailed: the family's day couldn't be loaded. */}
-          <FeedColumns family={new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}
+          <FeedColumns family={new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" apart={new URLSearchParams(window.location.search).has('apart')} />}
             pinned={<PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} />}
             feed={(pinned) => <FeedView
             kind={wall}

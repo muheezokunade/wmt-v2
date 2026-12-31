@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { AppShell } from '../../app/AppShell';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { CoachApiContext, CoachError, coachKey, type CoachApi, type CoachFailure, type CoachState, type CoachTurn } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, ReportError, type CoachApi, type CoachFailure, type CoachState, type CoachTurn } from '../../lib/coach';
 import type { CoachPlan, CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION } from '../../lib/coachWords';
 import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
@@ -14,6 +14,7 @@ import { profileKey } from '../../lib/you';
  * /dev/coach/:state: "Plan with me" with a made-up member and a pretend coach. Nothing here talks to Supabase or a model.
  * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, refused (Anthropic wouldn't answer), stuck (our check refused two answers), distress, shut (said twice they're under 18), last, after (the end, with a plan already made), and what sending
  * then does: offline, server, slow, today, resting, off, ended. saved and stopped are reached by saving and by About, Stop.
+ * ?report has "This answer isn't right" (COACH-REPORT); ?report=offline can't send it.
  * ?sister has the "Skip on excused days" switch.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -50,12 +51,14 @@ function goal(id: string, month: string, title: string, pillar: Goal['pillar'], 
 }
 
 function pretend(state: string): CoachApi {
+  const reporting = new URLSearchParams(window.location.search).get('report');
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
   const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended' };
   let sent = TURNS[state]?.length ?? 0;
   return {
-    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session }),
+    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(reporting === null ? {} : { report: true }) }),
+    report: async () => { await wait(300); if (reporting === 'offline') throw new ReportError('network'); return 'sent'; },
     agree: () => wait(300),
     stop: () => wait(300).then(() => false),
     finish: () => wait(100),
