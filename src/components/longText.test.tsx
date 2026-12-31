@@ -36,8 +36,9 @@ describe('NO-LIMITS: a box for a person’s own words', () => {
   });
 
   it('no writing box in the app has a small limit again', () => {
-    // The short things that stay: the coach's line, an address, and where to bring a reward.
-    const stay = ['CoachReport.tsx', 'Bag.tsx', 'shop/Shop.tsx'];
+    // The short things that stay: the coach's line, an address, where to bring a reward, and the website's feedback form, which
+    // anybody can send without signing in (EVENT-RECORDING).
+    const stay = ['CoachReport.tsx', 'Bag.tsx', 'shop/Shop.tsx', 'website/RecordingPage.tsx'];
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx') && !f.includes('.test.') && !stay.some((x) => f.endsWith(x)) || f.endsWith('admin/Shop.tsx'));
     const limited = files.filter((f) => /<(?:textarea|LongText)\b(?:(?!\/>)[\s\S])*?maxLength/.test(readFileSync(join('src', f), 'utf8')));
     expect(files.length).toBeGreaterThan(100);
