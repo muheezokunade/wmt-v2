@@ -404,6 +404,25 @@ describe('action amounts (Dec-41)', () => {
     window.localStorage.clear(); // what was typed is kept for next time (KEEP-GOAL)
   });
 
+  it('HALVES: thousands typed with their comma stay thousands, and the help says it only where it can be done', async () => {
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [] });
+    await user.click(await screen.findByRole('button', { name: /^More options/ }));
+    const tick = screen.getByLabelText<HTMLInputElement>('Each tick counts as');
+    for (const typed of ['1,500', '2,500', '8,000', '10,000', '1,000,000']) {
+      await user.clear(tick);
+      await user.type(tick, typed);
+      expect(tick.value).toBe(typed);
+      expect(screen.queryByText('Whole numbers only')).toBeNull();
+    }
+    await user.clear(tick);
+    await user.type(tick, '0.5');
+    expect(screen.getByText('Say what you’re counting first, like pages. Then it can be counted in halves.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'About Each tick counts as' }));
+    expect(await screen.findByText(/Doing half\? Type 0\.5\.$/)).toBeTruthy();
+    window.localStorage.clear();
+  });
+
   it.each(['0.5', '0,5'])('HALVES: half a page a day, typed as %s, can be counted in half pages', async (typed) => {
     vi.mocked(goals.saveGoal).mockClear();
     const user = userEvent.setup();

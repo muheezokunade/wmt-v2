@@ -48,7 +48,7 @@ import {
   type GoalDraft,
   withOwnId,
 } from '../../lib/goals';
-import { halfTyped, inHalves } from '../../lib/halves';
+import { backToWhole, halfTyped, inHalves } from '../../lib/halves';
 import s from './Goals.module.css';
 import { useAboveSaveBar } from './useAboveSaveBar';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
@@ -60,7 +60,7 @@ import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionReque
 const HELP = {
   target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
   must: 'An action you can\'t skip. It shows MUST beside it on Today. If you miss it, the day counts as missed, even if you ticked everything else.',
-  amount: 'How much one tick counts toward your target. If your target is 60 pages and this action is "Read 2 pages", each tick counts as 2. Leave it at 1 when each tick is one of what you count. Doing half? Type 0.5.',
+  amount: 'How much one tick counts toward your target. If your target is 60 pages and this action is "Read 2 pages", each tick counts as 2. Leave it at 1 when each tick is one of what you count.',
 };
 
 const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
@@ -213,7 +213,10 @@ export function Component() {
     ...existing,
     actions: [
       ...existing.actions.map((a) => { const mine = written.actions.find((w) => w.id === a.id); return mine ? { ...a, target: mine.target } : { ...a }; }),
-      ...written.actions.filter((a) => !a.id),
+      ...written.actions.filter((a) => !a.id).map((a) => {
+        const amount = backToWhole(a.amount, written.target_unit, existing.target_unit);
+        return amount === undefined ? a : { ...a, amount };
+      }),
     ],
   } : written;
   const starts = change.starts;
@@ -671,9 +674,9 @@ function NumberField({ id, top, value, onChange, className, empty = 0, onHalf, .
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined}
         onChange={(e) => {
           const { value: text, selectionStart } = e.target;
-          // HALVES: a phone set to another language has a comma where the dot is, so "0,5" is a half. Thousands are never typed one digit at a time.
+          // HALVES: a phone set to another language has a comma where the dot is, so "0,5" is a half. Only after a zero: "1,500" is on its way to being fifteen hundred.
           const plain = text.replace(/[^\d.,]/g, '');
-          const kept = onHalf ? plain.replace(/^(\d+),(\d?)$/, '$1.$2') : plain;
+          const kept = onHalf ? plain.replace(/^0?,(\d?)$/, '0.$1') : plain;
           // Only at the end: rewriting the middle of a number would move where they're typing.
           setTyped(selectionStart === text.length ? grouped(kept) : kept);
           onChange(wholeNumber(kept));
@@ -930,7 +933,7 @@ export function ActionEditor({
               Each tick counts as
             </label>
           }
-          help={HELP.amount}
+          help={halves ? `${HELP.amount} Doing half? Type 0.5.` : HELP.amount}
         />
         <div className={s.amount}>
         <NumberField
@@ -941,6 +944,7 @@ export function ActionEditor({
           value={action.amount ?? 1}
           onChange={(amount) => onChange({ amount })}
           onHalf={halves && ((typed) => {
+            if (!unit) return <div className={s.halves}><p>Say what you’re counting first, like pages. Then it can be counted in halves.</p></div>;
             const next = halves(typed);
             return next && (
               <div className={s.halves}>

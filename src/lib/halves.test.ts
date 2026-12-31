@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goalPercent, type GoalDraft } from './goals';
-import { halfTyped, inHalves } from './halves';
+import { backToWhole, halfTyped, inHalves } from './halves';
 
 const action = (amount?: number) => ({ title: 'Memorise', schedule: 'daily' as const, days: null, anchor: 'any_time' as const, at_time: null, must: false, ...(amount ? { amount } : {}) });
 const goal = (over: Partial<GoalDraft> = {}): GoalDraft => ({ month: '2027-01-01', pillar: 'faith', title: 'Memorise', why: '', target_value: 15, target_unit: 'Pages', actions: [action()], ...over });
@@ -16,8 +16,15 @@ describe('HALVES: a half is one of a goal counted in halves', () => {
     expect(inHalves(goal(), 0, 2.5)!.actions[0]!.amount).toBe(5);
   });
   it('isn’t offered with nothing to count, in a goal already in halves, or past what can be saved', () => {
-    for (const over of [{ target_unit: ' ' }, { target_unit: 'half pages' }, { target_unit: 'x'.repeat(36) }, { target_value: 60_000_000 }, { actions: [action(), action(600_000)] }]) expect(inHalves(goal(over), 0, 0.5)).toBeNull();
+    for (const over of [{ target_unit: ' ' }, { target_unit: 'half pages' }, { target_unit: 'prayers on time' }, { target_unit: 'x'.repeat(36) }, { target_value: 60_000_000 }, { actions: [action(), action(600_000)] }]) expect(inHalves(goal(over), 0, 0.5)).toBeNull();
     expect(inHalves(goal({ target_unit: 'KM' }), 0, 0.5)!.target_unit).toBe('half KM');
+    expect(inHalves(goal({ target_unit: 'Qur’an pages' }), 0, 0.5)!.target_unit).toBe('half Qur’an pages');
+  });
+  it('goes back to whole ones when the goal locked before the switch was saved', () => {
+    expect([1, 2, 4, undefined].map((n) => backToWhole(n, 'half pages', 'Pages'))).toEqual([0, 1, 2, 0]);
+    expect(backToWhole(3, 'Pages', 'Pages')).toBe(3);
+    expect(backToWhole(3, 'half pages', 'half pages')).toBe(3);
+    expect(backToWhole(undefined, 'Pages', 'Pages')).toBeUndefined();
   });
   it('knows a half from anything else typed', () => {
     expect(['0.5', '.5', '2.50', '1,000.5'].map(halfTyped)).toEqual([0.5, 0.5, 2.5, 1000.5]);
