@@ -370,6 +370,17 @@ AGREED.push(
     pages: ['member-today'], // check.mjs (Reviewer, 11:52: Notifications and Welcome 4 match its base)
   },
 );
+AGREED.push(
+  { // YEAR-WRAP (Muheez, 31 Dec): the year's Wrap is a new page, always on its own evening sky, in Plain too.
+    pr: 1105, admin: [],
+    states: ['recap: year Wrapped', 'recap: year Wrapped, big numbers', 'recap: year Wrapped, joined as it ended'], // states/run.mjs
+    pages: [
+      'member-goals-wrapped', // the page itself
+      'member-goals-year', // its row reads "Your 2026 Wrap"
+      'member-today', // the card that opens it: these are taken at the real time, and it shows from 31 December
+    ], // check.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

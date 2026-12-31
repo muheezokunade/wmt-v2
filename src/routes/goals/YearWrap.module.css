@@ -1,0 +1,52 @@
+/* YEAR-WRAP: the evening sky in every look, so its colours are its own and don't come from the look. */
+.screen { position: fixed; inset: 0; z-index: 20; overflow: hidden auto; background: #17153a; color: #fff; }
+.sky { position: fixed; inset: 0; pointer-events: none; background: url('/img/sign-in-2x.webp') center bottom / cover, linear-gradient(#17153a, #17153a); }
+/* The night over it lifts a little with each slide, so the year ends as day breaks. */
+.sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(13 12 36 / 84%), rgb(17 16 44 / 72%) 45%, rgb(13 12 36 / 86%)); opacity: calc(1 - var(--dawn) * .62); }
+.sky::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 38%, rgb(255 150 84 / 46%) 78%, rgb(255 190 112 / 30%)); opacity: var(--dawn); }
+/* On a wide screen the bright horizon sits behind the words, so the night lifts less there. */
+@media (min-width: 48rem) {
+  .sky::after { opacity: calc(1 - var(--dawn) * .22); }
+  .sky::before { opacity: calc(var(--dawn) * .4); }
+}
+.frame {
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; min-height: 100%; max-width: 34rem; margin-inline: auto;
+  padding: max(12px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+}
+.progress { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.progress button { display: flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.progress button::after { content: ''; width: 100%; height: 4px; border-radius: 4px; background: rgb(255 255 255 / 34%); }
+.progress button[data-filled='true']::after { background: #ffcf5c; }
+.top { display: flex; align-items: center; justify-content: space-between; }
+.top strong { font-size: 1rem; }
+.close { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; color: #fff; text-decoration: none; }
+.content { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px 0 32px; }
+.kicker { margin: 0 0 14px; font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; color: #ffdc95; }
+.kicker:focus { outline: none; }
+.big { margin: 0 0 10px; font-size: clamp(5.25rem, 27vw, 8.5rem); line-height: 1; font-weight: 750; letter-spacing: -.05em; }
+.words { margin: 0 0 14px; font-size: clamp(2.5rem, 12vw, 4rem); line-height: 1.08; font-weight: 750; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.long { font-size: clamp(1.875rem, 8.4vw, 2.75rem); line-height: 1.15; }
+.line { margin: 0; font-size: clamp(1.375rem, 6vw, 1.75rem); line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+.detail { margin: 16px 0 0; font-size: 1.0625rem; line-height: 1.55; color: rgb(255 255 255 / 88%); }
+.belt { display: inline-block; width: .62em; height: .62em; margin-right: .2em; border-radius: 50%; border: 3px solid rgb(255 255 255 / 80%); }
+.months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; margin: 30px 0 0; padding: 0; list-style: none; }
+.months li { display: grid; gap: 8px; justify-items: stretch; align-items: end; text-align: center; font-size: .8125rem; font-weight: 700; }
+.bar { display: block; min-height: 4px; border-radius: 6px; background: rgb(255 255 255 / 40%); }
+.months [data-best='true'] .bar { background: #ffcf5c; }
+.months [data-best='true'] { color: #ffdc95; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.actions > :only-child { grid-column: 1 / -1; }
+.button {
+  box-sizing: border-box; min-height: 52px; display: grid; place-items: center; padding: 10px 16px; border: 0; border-radius: 18px; font: inherit; font-weight: 700;
+  color: #fff; background: rgb(255 255 255 / 20%); text-decoration: none; text-align: center; cursor: pointer;
+}
+.main { color: #171a20; background: #ffcf5c; }
+.button:focus-visible, .close:focus-visible, .progress button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sky::before, .sky::after { transition: opacity 1.2s ease; }
+  .content > * { animation: rise .55s cubic-bezier(.2, .7, .2, 1) both; }
+  .content > :nth-child(2) { animation-delay: .1s; }
+  .content > :nth-child(3) { animation-delay: .24s; }
+  .content > :nth-child(n + 4) { animation-delay: .38s; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
