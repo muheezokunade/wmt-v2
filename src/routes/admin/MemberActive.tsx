@@ -105,7 +105,9 @@ export function ReactivateMember({ member: m, spaceId, families, allowed, onChan
       {open && (
         <Sheet title={`Bring ${m.first_name ?? 'this member'} back?`} onClose={() => setOpen(false)} closeLabel="Not now">
           <ul className={s.effects}>
-            <li>{name} can use WMT straight away, and days count from tomorrow.</li>
+            {d.rules_waiting
+              ? <li>{name} can use WMT straight away. Days count from the day after {name} accepts the rules.</li>
+              : <li>{name} can use WMT straight away, and days count from tomorrow.</li>}
             <li>The days away stay neutral: none of them is missed.</li>
             {m.subscription_status === 'paused' && <li>The membership carries on with the days it had left.</li>}
             <li>Anything owed before the break is still owed. A deadline that hadn&apos;t passed keeps the time it had left.</li>
