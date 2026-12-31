@@ -1,6 +1,6 @@
 # Pull request #1070
 
-Commit `ed63395562527a6c1e8677e4445fa7f3295b8f42`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52908102306
+Commit `1e05b6a901ed0335f0fa11583fb944909198c8d7`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52910753099
 
 ## 390 px
 
@@ -479,6 +479,9 @@ Commit `ed63395562527a6c1e8677e4445fa7f3295b8f42`, run https://github.com/muheez
 - [qa1f-welcome-none-dawn](390/qa1f-welcome-none-dawn.png)
 - [qa1f-welcome-none-dusk](390/qa1f-welcome-none-dusk.png)
 - [qa1f-welcome-none-plain](390/qa1f-welcome-none-plain.png)
+- [qa1g-family-owner-dawn](390/qa1g-family-owner-dawn.png)
+- [qa1g-family-owner-dusk](390/qa1g-family-owner-dusk.png)
+- [qa1g-family-owner-plain](390/qa1g-family-owner-plain.png)
 - [quran-112-1-feed](390/quran-112-1-feed.png)
 - [quran-112-1-story](390/quran-112-1-story.png)
 - [quran-2-255-feed](390/quran-2-255-feed.png)
