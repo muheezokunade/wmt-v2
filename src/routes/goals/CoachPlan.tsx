@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Sheet, Tag, TextButton } from '../../components/ui';
 import { ChevronIcon, PlusIcon } from '../../components/ui/icons';
@@ -24,9 +24,9 @@ const WHY: Partial<Record<GoalError['reason'], string>> = {
  * COACH: the plan, to change and save. It's an ordinary goal from here on: each action opens in the goal editor's own
  * fields, the target is counted by the app, and it saves with the goal editor's own save. Nothing is saved without the tap.
  */
-export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved }: {
+export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved, report }: {
   plan: CoachPlan; say: string; /** Not the first plan in this chat, so what the coach says about the change is shown. */ changed: boolean; month: string; userId: string; spaceId: string; sessionId: string; turn: number;
-  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: (goal: string) => void;
+  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: (goal: string) => void; /** COACH-REPORT, when it's offered. */ report?: ReactNode;
 }) {
   const api = useContext(CoachApiContext);
   const queryClient = useQueryClient();
@@ -128,6 +128,7 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
       {canTalk && <button type="button" className={s.soft} onClick={onTalk}>Ask the coach to change it</button>}
       <p className={s.note}>Tap anything to change it. None of these is a MUST unless you make it one.</p>
       <p className={s.under}><TextButton className={s.quiet} onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>Throw it away</TextButton></p>
+      {report}
 
       {sheet === 'goal' && (
         <Sheet title="Change your goal" closeLabel="Done" closeRow onClose={() => setSheet(null)}><div className={s.look}>

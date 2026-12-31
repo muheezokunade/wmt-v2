@@ -141,7 +141,7 @@ update public.subscriptions set status = 'past_due', current_period_start = now(
  where user_id = 'f1812000-0000-4000-8000-0000000000a5';
 select pg_temp.paid('f1812-a5-old', '0');
 select is(pg_temp.flags('f1812-a5-old'), 'none', 'F18-12: paid after her month ran out, it isn''t a duplicate');
-select is((select status || ' ' || (current_period_end = now() + interval '1 month') from public.subscriptions where user_id = 'f1812000-0000-4000-8000-0000000000a5'), 'active true', 'F18-12: it gives the month she needs');
+select is((select status || ' ' || (current_period_end = now() - interval '2 days' + interval '1 month') from public.subscriptions where user_id = 'f1812000-0000-4000-8000-0000000000a5'), 'active true', 'F18-12: it gives the month she needs, from its date (SAME-DATE)');
 
 -- a6: the first was refunded before the second was paid.
 select pg_temp.opened('a6', 'f1812-a6-old', '3 hours'), pg_temp.opened('a6', 'f1812-a6-new', '2 hours');

@@ -5,6 +5,7 @@ import { dayKey } from './dayKey';
 import { laterFirstDay } from './firstDay';
 import { newGoalMonth, startingGoalMonths } from './goals';
 import { coachMonth } from './coachPlan';
+import { pauseMovesFee } from './pauseRequests';
 import { todayIn } from './seasons';
 
 const real = Intl.DateTimeFormat;
@@ -34,6 +35,9 @@ describe('DAY-KEY: the date is the same on every phone', () => {
     expect(newGoalMonth('Africa/Lagos')).toBe('2026-12-01');
     expect(startingGoalMonths('Africa/Lagos')).toEqual(['2026-12-01']);
     expect(coachMonth('Africa/Lagos')).toBe('2027-01-01');
+    // PAUSE-FEE: a pause made up to 31 December (Lagos) moves the fee date, one made from 1 January doesn't.
+    expect(pauseMovesFee('2026-12-31T22:59:00Z')).toBe(true);
+    expect(pauseMovesFee('2026-12-31T23:00:00Z')).toBe(false);
     expect(todayIn('Africa/Lagos')).toBe('2026-12-28');
   });
 

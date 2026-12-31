@@ -1,10 +1,11 @@
--- PAY-04 / DEC-24: no fee while paused. A full pause moves the paid period and next charge (or the
--- trial's end) later by its length; cancelling before it starts moves them back. PAUSE-REQUEST: a pause
--- now comes from an admin's approval (or an admin pausing a member directly), not from booking.
+-- PAUSE-FEE (Muheez, 28 Dec; it replaces PAY-04's "no fee while paused"): from its start date on a full pause never moves the paid period
+-- or the next charge; the trial's end still moves by its length. PAUSE-REQUEST: a pause comes from an admin's approval, or an admin pausing a member.
+-- More in pause_keeps_fee_date.test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(6);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
 
 insert into auth.users (id, email) values
   ('f6200000-0000-4000-8000-0000000000e1', 'pause-paid@example.test'),
@@ -36,14 +37,10 @@ select public.decide_pause_request((select id from public.pause_requests where u
 reset role;
 
 select results_eq($$ select current_period_end, next_charge_at from public.subscriptions where id = 'f6200000-0000-4000-8000-0000000000f1' $$,
-  $$ values ('2027-03-20 10:00+00'::timestamptz, '2027-03-20 10:00+00'::timestamptz) $$,
-  'a 10-day pause moves her paid period and next charge 10 days later');
+  $$ values ('2027-03-10 10:00+00'::timestamptz, '2027-03-10 10:00+00'::timestamptz) $$,
+  'a 10-day pause leaves her paid period and next charge where they are');
 select is((select trial_ends_at from public.subscriptions where id = 'f6200000-0000-4000-8000-0000000000f2'), '2027-03-15 10:00+00'::timestamptz,
   'a 7-day pause in the trial moves the trial''s end 7 days later');
-
-select set_config('wmt.test_now', '2027-03-12 10:00+00', true);
-select is((select count(*)::int from public.claim_renewals(20) where subscription_id = 'f6200000-0000-4000-8000-0000000000f1'), 0,
-  'no charge during the pause, on what was her renewal date');
 
 select set_config('wmt.test_now', '2027-03-02 09:00+00', true);
 set local role authenticated;
@@ -52,10 +49,21 @@ select public.cancel_pause_request((select id from public.pause_requests where u
 reset role;
 select results_eq($$ select current_period_end, next_charge_at from public.subscriptions where id = 'f6200000-0000-4000-8000-0000000000f1' $$,
   $$ values ('2027-03-10 10:00+00'::timestamptz, '2027-03-10 10:00+00'::timestamptz) $$,
-  'cancelling the pause before it starts moves them back');
+  'nor does cancelling it');
 select is((select count(*)::int from public.audit_log where target_id = 'f6200000-0000-4000-8000-0000000000f1'
-            and action in ('subscription.paused_fee_moved', 'subscription.pause_cancelled_fee_moved_back')), 2, 'both are in the audit log');
-select is((select status::text from public.subscriptions where id = 'f6200000-0000-4000-8000-0000000000f1'), 'active', 'and she stays active throughout');
+            and action in ('subscription.paused_fee_moved', 'subscription.pause_cancelled_fee_moved_back')), 0, 'and the audit log says nothing moved');
+select is((select status::text from public.subscriptions where id = 'f6200000-0000-4000-8000-0000000000f1'), 'active', 'she stays active throughout');
+
+-- She pays like anyone else: the renewal comes on its own day, inside a pause or not.
+set local role authenticated;
+select pg_temp.as_user('f6200000-0000-4000-8000-0000000000e3');
+select public.admin_create_pause('f6200000-0000-4000-8000-0000000000a1', 'f6200000-0000-4000-8000-0000000000e1', '2027-03-05', '2027-03-14', true, '{}',
+  'Raised on WhatsApp: travelling with no signal.');
+reset role;
+select set_config('wmt.test_now', '2027-03-10 10:05+00', true);
+select public.claim_renewals(20);
+select is((select status::text || ' ' || unpaid_since::date from public.subscriptions where id = 'f6200000-0000-4000-8000-0000000000f1'), 'past_due 2027-03-10',
+  'the renewal falls due on its own day, inside the pause');
 
 select * from finish();
 rollback;

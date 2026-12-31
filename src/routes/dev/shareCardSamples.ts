@@ -55,6 +55,7 @@ export const SAMPLES: Sample[] = [
 /** The cases that break a layout: long names, long titles, large figures, one of something. */
 export const EDGES: Sample[] = [
   { id: 'perfect-1', name: 'Perfect day, one action', where: 'No streak yet', card: perfectDayCard('2027-03-10', 1) },
+  { id: 'perfect-prayers', name: 'Perfect day, the five prayers only', where: 'From the prayers’ start date, with no actions of her own', card: perfectDayCard('2027-03-10', 0, {}, 5) },
   { id: 'perfect-23', name: 'Perfect day, 23 actions', where: 'Three rows, four-figure streak', card: perfectDayCard('2027-09-30', 23, { streak: 1204, xp: 128_450 }) },
   { id: 'streak-7', name: 'Streak, 7 days with a day off', where: 'The day off isn’t counted', card: streakCard(7, sampleDays('2027-03-01', '0111-1112'), { xp: 320 }) },
   { id: 'streak-365', name: 'Streak, 365 days', where: 'Older than the days it can see', card: streakCard(365, sampleDays('2027-03-01', '1111111'), { xp: 36_500 }) },

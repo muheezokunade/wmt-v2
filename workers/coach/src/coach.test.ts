@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle, modelFor, type Env } from './index';
 import { MOST_OUTPUT, PRICES, pretendModel, realModel, type Chat, type Model, type Outcome } from './model';
 import { messagesFor, mostFor, SYSTEM } from './prompt';
+import { LONGEST } from '../../../src/lib/coachShape';
 
 const TAKES = new RegExp(/result ~ '([^']+)'/.exec(readFileSync('supabase/migrations/20270222893000_coach.sql', 'utf8'))![1]!);
 const id = (n: number) => `c0ac0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -85,10 +86,20 @@ describe('COACH: a turn', () => {
   });
 
   it('refuses anything malformed', async () => {
-    for (const over of [{ space: 'x' }, { turn: '' }, { session: 'x' }, { month: '2027-01-02' }, { text: ' ' }, { text: 'x'.repeat(601) }, { goals: ['x'] }, { areas: 'study' }]) expect((await send(over)).status).toBe(400);
+    for (const over of [{ space: 'x' }, { turn: '' }, { session: 'x' }, { month: '2027-01-02' }, { text: ' ' }, { text: 'x'.repeat(LONGEST + 1) }, { goals: ['x'] }, { areas: 'study' }]) expect((await send(over)).status).toBe(400);
     expect((await handle(new Request('https://coach.test/v1/turn', { method: 'POST', body: '{' }), env)).status).toBe(400);
     expect((await handle(new Request('https://coach.test/v1/turn', { method: 'POST', body: 'x'.repeat(13_000) }), env)).status).toBe(413);
     expect(calls).toEqual([]);
+  });
+
+  it('the longest message goes whole, and distress in one that is too long is still answered', async () => {
+    const seen: Chat[] = [];
+    const longest = 'I read '.repeat(LONGEST).slice(0, LONGEST - 1) + 'x';
+    expect((await send({ text: longest }, { model: stub({}, seen) })).status).not.toBe(400);
+    expect(calls[0]!.args).toMatchObject({ p_said: longest });
+    expect(seen[0]!.said).toBe(longest);
+    const words = 'I work late and I am tired. '.repeat(40);
+    expect(await body(await send({ text: `${words}I want to kill myself. ${words}` }))).toEqual([200, { session_id: null, said: '', reply: { kind: 'distress' }, turns_left: 0 }]);
   });
 
   it('a call that breaks is settled with its cost unknown, so what was set aside stays counted', async () => {
@@ -193,6 +204,15 @@ describe('COACH: the call to the model', () => {
     expect(out.cost).toBe(3200 * sent.length);
   });
 
+  it('a plan of nothing but the daily prayers: told that WMT has them, and asked once more', async () => {
+    const pray = { title: 'Pray Fajr', reason: 'You want to pray.', schedule: 'daily', days: null, anchor: 'morning', at_time: null };
+    const only = message({ content: [{ type: 'text', text: JSON.stringify({ kind: 'plan', about: null, say: 'Here is a plan.', choices: [], plan: { goal: 'Pray every day', why: '', pillar: 'faith', actions: [pray] } }) }] });
+    const { out, sent } = await run([only, message()]);
+    expect([out.result, sent.length]).toEqual(['ok_second', 2]);
+    expect((sent[1]!.messages as Array<{ content: string }>).at(-1)!.content).toContain('WMT already gives them those to tick');
+    expect((await run([only])).out).toMatchObject({ reply: { kind: 'stuck' }, result: 'rule_built_in' });
+  });
+
   it('a reply that breaks a rule is asked for once more, and both are paid for', async () => {
     const bad = message({ content: [{ type: 'text', text: JSON.stringify({ kind: 'ask', about: null, say: 'The Prophet said so. When?', choices: [], plan: null }) }] });
     const { out, sent } = await run([bad, message()]);
@@ -229,7 +249,7 @@ describe('COACH: the call to the model', () => {
 
   it('what is set aside covers the worst it can do', () => {
     for (const [name, price] of Object.entries(PRICES)) {
-      const long: Chat = { areas: ['Study'], goals: Array<string>(20).fill('ẹ'.repeat(120)), before: Array<Chat['before'][number]>(7).fill({ said: 'ẹ'.repeat(600), reply: { kind: 'ask', say: 'x'.repeat(300), choices: [] } }), said: 'ẹ'.repeat(600), left: 0, most: 3 };
+      const long: Chat = { areas: ['Study'], goals: Array<string>(20).fill('ẹ'.repeat(120)), before: Array<Chat['before'][number]>(7).fill({ said: 'ẹ'.repeat(LONGEST), reply: { kind: 'ask', say: 'x'.repeat(300), choices: [] } }), said: 'ẹ'.repeat(LONGEST), left: 0, most: 3 };
       const model = realModel(name, 'k');
       expect(model.worst(long)).toBeGreaterThan(2 * (new TextEncoder().encode(SYSTEM + JSON.stringify(messagesFor(long))).length * price.input + MOST_OUTPUT * price.output));
       expect(model.worst(long)).toBeLessThan(1_000_000);
