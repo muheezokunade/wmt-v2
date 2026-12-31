@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, Sheet, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
@@ -36,7 +36,7 @@ import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused 
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
-import { daysLeftInMonth, nextMonthStart, useGoals, type Anchor } from '../../lib/goals';
+import type { Anchor, Goal } from '../../lib/goals';
 import s from './Today.module.css';
 import howToStyle from '../../components/HowTo.module.css';
 import { PlaceActionsCard } from './PlaceActionsCard';
@@ -165,10 +165,16 @@ export function Component() {
     || missItems.data?.some((i) => i.status === 'open' && i.member_id === userId));
   const sleptOff = useSleptOff(space.id, userId, ownMissed);
   const onboarding = useOnboarding(space.id, userId);
-  // GOAL-SAVED: with no goals this month, on its last day: are next month's saved already?
-  const dayNow = new Date(`${query.data?.day ?? '2000-01-01'}T12:00:00`);
-  const noneOnLastDay = Boolean(query.data && !query.data.has_goals && daysLeftInMonth(dayNow) === 0);
-  const ahead = useGoals(space.id, userId, nextMonthStart(dayNow), later && noneOnLastDay);
+  // GOAL-SAVED: with no goals this month, on its last day: are next month's saved already? The goals code comes only then.
+  const dayNow = query.data && new Date(`${query.data.day}T12:00:00Z`);
+  dayNow?.setUTCDate(dayNow.getUTCDate() + 1);
+  const next = dayNow?.toISOString().slice(0, 10) ?? '';
+  const noneOnLastDay = Boolean(query.data && !query.data.has_goals && next.endsWith('-01'));
+  const ahead = useQuery<Goal[]>({
+    queryKey: ['goals', space.id, userId ?? '', next],
+    enabled: Boolean(later && noneOnLastDay && userId),
+    queryFn: async () => (await import('../../lib/goals')).fetchGoals(space.id, userId ?? '', next),
+  });
   // G-13: around the month's end, its review (read only in that window).
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
   const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
