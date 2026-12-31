@@ -26,13 +26,13 @@ page, then over plain black and plain white with its own words hidden.
 - the shared Sheet (tick, belt, Clear), the video player;
 - the family write bar, a post's reply bar, Welcome's next bar;
 - the Store header, the week story;
-- the admin settings bar, the New post bar.
+- the admin settings bar, the New post bar;
+- the coach's panel (#1016), measured on 31 December at 390 and 1280: `CoachPanel .over` is only the scrim round it.
 
 **Close my day's bar** is in the page, not over it, in Dawn and Dusk.
 
 **Read from their CSS, not opened:**
 - **the Quran sheet:** a solid layer under it in both looks;
-- **the coach's panel (#1016):** its own paper;
 - **the update bar and the skip link:** their own solid colours.
 
 **How to add one:** something new over a page must be painted solid in both looks. If it can't be, measure it the same way
