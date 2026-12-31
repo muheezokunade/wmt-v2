@@ -29,6 +29,7 @@ const SEE_THROUGH: Record<string, { looks: Look[]; measured: string }> = {
   'src/routes/store/Store.module.css .bigPicture': { looks: ['dawn', 'dusk'], measured: "a product's picture from 820px, with no words of its own; the product's text is in the next column and never passes under it" },
   // Scrims: they dim the page on purpose and hold no words. The sheet over each is solid (0.1% comes through, words 8:1 and up).
   'src/components/ui/Sheet.module.css .backdrop': { looks: ['dawn', 'dusk'], measured: 'scrim under every Sheet' },
+  'src/routes/goals/CoachPanel.module.css .over': { looks: ['dawn', 'dusk'], measured: "scrim under the coach's panel, or on a laptop its place in the corner; the panel in it is solid (31 Dec: 0.0% at 390 and 1280)" },
   'src/routes/today/BeltSheet.module.css .backdrop': { looks: ['dawn', 'dusk'], measured: 'scrim under the belt sheet' },
   'src/routes/today/TickSheet.module.css .backdrop': { looks: ['dawn', 'dusk'], measured: 'scrim under the tick sheet' },
 };
