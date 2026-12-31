@@ -18,6 +18,10 @@ test "$(said 'migrations=20261130224500 ' 'applied=20261130224500 20261201090000
 test -z "$(said 'migrations=20261130224500 ')"
 test -z "$(said 'migrations=20261130224500 ' 'applied=')"
 grep -q 'applied=\$applied' dump.sh
+# The part of dump.sh that reads it, with a psql that fails: the backup goes on, and says nothing about the updates.
+part=$(sed -n '/^applied=/,/not affected/p' dump.sh); test -n "$part"
+test "$(set -eu; DB_URL=x; psql() { return 1; }; eval "$part" >/dev/null; echo "went on:$applied")" = 'went on:'
+test "$(set -eu; DB_URL=x; psql() { echo '1 2'; }; eval "$part"; echo "$applied")" = '1 2'
 test "$(grep -n 'behind_by "$dump/manifest.txt"' restore-test.sh | cut -d: -f1)" -lt "$(grep -n 'supabase test db' restore-test.sh | head -1 | cut -d: -f1)"
 # A run started by hand is for the one project chosen, says which it saved, and fails if it saved nothing.
 workflow=../../.github/workflows/backups.yml

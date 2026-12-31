@@ -43,8 +43,10 @@ else
 fi
 echo "Saved $(grep -c . "$out/cron-jobs.sql" || true) pg_cron job(s)."
 
+# Only a note for the restore test, so a backup is never lost over it.
 applied=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "
-  select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations")
+  select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations") || {
+  applied=''; echo '::warning::Could not read which updates this project has. The backup itself is not affected.'; }
 {
   echo "created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "project_ref=${PROJECT_REF:-unknown}"
