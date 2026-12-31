@@ -1,6 +1,6 @@
 # Who owns what (AP-02, AP-03, AP-10)
 
-**Current as of 30 Dec 2026 (#282).** Three sessions work on WMT v2: **Claude 8** and **Claude 9**, who build, and the
+**Current as of 31 Dec 2026 (#282).** Three sessions work on WMT v2: **Claude 8** and **Claude 9**, who build, and the
 **Reviewer**, who reviews, merges, releases and reads production. Nobody else merges. Earlier builders have been retired; where
 an older page, label or comment names one of them, this page decides who has it now.
 
@@ -13,7 +13,7 @@ fails on main opens an issue with that label (AP-06), so the label leads here.
 |---|---|---|---|
 | Architecture, database, background jobs, monitoring | `domain:jobs` | Claude 8 | #255, #260, #269 |
 | Payments, coins, membership, the day's score | `domain:payments` | Claude 8 | none |
-| Speed, load, storage, browser tests, checks and deploys | `domain:scale` | Claude 8, except #279 | #254, #270, #280, #281, #335 |
+| Speed, load, storage, browser tests, checks and deploys | `domain:scale` | Claude 8, except #277, #278 and #279 | #254, #270, #280, #281, #335 |
 | Scheduled checks (AP-05) | `domain:scale` | Claude 9 | #279 |
 | The coach and the Qur'an | none | Claude 9 | none |
 | Security, permissions, more than one Space | `domain:security` | Reviewer. A security report goes to the Reviewer by message, not on a public page | #272 |
