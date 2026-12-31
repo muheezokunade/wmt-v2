@@ -46,32 +46,33 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.getByRole('link', { name: /^How-to videos/ }).click();
     await expect(page).toHaveURL(/\/dev\/you\/how-to$/);
 
-    // A member sees six videos, no admin ones.
+    // A member sees the 32 guide films under seven headings, no admin ones.
     await page.goto('/dev/you/how-to?member');
-    const list = page.getByRole('list', { name: 'How-to videos', exact: true });
-    await expect(list.getByRole('listitem')).toHaveCount(6);
-    await expect(list.getByRole('button', { name: /Admin:/ })).toHaveCount(0);
+    const list = page.locator('section[aria-labelledby^="howto-"]');
+    await expect(list).toHaveCount(7);
+    await expect(list.getByRole('listitem')).toHaveCount(32);
+    await expect(page.getByRole('list', { name: 'How-to videos for admins' })).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `howto-list-${look}`, 'How-to videos');
     await noAxeFailures(page, 'list');
 
     // Tap one: it plays in a sheet; the back gesture closes it, and so does Escape.
     await list.getByRole('button', { name: /Your day on Today/ }).click();
-    await expect(page).toHaveURL(/video=02-today/);
-    await expectPlayer(page, 'Your day on Today', '02-today');
+    await expect(page).toHaveURL(/video=07-your-day-on-today/);
+    await expectPlayer(page, 'Your day on Today', '07-your-day-on-today');
     await page.screenshot({ path: `test-results/screens/${testInfo.project.name}/howto-player-${look}.png` });
     await noAxeFailures(page, 'player');
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/\/dev\/you\/how-to\?member$/);
-    await list.getByRole('button', { name: /Setting goals/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Setting goals' })).toBeVisible();
+    await list.getByRole('button', { name: /Set a goal that sticks/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Set a goal that sticks' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // An admin sees all eight, the two admin ones last under "For admins" (P-42), and the admin home has the two
+    // An admin sees them all, the two admin ones last under "For admins" (P-42), and the admin home has the two
     // admin videos.
     await page.goto('/dev/you/how-to?admin');
-    await expect(page.getByRole('list', { name: 'How-to videos', exact: true }).getByRole('listitem')).toHaveCount(6);
+    await expect(page.locator('section[aria-labelledby^="howto-"]').getByRole('listitem')).toHaveCount(34);
     await expect(page.getByRole('list', { name: 'How-to videos for admins' }).getByRole('listitem')).toHaveCount(2);
     await page.goto('/dev/you/admin?admin');
     await page.getByRole('button', { name: 'Watch: managing members (37s)' }).click();
@@ -94,10 +95,10 @@ test('HOWTO-VIDEOS: signed out, sign-in offers the signing-in video', async ({ b
   const page = await context.newPage();
   const seen = watch(page);
   await page.goto('/signin');
-  await expect(page.getByRole('button', { name: 'Watch: signing in (52s)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Watch: signing in (54s)' })).toBeVisible();
   await noAxeFailures(page, 'sign-in');
-  await page.getByRole('button', { name: 'Watch: signing in (52s)' }).click();
-  await expectPlayer(page, 'Signing in', '01-signing-in');
+  await page.getByRole('button', { name: 'Watch: signing in (54s)' }).click();
+  await expectPlayer(page, 'Join and sign in', '02-join-and-sign-in');
   await noAxeFailures(page, 'sign-in player');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

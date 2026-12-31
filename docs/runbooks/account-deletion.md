@@ -14,7 +14,7 @@ Asking signs the member out and closes the account to them at once. A nightly jo
 ## What goes and what stays
 
 - **Goes:** their files in storage first, then the account and everything that was theirs: goals, ticks, history, coins,
-  journal, posts in Community and in their family, saved cards, billing email and phone number. Their 2027 and event sign-ups go too: every one made with the account's
+  journal, posts in Community and in their family, saved cards, billing email and phone number. Their 2027 and event sign-ups, and their feedback on an event, go too: every one made with the account's
   confirmed email address. A name or a phone number is never enough to match.
 - **Stays, without the person:** payment, invoice, refund and membership records, for 6 years (DEC-32), and one audit line.
 - **Backups** still hold them until each backup is 30 days old.
