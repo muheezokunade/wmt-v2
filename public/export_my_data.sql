@@ -24,6 +24,7 @@
 --   20270222897500_whatsapp_numbers.sql
 --   20270222997000_coach_reports.sql
 --   20270222997500_prayers_apart.sql
+--   20270222997595_payment_email.sql
 
 CREATE OR REPLACE FUNCTION public.export_my_data()
  RETURNS jsonb
@@ -137,6 +138,10 @@ begin
   v_out := v_out || jsonb_build_object('missed_day_undos', (
     select coalesce(jsonb_agg(jsonb_build_object('day', u.day, 'undone_at', u.undone_at) order by u.day), '[]'::jsonb)
       from public.missed_day_undos u where u.user_id = v_user));
+  v_out := v_out || jsonb_build_object('payment_emails', (   -- PAYMENT-EMAIL
+    select coalesce(jsonb_agg(jsonb_build_object('payment_id', e.payment_id, 'status', e.status, 'queued_at', e.queued_at,
+                                                 'sent_at', e.sent_at) order by e.queued_at), '[]'::jsonb)
+      from private.payment_emails e where e.user_id = v_user));
   return v_out;
 end;
 $function$;
