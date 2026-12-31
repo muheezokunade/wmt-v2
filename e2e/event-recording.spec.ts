@@ -43,6 +43,10 @@ test('EVENT-RECORDING: the questions first, then the recording and the way to jo
   await expect(page.getByRole('heading', { level: 1, name: 'Here you go, Aisha' })).toBeVisible();
   await expect(page.locator('iframe')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/AAAAAAAAAAA\?/);
   await expect(page.locator('main').getByRole('link', { name: 'Join WMT 2027' })).toHaveAttribute('href', '/join/2027');
+  const summary = await page.getByRole('link', { name: 'Read the summary (PDF)' }).getAttribute('href');
+  const file = await page.request.get(summary!);
+  expect(file.headers()['content-type']).toContain('application/pdf');
+  expect((await file.body()).subarray(0, 5).toString()).toBe('%PDF-');
   expect(await fits(page)).toBe(true);
   await checkScreen(page, testInfo, seen, 'event-recording-open', 'Here you go, Aisha');
   await noAxeFailures(page, 'the recording');

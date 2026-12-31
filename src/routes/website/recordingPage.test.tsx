@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingView } from './RecordingPage';
 import { sampleEvent } from '../dev/eventsFixture';
-import { checkFeedback, emptyFeedback, recordingEmbed, rememberRecording, rememberedRecording, submitEventFeedback, type FeedbackForm } from '../../lib/events';
+import { checkFeedback, emptyFeedback, eventSummary, recordingEmbed, rememberRecording, rememberedRecording, submitEventFeedback, type FeedbackForm } from '../../lib/events';
 import { APP_ORIGIN, whereItOpens } from '../../lib/mainAddress';
 
 /** EVENT-RECORDING (Muheez, 31 Dec): the questions first, then the recording with the way to join. Made-up people only. */
@@ -48,6 +49,16 @@ describe('the recording page', () => {
     expect(screen.getByRole('link', { name: /Join WMT 2027/ }).getAttribute('href')).toBe('/join/2027');
     expect(send).toHaveBeenCalledTimes(1);
     expect(rememberedRecording(event.key)).toEqual({ url: URL_, name: 'Aisha', wmt: 'want' });
+  });
+  it('has the summary to read beside the recording, only for an event that has one', () => {
+    page();
+    expect(screen.queryByRole('link', { name: 'Read the summary (PDF)' })).toBeNull();
+    cleanup();
+    page(undefined, { url: URL_, name: 'Umar', wmt: 'want' });
+    const file = screen.getByRole('link', { name: 'Read the summary (PDF)' }).getAttribute('href');
+    expect(readFileSync('public' + file).subarray(0, 5).toString()).toBe('%PDF-');
+    expect(eventSummary('another-event')).toBeNull();
+    expect(eventSummary('constructor')).toBeNull();
   });
   it('sends a member to the app, not to Join', () => {
     page(undefined, { url: URL_, name: 'Umar', wmt: 'in' });
