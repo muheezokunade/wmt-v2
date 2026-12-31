@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { drawShareCard } from '../../lib/drawShareCard';
@@ -40,14 +40,14 @@ describe('YEAR-WRAP: the year, one moment to a slide', () => {
 
   it('says what they did, ends with the year ahead, and never says how many days were missed', async () => {
     const user = userEvent.setup();
-    const { container } = open(FULL, EXTRAS, { family: { id: 'f', name: 'Family Falah', members: [{ userId: TEST_USER.id, firstName: 'Umar' }, { userId: 'b', firstName: 'Bilal' }], pairs: [{ id: 'p', a: 'b', b: TEST_USER.id, kind: 'buddy' }] } });
+    const { container } = open(FULL, EXTRAS, { family: { id: 'f', name: 'Family Falah', members: [{ userId: TEST_USER.id, firstName: 'Umar' }, { userId: 'h', firstName: 'Hamzah' }, { userId: 'b', firstName: 'Bilal' }], pairs: [{ id: 's', a: TEST_USER.id, b: 'h', kind: 'support' }, { id: 'p', a: 'b', b: TEST_USER.id, kind: 'buddy' }] } });
     expect(await screen.findByText('Umar, this was your year.')).toBeTruthy();
     expect(await read(user)).toEqual(['Your 2026 in WMT', 'The small things', 'You kept coming back to', 'You kept your word', 'Your strongest month', 'Your longest run', 'You came back', 'You finished what you started', 'Your belt', 'You didn’t do it alone', 'And now']);
     for (const [slide, words] of [['Slide 2: The small things', '1,984'], ['Slide 3: You kept coming back to', 'Walk 8,000 steps'], ['Slide 4: You kept your word', '280'], ['Slide 5: Your strongest month', 'August'],
-      ['Slide 6: Your longest run', '41'], ['Slide 7: You came back', '14'], ['Slide 8: You finished what you started', '21'], ['Slide 9: Your belt', 'Blue'], ['Slide 10: You didn’t do it alone', 'And Bilal, your buddy.']] as const) {
+      ['Slide 6: Your longest run', '41'], ['Slide 7: You came back', 'You got back up.'], ['Slide 8: You finished what you started', '21'], ['Slide 9: Your belt', 'Blue'], ['Slide 10: You didn’t do it alone', 'And Bilal, your buddy.']] as const) {
       await user.click(screen.getByRole('button', { name: slide }));
       expect(screen.getByText(words)).toBeTruthy();
-      expect(container.textContent).not.toMatch(/330|\b50\b/);
+      expect(container.textContent).not.toMatch(/330|\b50\b|\b14\b/);
     }
   });
 
@@ -55,7 +55,7 @@ describe('YEAR-WRAP: the year, one moment to a slide', () => {
     const user = userEvent.setup();
     open({ ...FULL, days_on_track: 1, days_counted: 2, perfect_days: 0, best_streak: 1, belts: [], goals_hit: 1 }, { ticks: 1, top: null, months: [...NONE.slice(1), 1], comebacks: 1 });
     expect(await read(user)).toEqual(['Your 2026 in WMT', 'The small things', 'You kept your word', 'You came back', 'You finished what you started', 'And now']);
-    for (const [slide, line] of [[/^Slide 2/, 'thing ticked, one at a time.'], [/^Slide 3/, 'day on track.'], [/^Slide 4/, 'time you missed, then showed up again.'], [/^Slide 5/, 'goal hit.']] as const) {
+    for (const [slide, line] of [[/^Slide 2/, 'thing ticked, one at a time.'], [/^Slide 3/, 'day on track.'], [/^Slide 5/, 'goal hit.']] as const) {
       await user.click(screen.getByRole('button', { name: slide }));
       expect(screen.getByText(line)).toBeTruthy();
     }
@@ -67,6 +67,16 @@ describe('YEAR-WRAP: the year, one moment to a slide', () => {
     expect(await read(user)).toEqual(['Your 2026 in WMT', 'Your first move', 'You won’t do it alone', 'And now']);
     await user.click(screen.getByRole('button', { name: 'Share my year' }));
     await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({ label: 'MY 2026 WRAP', title: 'I started.' }), expect.anything()));
+  });
+
+  it('someone here for months with nothing to count isn’t told they didn’t wait for January, and has nothing to share', async () => {
+    const user = userEvent.setup();
+    const { container } = open({ ...FULL, days_on_track: 0, days_counted: 200, perfect_days: 0, best_streak: 0, belts: [], goals_hit: 0 }, { ticks: 0, top: null, months: NONE, comebacks: 0 });
+    expect(await screen.findByText('Umar, you’re still here.')).toBeTruthy();
+    expect(await read(user)).toEqual(['Your 2026 in WMT', 'And now']);
+    expect(container.textContent).not.toMatch(/January|200/);
+    expect(screen.queryByRole('button', { name: 'Share my year' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Done' })).toBeTruthy();
   });
 
   it('someone who joined after the year has none', async () => {
@@ -99,5 +109,16 @@ describe('YEAR-WRAP: the year, one moment to a slide', () => {
     } finally {
       delete document.documentElement.dataset.look;
     }
+  });
+
+  it('in January the row opens the year that just ended, and isn’t there for someone who joined in the new one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T09:00:00Z') });
+    try {
+      const row = () => screen.queryByRole('link', { name: /Your 2026 Wrap/ });
+      const { queryClient } = renderApp('/goals/year');
+      await waitFor(() => expect(row()).not.toBeNull());
+      act(() => { queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Umar', created_at: '2027-01-03T09:00:00Z' }); });
+      await waitFor(() => expect(row()).toBeNull());
+    } finally { vi.useRealTimers(); }
   });
 });

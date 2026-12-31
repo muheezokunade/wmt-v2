@@ -45,7 +45,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   const long = params.has('long');
   qc.setQueryData(profileKey(USER.id), {
     id: USER.id, first_name: LONG_NAME, gender: 'sister', time_zone: 'Africa/Lagos',
-    family_visibility_at: iso(900), deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
+    family_visibility_at: iso(900), deletion_requested_at: null, created_at: params.has('new') ? '2026-12-30T09:00:00Z' : '2026-01-01T09:00:00Z',
   });
   qc.setQueryData(['inbox-unread', USER.id], 3);
 

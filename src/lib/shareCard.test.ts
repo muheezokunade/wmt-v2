@@ -48,6 +48,10 @@ describe('share cards (CARD-02)', () => {
     expect(card.visual).toMatchObject({ kind: 'bars' });
     expect((card.visual as { values: { pct: number }[] }).values.map((m) => m.pct)).toEqual([50, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
+  it('says nothing of missed days on a year’s card: missing more in a month changes nothing on it', () => {
+    const w = { year: 2027, onTrack: 3, bestStreak: 2, perfect: 0 };
+    expect(wrappedCard(w, [...days('2027-01-01', '11'), ...days('2027-02-01', '1')])).toEqual(wrappedCard(w, [...days('2027-01-01', '1100000'), ...days('2027-02-01', '000001')]));
+  });
   it('puts the week’s circles on the story card, and nothing about prayers', () => {
     const story = { week_start: '2026-12-07', week_end: '2026-12-13', days_on_track: 6, average: 88, best_day: null, prayers_done: 34, prayers_total: 35, family_average: 84, has_family: true, best_moment: 'Private gratitude.' };
     const card = weeklyStoryCard(story, days('2026-12-07', '1210121'));

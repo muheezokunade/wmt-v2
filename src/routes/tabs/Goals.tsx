@@ -39,7 +39,7 @@ import { aboutPrayer, planningYear, useMyShareCards, type MyShareCards } from '.
 import { YearGoals } from '../goals/YearGoals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
-import { useMyInitials } from '../../lib/you';
+import { useMyInitials, useProfile } from '../../lib/you';
 import { useWeeklyReview, type WeeklyReview } from '../../lib/weeklyReview';
 import { lateFirstMonth, useMyFirstDay } from '../../lib/monthReview';
 
@@ -84,7 +84,9 @@ export function Component() {
 
   // G-13: the year Wrapped. UI-03: in Dawn and Dusk a card with a chevron, so it reads as something to tap; Plain and
   // looks-off keep main's link.
-  const wrapped = themed ? (
+  // YEAR-WRAP: not in January for someone who joined in the new year: they have no Wrap of the one before.
+  const joined = useProfile(auth.user?.id ?? null).data?.created_at;
+  const wrapped = joined && new Date(joined).getFullYear() > wrapYear(today) ? null : themed ? (
     <div className={s.wrappedRow}>
       <Row title={`Your ${wrapYear(today)} Wrap`} subline="Your year in WMT" to={`/goals/wrapped/${wrapYear(today)}`} />
     </div>

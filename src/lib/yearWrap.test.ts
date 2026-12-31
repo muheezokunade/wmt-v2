@@ -12,10 +12,10 @@ describe('YEAR-WRAP: worked out from their own rows', () => {
   });
 
   it('finds the action they came back to most, under the same words each month, and never a prayer', () => {
-    const tasks = [{ id: 'f', title: 'Fajr' }, { id: 's', title: 'Pray Isha in the masjid' }, { id: 'a', title: 'Read Qur’an ' }, { id: 'b', title: 'read  Qur’an' }, { id: 'w', title: 'Walk' }];
-    const ticks = [...Array(30).fill('f'), ...Array(20).fill('s'), ...Array(4).fill('a'), ...Array(3).fill('b'), ...Array(6).fill('w')].map((task_id: string) => ({ task_id }));
+    const tasks = [{ id: 'f', title: 'Fajr' }, { id: 's', title: 'Pray Isha in the masjid' }, { id: 'a', title: 'Read Qur’an ' }, { id: 'b', title: 'read  Qur’an' }, { id: 'w', title: 'Walk' }, { id: 'h', title: 'Tahajjud' }, { id: 'j', title: 'Salaah on time' }];
+    const ticks = [...Array(30).fill('f'), ...Array(20).fill('s'), ...Array(18).fill('h'), ...Array(16).fill('j'), ...Array(4).fill('a'), ...Array(3).fill('b'), ...Array(6).fill('w')].map((task_id: string) => ({ task_id }));
     const x = wrapExtras([], ticks, tasks);
-    expect(x.ticks).toBe(63);
+    expect(x.ticks).toBe(97);
     expect(x.top).toEqual({ title: 'Read Qur’an', times: 7 });
     expect(wrapExtras([], ticks.slice(-3), tasks).top, 'three times is no habit').toBeNull();
   });

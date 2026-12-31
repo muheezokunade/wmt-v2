@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
 import { BELTS } from '../../lib/beltDefinitions';
 import { myDays } from '../../lib/cardData';
-import { familyTitle, useMyFamily } from '../../lib/families';
+import { buddyOf, familyTitle, useMyFamily } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import { startedCard, wrappedCard } from '../../lib/shareCard';
 import { useProfile } from '../../lib/you';
@@ -22,7 +22,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 /** `big` is a number and `words` is anything else: one or the other. */
 type Slide = { label: string; big?: string; words?: string; mark?: string; line?: string; detail?: string; months?: number[] };
-type Me = { name: string | null; family: string | null; buddy: string | null; /** The year isn't over: its last day isn't in yet. */ open: boolean };
+type Me = { name: string | null; family: string | null; buddy: string | null; /** Joined as the year was ending. */ late: boolean; /** The year isn't over: its last day isn't in yet. */ open: boolean };
 
 /**
  * YEAR-WRAP (Muheez, 31 Dec): one moment to a slide. Only what they did: a number of nothing gets no slide, and a missed
@@ -34,12 +34,12 @@ function slides(year: number, y: Wrapped, x: WrapExtras | undefined, me: Me): Sl
   const month = x ? x.months.indexOf(best) : -1;
   const hello: Slide = { label: `Your ${year} in WMT`, words: me.name ? `${me.name}, this was your year.` : 'This was your year.', line: 'Before you move, look back.',
     ...(me.open ? { detail: 'Today joins in once it closes.' } : {}) };
-  const fresh = !y.days_counted && !x?.ticks;
-  const together = fresh ? 'You won’t do it alone' : 'You didn’t do it alone';
+  const nothingYet = !y.days_on_track && !x?.ticks;
+  const together = nothingYet && me.late ? 'You won’t do it alone' : 'You didn’t do it alone';
   const people: Slide[] = me.family ? [{ label: together, words: me.family, line: me.buddy ? `And ${me.buddy}, your buddy.` : 'Your people in WMT.' }]
     : me.buddy ? [{ label: together, words: me.buddy, line: 'Your buddy in WMT.' }] : [];
   const bye: Slide = { label: 'And now', words: `${year + 1}.`, line: 'May Allaah accept what you did, and put barakah in what’s next.' };
-  if (fresh) {
+  if (nothingYet && me.late) {
     return [
       { ...hello, words: me.name ? `${me.name}, you’re here.` : 'You’re here.', line: `And ${year} wasn’t even over.`, detail: undefined },
       { label: 'Your first move', words: 'Some people wait for January.', line: 'You didn’t.' },
@@ -47,6 +47,8 @@ function slides(year: number, y: Wrapped, x: WrapExtras | undefined, me: Me): Sl
       bye,
     ];
   }
+  // Here for longer, with nothing to count: no number, no reason asked, and never "you didn't wait for January".
+  if (nothingYet) return [{ ...hello, words: me.name ? `${me.name}, you’re still here.` : 'You’re still here.', line: `Whatever ${year} held, you stayed.`, detail: undefined }, ...people, bye];
   return [
     hello,
     ...(x?.ticks ? [{ label: 'The small things', big: n(x.ticks), line: `${x.ticks === 1 ? 'thing' : 'things'} ticked, one at a time.`, detail: 'Nobody clapped for most of them. You did them anyway.' }] : []),
@@ -55,7 +57,8 @@ function slides(year: number, y: Wrapped, x: WrapExtras | undefined, me: Me): Sl
       ...(y.perfect_days ? { detail: `On ${n(y.perfect_days)} of them, you did everything.` } : {}) }] : []),
     ...(x && best >= 3 ? [{ label: 'Your strongest month', words: MONTHS[month]!, line: `${best} days on track.`, ...(x.months.filter(Boolean).length > 1 ? { months: x.months } : {}) }] : []),
     ...(y.best_streak > 1 ? [{ label: 'Your longest run', big: n(y.best_streak), line: 'days on track in a row.' }] : []),
-    ...(x?.comebacks ? [{ label: 'You came back', big: n(x.comebacks), line: `${x.comebacks === 1 ? 'time' : 'times'} you missed, then showed up again.`, detail: 'You don’t have to be perfect here. You have to come back.' }] : []),
+    // Never how many times: that would be a count of misses.
+    ...(x?.comebacks ? [{ label: 'You came back', words: 'You got back up.', line: 'You missed some days, then showed up again.', detail: 'You don’t have to be perfect here. You have to come back.' }] : []),
     ...(y.goals_hit ? [{ label: 'You finished what you started', big: n(y.goals_hit), line: `${y.goals_hit === 1 ? 'goal' : 'goals'} hit.` }] : []),
     ...(top ? [{ label: 'Your belt', words: belt(top), mark: top, line: 'You earned it.', ...(y.belts.length > 1 ? { detail: `This year: ${y.belts.map(belt).join(', ')}.` } : {}) }] : []),
     ...people,
@@ -63,7 +66,7 @@ function slides(year: number, y: Wrapped, x: WrapExtras | undefined, me: Me): Sl
   ];
 }
 
-function Slides({ year, all, onShare }: { year: number; all: Slide[]; onShare: () => void }) {
+function Slides({ year, all, onShare }: { year: number; all: Slide[]; onShare: (() => void) | null }) {
   const [at, setAt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const now = Math.min(at, all.length - 1);
@@ -110,7 +113,7 @@ function Slides({ year, all, onShare }: { year: number; all: Slide[]; onShare: (
         <footer className={w.actions}>
           {last ? <Link className={w.button} to="/today">Done</Link>
             : now > 0 && <button type="button" className={w.button} onClick={() => setAt(now - 1)}>Previous</button>}
-          {last ? <button type="button" className={`${w.button} ${w.main}`} onClick={onShare}>Share my year</button>
+          {last ? onShare && <button type="button" className={`${w.button} ${w.main}`} onClick={onShare}>Share my year</button>
             : <button type="button" className={`${w.button} ${w.main}`} onClick={() => setAt(now + 1)}>{now ? 'Next' : 'Start'}</button>}
         </footer>
       </div>
@@ -145,16 +148,16 @@ export function Component() {
   const hereThen = joined ? isoDate(new Date(joined)) <= `${year}-12-31` : false;
   if (!y.days_counted && !extras.data?.ticks && !hereThen) return page(<p className={s.empty}>No days counted in {year}.</p>);
 
-  const pair = family.data?.pairs.find((p) => p.a === userId || p.b === userId);
-  const buddy = pair ? family.data?.members.find((m) => m.userId === (pair.a === userId ? pair.b : pair.a))?.firstName ?? null : null;
+  const late = hereThen && joined !== undefined && isoDate(new Date(joined)) >= `${year}-12-01`;
+  const buddy = family.data && userId ? buddyOf(family.data, userId)?.firstName ?? null : null;
   const top = y.belts[y.belts.length - 1];
-  const me: Me = { name: profile.data?.first_name ?? null, family: family.data ? familyTitle(family.data.name) : null, buddy, open: isoDate(new Date()) <= `${year}-12-31` };
+  const me: Me = { name: profile.data?.first_name ?? null, family: family.data ? familyTitle(family.data.name) : null, buddy, late, open: isoDate(new Date()) <= `${year}-12-31` };
   return (
     <>
-      <Slides year={year} all={slides(year, y, extras.data, me)} onShare={() => share(async () => (y.days_on_track
+      <Slides year={year} all={slides(year, y, extras.data, me)} onShare={y.days_on_track || late ? () => share(async () => (y.days_on_track
         ? wrappedCard({ year, onTrack: y.days_on_track, bestStreak: y.best_streak, perfect: y.perfect_days, ...(top ? { belt: belt(top) } : {}) },
           await myDays(space.id, userId, `${year}-01-01`, `${year}-12-31`))
-        : startedCard(year)))} />
+        : startedCard(year))) : null} />
       {sheet}
     </>
   );

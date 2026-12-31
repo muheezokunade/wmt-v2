@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { everyRow } from './everyRow';
+import { aboutPrayer } from './shareCards';
 import { supabase } from './supabase';
 
 /**
@@ -42,7 +43,7 @@ export function wrapExtras(days: Day[], ticks: Tick[], tasks: Task[]): WrapExtra
   const times = new Map<string, { title: string; times: number }>();
   for (const { task_id } of ticks) {
     const name = title.get(task_id);
-    if (!name || PRAYER.test(name)) continue;
+    if (!name || PRAYER.test(name) || aboutPrayer({ title: name })) continue;
     const key = name.toLowerCase();
     const now = times.get(key);
     if (now) now.times += 1; else times.set(key, { title: name, times: 1 });
