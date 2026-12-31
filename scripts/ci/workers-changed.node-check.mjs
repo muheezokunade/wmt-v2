@@ -2,7 +2,8 @@
 // Worker, and names every other production Worker whose code has changed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { WORKERS, commitOf, stateOf, report } from './workers-changed.mjs';
 
 const A = 'a'.repeat(40), B = 'b'.repeat(40);
@@ -36,8 +37,36 @@ test('the files Worker is released with the app when it changed or can’t be to
 
 test('every Worker with a production deploy is listed, with the code it is built from', () => {
   const live = readFileSync('.github/workflows/go-live.yml', 'utf8').match(/deploy --config workers\/(\w+)\/wrangler\.toml --env production/g).map((m) => m.match(/workers\/(\w+)/)[1]);
-  assert.deepEqual(WORKERS.map((w) => w.name).sort(), ['files', ...live].sort());
+  // The files Worker and the coach go out with workers.yml, the others with go-live.yml.
+  assert.deepEqual(WORKERS.map((w) => w.name).sort(), ['files', 'coach', ...live].sort());
   for (const w of WORKERS) assert.ok(w.paths.includes(`workers/${w.name}`) && w.paths.includes('workers/shared'), w.name);
+});
+
+test('a file a Worker takes from the app counts as its code, so a change to it is seen', () => {
+  const read = (file, seen) => {
+    if (seen.has(file)) return seen;
+    seen.add(file);
+    for (const [, to] of readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const at = join(dirname(file), to);
+      const found = [at, `${at}.ts`, `${at}.tsx`, `${at}/index.ts`].find((f) => existsSync(f) && statSync(f).isFile());
+      assert.ok(found, `${file} takes ${to}, which wasn't found`);
+      read(found, seen);
+    }
+    return seen;
+  };
+  for (const w of WORKERS) {
+    const main = readFileSync(`workers/${w.name}/wrangler.toml`, 'utf8').match(/^main\s*=\s*"([^"]+)"/m)[1];
+    for (const file of read(join('workers', w.name, main), new Set())) {
+      assert.ok(w.paths.some((p) => file === p || file.startsWith(`${p}/`)), `${w.name} is built from ${file}: add it to its paths`);
+    }
+  }
+});
+
+test('the coach is named when it runs older code, with the way to start it, and never started by itself', () => {
+  const r = report([{ name: 'files', state: 'same' }, { name: 'coach', state: 'changed' }]);
+  assert.equal(r.releaseFiles, false);
+  assert.deepEqual(r.warn, ['The coach Worker on production runs older code than this release. To bring it up to date: Actions, Workers, from main, target production, only: coach.']);
+  assert.deepEqual(report([{ name: 'coach', state: 'same' }]).warn, []);
 });
 
 test('every deploy to production is stamped with its commit', () => {
