@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
@@ -7,16 +7,17 @@ import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
-import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
-import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
+import { goalChange, monthName, monthStart, shortDay, useGoals, withCommas, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
 import { FOCUS } from '../../lib/starterPlan';
 import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
+import { ReportAnswer } from './CoachReport';
 import { Bubble, CoachIcon, Fact, Sky, areaIcon } from './CoachParts';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
@@ -33,6 +34,8 @@ export function Component() {
   const coach = useCoach(userId);
   const profile = useProfile(userId).data;
   const [stopped, setStopped] = useState(false);
+  // Stop's answer was lost. If the next look says they no longer agree, it worked.
+  const [unsure, setUnsure] = useState(false);
   const [saved, setSaved] = useState<{ month: string; goal: string } | null>(null);
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   const change = (patch: Partial<CoachState>) =>
@@ -42,8 +45,11 @@ export function Component() {
   const month = params.get('month') ?? coachMonth(profile?.time_zone);
   const editor = `/goals/new?month=${state?.session?.month ?? month}${out === '/goals/plan' ? '&from=plan' : ''}`;
 
+  const worked = unsure && state?.agreed === null;
+  useEffect(() => { if (worked && userId) keepWords(userId, ''); }, [worked, userId]);
+
   let body: ReactNode;
-  if (stopped) body = <Stopped editor={editor} />;
+  if (stopped || worked) body = <Stopped editor={editor} />;
   else if (young) body = <Young {...young} />;
   else if (saved) body = <Saved {...saved} onAgain={() => setSaved(null)} again={state?.open === true} />;
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
@@ -58,7 +64,8 @@ export function Component() {
       : <Agreement editor={editor} onAgreed={() => change({ agreed: COACH_VERSION })} />;
   } else {
     body = (
-      <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor}
+      <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
+        onUnsure={() => setUnsure(true)}
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
         onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
         onSession={(session) => change({ session })}
@@ -135,7 +142,7 @@ function WhatIsSent() {
       <dt>What WMT never adds</dt>
       <dd>Your name, email or phone number, your family or buddy, payments, missed or excused days, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers and links we recognise. A name you type is sent. Please don’t type names or private health details.</dd>
       <dt>Who can read it in WMT</dt>
-      <dd>Only you see it in WMT. Your group’s owner and admins can’t open it in the app. We delete each chat after 30 days.</dd>
+      <dd>Only you see it in WMT. Your group’s owner and admins can’t open it in the app. We delete each chat after 30 days.{REPORT_BUILT && ' If you tap “This answer isn’t right”, only your group’s owner can read what you send there, without your name. We delete that after 30 days too, or when you stop.'}</dd>
       <dt>How to stop</dt>
       <dd>Tap About, then Stop, or go to You › Settings. We delete your chats at once and keep only the version you agreed to, and the dates you agreed and stopped. Copies in our encrypted backups go within 30 days. Goals you saved stay.</dd>
     </dl>
@@ -150,9 +157,9 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSession, onSaved }: {
-  userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string;
-  onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
+function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsure, onYoung, onSession, onSaved }: {
+  userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string; report: boolean;
+  onStop: () => void; onUnsure: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
   const navigate = useNavigate();
@@ -168,6 +175,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   // Seen on this phone, before anything is sent: words of distress, or only private things.
   const [hurting, setHurting] = useState(false);
   const [aside, setAside] = useState('');
+  const [told, setTold] = useState<string[]>([]);
   const goals = useGoals(spaceId, userId, monthStart(new Date()));
   const nextGoals = useGoals(spaceId, userId, month, month !== monthStart(new Date()));
   const mine = month === monthStart(new Date()) ? goals.data ?? [] : [...(nextGoals.data ?? []), ...(goals.data ?? []).filter((a) => !nextGoals.data?.some((b) => b.title === a.title))];
@@ -182,10 +190,17 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const count = turns.length;
-  // The box grows with what they type (or with its own question, in large text), up to a third of the screen.
+  const composer = useRef<HTMLDivElement>(null);
+  /** The height of what's round the box while a message fits. */
+  const around = useRef(0);
+  // The box grows with what they type (or with its own question, in large text), up to a third of the screen. When a message is
+  // too long, the words under the box take their room from inside it, so its top and the chat above it stay where they are.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    const now = (composer.current?.offsetHeight ?? 0) - el.offsetHeight;
+    if (!tooLong) around.current = now;
+    el.style.maxHeight = tooLong && now > around.current ? `max(5.5rem, calc(33vh - ${now - around.current}px))` : '';
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   });
@@ -193,6 +208,8 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
     if (count || sending || aside) end.current?.scrollIntoView?.({ block: 'end' });
   }, [count, sending, aside]);
 
+  // Nothing they typed, pasted or spoke is ever cut: past the limit the words stay, and Send waits.
+  const tooLong = useMemo(() => overBy(text), [text]);
   const type = (value: string) => {
     setText(value);
     keepWords(userId, value);
@@ -208,6 +225,8 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
       return setHurting(true);
     }
     if (underage(said)) return tooYoung();
+    // Only now: a line of distress gets our screen however long the message is.
+    if (overBy(said)) return box.current?.focus();
     const { text: clean, private: hid } = cleaned(said);
     if (!clean) {
       type('');
@@ -250,21 +269,25 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
     setHurting(false);
   }
 
+  const reportOn = (turn: CoachTurn) => report && (
+    <ReportAnswer turn={turn} spaceId={spaceId} sent={told.includes(turn.id)} onSent={() => setTold([...told, turn.id])} onHurting={() => setHurting(true)} onYoung={() => void tooYoung()} />
+  );
+
   const header = (title: string, back: () => void) => (
     <SubHeader title={title} subline="An AI, not a person. It can be wrong." onBack={back} action={{ label: 'About', onClick: () => setAbout(true) }} />
   );
-  const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} />;
+  const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} onUnsure={onUnsure} />;
   const wrap = (title: string, children: ReactNode, back = () => navigate('/goals')) => <div className={s.page}>{header(title, back)}{children}{sheet}</div>;
 
   if (hurting || last?.kind === 'distress') return wrap('Plan with me', <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
   if (failed === 'today') return wrap('Plan with me', <Ended title="That’s all for today" editor={editor}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>);
-  if (failed === 'resting') return wrap('Plan with me', <Ended title="The coach is resting" editor={editor}>It has reached its limit for this month, for everyone. It opens again on {shortDay(nextFirst())}. What you typed is kept.</Ended>);
+  if (failed === 'resting') return wrap('Plan with me', <Ended title="The coach is resting" editor={editor}>It has reached its limit for now, for everyone. What you typed is kept.</Ended>);
   if (failed === 'closed' || failed === 'not_agreed') return wrap('Plan with me', <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>);
   if (plan && session && (last?.kind === 'plan' ? !talking : back)) {
     return wrap('Your plan', (
       <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
-        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} />
+        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} report={reportOn(turns[planAt]!)} />
     ));
   }
 
@@ -286,6 +309,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
                 <p>{replyWords(turn.reply)}</p>
                 {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <div className={s.unsafe}><Danger /><p>{REFUSED_CONTACT}</p><Contact /></div>}
               </Bubble>
+              {reportOn(turn)}
             </li>
           ))}
           {sending && (
@@ -309,13 +333,13 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
         )}
         <div ref={end} className={s.end} />
       </div>
-      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
-      <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
+      <p className={s.hidden} role="status">{tooLong > 0 ? 'Your message is too long to send.' : sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
+      <div ref={composer} className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
             <p className={s.note}>{plan ? 'That’s the end of this chat. Your plan is still here.' : 'That’s the end of this chat. Start again and your first message is kept, or write the goal yourself.'}</p>
             {plan && <div className={s.first}><Button block onClick={() => setBack(true)}>See your plan</Button></div>}
-            <Button block variant={plan ? 'secondary' : undefined} onClick={() => void leave([turns[0]?.said, text.trim()].filter(Boolean).join('\n').slice(0, LONGEST))}>Start again</Button>
+            <Button block variant={plan ? 'secondary' : undefined} onClick={() => void leave([turns[0]?.said, text.trim()].filter(Boolean).join('\n'))}>Start again</Button>
             <p className={s.under}><Link to={editor} className={g.textLink}>Write my own goal</Link></p>
           </>
         ) : (
@@ -329,26 +353,33 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
             )}
             <label className={s.hidden} htmlFor="coach-words">{first ? ASK_FIRST : 'Your answer'}</label>
             <div className={s.box}>
-              <textarea ref={box} id="coach-words" rows={first ? 2 : 1} maxLength={LONGEST} value={sending ? '' : text} disabled={Boolean(sending)}
+              <textarea ref={box} id="coach-words" rows={first ? 2 : 1} aria-invalid={tooLong > 0} aria-describedby={tooLong ? 'coach-too-long' : undefined} value={sending ? '' : text} disabled={Boolean(sending)}
                 placeholder={first ? ASK_FIRST : quick.length > 0 ? 'Or type your answer' : 'Type your answer'} onChange={(e) => type(e.target.value)} />
-              <button type="submit" className={s.send} aria-label="Send" disabled={!text.trim() || Boolean(sending)}><CoachIcon name="send" /></button>
+              <button type="submit" className={s.send} aria-label="Send" aria-disabled={tooLong > 0} disabled={!text.trim() || Boolean(sending)}><CoachIcon name="send" /></button>
             </div>
-            {session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
+            {tooLong > 0 ? <p id="coach-too-long" className={s.tooLong}>One message holds up to {withCommas(LONGEST)} characters. Yours is {withCommas(tooLong)} over, and all of it is still here.</p>
+              : session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
           </form>
         )}
-        {unanswered && <Quiet />}
+        {/* Too long to send: nobody has heard it, so the contact is there without a tap. */}
+        {(unanswered || (tooLong > 0 && !over)) && <Quiet />}
       </div>
       {sheet}
     </div>
   );
 }
 
+/** How many characters a message is over. What is sent can be longer than what they typed: a short email becomes "[left out]". */
+const overBy = (words: string): number => {
+  const typed = words.trim().length - LONGEST;
+  return typed > 0 ? typed : Math.max(0, cleaned(words).text.length - LONGEST);
+};
+
 const replyWords = (reply: CoachReply): string => {
   if (reply.kind === 'refer') return REFER[reply.about === 'refused' ? 'other' : reply.about];
   if (reply.kind === 'stuck') return STUCK;
   return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
 };
-const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
 function Start({ areas, onAreas, goals, included, onIncluded, month }: {
   areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; month: string;
@@ -385,7 +416,8 @@ function Start({ areas, onAreas, goals, included, onIncluded, month }: {
   );
 }
 
-function About({ onClose, onStopped }: { onClose: () => void; onStopped: () => void }) {
+/** `onUnsure`: the answer to Stop was lost, so it may have worked. */
+function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStopped: () => void; onUnsure: () => void }) {
   const api = useContext(CoachApiContext);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
@@ -396,6 +428,7 @@ function About({ onClose, onStopped }: { onClose: () => void; onStopped: () => v
       await api.stop();
       onStopped();
     } catch {
+      onUnsure();
       setBad(true);
       setBusy(false);
     }
@@ -403,7 +436,7 @@ function About({ onClose, onStopped }: { onClose: () => void; onStopped: () => v
   return (
     <Sheet title="About the coach" closeLabel="Close" closeRow onClose={onClose}><div className={s.look}>
       <Button variant="secondary" block className={g.deleteButton} disabled={busy} onClick={() => void stop()}>{busy ? 'Stopping…' : 'Stop and delete my chats'}</Button>
-      {bad && <p className={g.errors} role="alert">That didn’t go through, so nothing was deleted. Check your connection and try again.</p>}
+      {bad && <p className={g.errors} role="alert">We couldn’t check that it went through. Try again.</p>}
       <p className={s.stopNote}>One tap. Goals you saved stay.</p>
       <WhatIsSent />
     </div></Sheet>

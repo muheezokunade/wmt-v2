@@ -7,6 +7,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(35);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
 
 insert into auth.users (id, email)
 select ('e3d00000-0000-4000-8000-0000000000e' || n)::uuid, 'pr-' || n || '@example.test' from generate_series(1, 4) n;
@@ -157,7 +158,7 @@ select results_eq($$ select status::text, pct::int, must_missed from public.day_
 select is((select count(*)::int from public.miss_items where member_id = 'e3d00000-0000-4000-8000-0000000000e1' and day = '2027-03-11'), 0,
   'PAUSE-REQUEST-26: and no miss items');
 
--- A full pause: as before, and it moves the fee -------------------------------------------------------------
+-- A full pause: as before, and it leaves the fee date alone (PAUSE-FEE) -------------------------------------------------------------
 select pg_temp.at('2027-03-13 09:00+00');
 select pg_temp.act_as('e1');
 select pg_temp.ask('2027-03-20', '2027-03-22', true, '{}');
@@ -166,7 +167,7 @@ select public.decide_pause_request(pg_temp.req('2027-03-20'), true);
 reset role;
 select results_eq($$ select start_day, end_day from public.pauses where user_id = 'e3d00000-0000-4000-8000-0000000000e1' and cancelled_at is null $$,
   $$ values ('2027-03-20'::date, '2027-03-22'::date) $$, 'PAUSE-REQUEST-27: an approved full pause is a pause, as booked ones were');
-select is(pg_temp.period_end(), '2027-04-12 10:00+00'::timestamptz, 'PAUSE-REQUEST-28: and moves her fee 3 days later');
+select is(pg_temp.period_end(), '2027-04-09 10:00+00'::timestamptz, 'PAUSE-REQUEST-28: and leaves her fee date where it is');
 select pg_temp.at('2027-03-21 09:00+00');
 select pg_temp.act_as('e2');
 select is((select m ->> 'paused' from jsonb_array_elements(public.family_space('e3d00000-0000-4000-8000-0000000000a1') -> 'members') m
