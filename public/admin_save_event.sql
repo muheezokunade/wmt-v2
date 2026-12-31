@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221850000_events.sql
+--   20270222997565_event_feedback.sql
 
 CREATE OR REPLACE FUNCTION public.admin_save_event(p_key text, p_fields jsonb)
  RETURNS jsonb
@@ -25,7 +26,7 @@ begin
   begin
     insert into public.events as e
            (key, space_id, title, subline, description, starts_at, ends_at, meet_link, whatsapp_link,
-            hero_image, scenes, status, published, created_by)
+            hero_image, scenes, status, published, created_by, recording_url)
     values (p_key, v_space,
             btrim(coalesce(p_fields ->> 'title', '')),
             btrim(coalesce(p_fields ->> 'subline', '')),
@@ -38,11 +39,13 @@ begin
             coalesce(p_fields -> 'scenes', '[]'::jsonb),
             coalesce(p_fields ->> 'status', 'draft'),
             coalesce((p_fields ->> 'published')::boolean, false),
-            private.current_user_id())
+            private.current_user_id(),
+            nullif(btrim(coalesce(p_fields ->> 'recording_url', '')), ''))
     on conflict (key) do update
        set title = excluded.title, subline = excluded.subline, description = excluded.description,
            starts_at = excluded.starts_at, ends_at = excluded.ends_at, meet_link = excluded.meet_link,
            whatsapp_link = excluded.whatsapp_link, hero_image = excluded.hero_image, scenes = excluded.scenes,
+           recording_url = case when p_fields ? 'recording_url' then excluded.recording_url else e.recording_url end,
            status = coalesce(p_fields ->> 'status', e.status),
            published = coalesce((p_fields ->> 'published')::boolean, e.published),
            updated_at = now()
@@ -53,6 +56,6 @@ begin
       raise exception 'invalid_event' using errcode = '22023';
   end;
   return private.event_public(v_row) || jsonb_build_object('published', v_row.published,
-    'meet_link', v_row.meet_link, 'whatsapp_link', v_row.whatsapp_link);
+    'meet_link', v_row.meet_link, 'whatsapp_link', v_row.whatsapp_link, 'recording_url', v_row.recording_url);
 end
 $function$;
