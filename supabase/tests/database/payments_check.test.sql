@@ -32,6 +32,7 @@ create function pg_temp.verified(p_ref text, p_at text, p_n int, p_id bigint) re
 insert into paid select n, public.begin_membership_payment(pg_temp.sp(), pg_temp.u(n), 'paycheck-' || n || '@example.test') ->> 'reference', null from generate_series(1, 8) n;
 update paid set res = public.apply_payment_success(ref, pg_temp.verified(ref, '2027-01-01T08:00:00Z', n, 15000 + n));
 select is((select string_agg(distinct res, ',') from paid), 'applied', 'eight members pay on 1 January');
+update public.payments set created_at = private.rules_now() where reference in (select ref from paid);   -- made on that day, not on the real one
 create function pg_temp.due(n int) returns text language sql as $$
   select coalesce(to_char(next_charge_at at time zone 'Africa/Lagos', 'YYYY-MM-DD HH24:MI'), 'never') from public.subscriptions
    where space_id = pg_temp.sp() and user_id = pg_temp.u(n) order by created_at desc limit 1 $$;
