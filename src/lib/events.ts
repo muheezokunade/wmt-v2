@@ -14,8 +14,10 @@ export type EventScene = { title: string; text: string; image: string; chips?: s
 export type PublicEvent = {
   key: string; title: string; subline: string; description: string; starts_at: string; ends_at: string;
   hero_image: string; scenes: EventScene[]; status: 'draft' | 'open' | 'closed' | 'past'; ended: boolean;
+  /** EVENT-RECORDING: there's one to watch. Its link comes only after the feedback form. */
+  has_recording?: boolean;
 };
-export type AdminEventRow = PublicEvent & { published: boolean; meet_link: string | null; whatsapp_link: string | null; count: number };
+export type AdminEventRow = PublicEvent & { published: boolean; meet_link: string | null; whatsapp_link: string | null; recording_url?: string | null; count: number };
 export type Registered = { title: string; starts_at: string; ends_at: string; meet_link: string | null; whatsapp_link: string | null; token: string };
 
 /** The site's own photos an event can use (public/img/website/<name>-1x.webp and -2x.webp). */
@@ -131,6 +133,93 @@ export function registrationProblem(error: unknown) {
 }
 
 /** The calendar file for one registration: served by the Worker as text/calendar, with the links. */
+/** EVENT-RECORDING (Muheez, 31 Dec): what someone says about the night before its recording opens. */
+export type FeedbackForm = {
+  there: '' | 'yes' | 'no'; rating: string; takeaway: string; better: string; wmt: '' | 'in' | 'want' | 'not_now'; firstName: string; email: string;
+};
+export const emptyFeedback: FeedbackForm = { there: '', rating: '', takeaway: '', better: '', wmt: '', firstName: '', email: '' };
+export type FeedbackField = 'there' | 'rating' | 'wmt' | 'firstName' | 'email';
+export const FEEDBACK_FIELDS: FeedbackField[] = ['there', 'rating', 'wmt', 'firstName', 'email'];
+
+export function checkFeedback(form: FeedbackForm): Partial<Record<FeedbackField, string>> {
+  const problems: Partial<Record<FeedbackField, string>> = {};
+  if (!form.there) problems.there = 'Tell us if you were there.';
+  if (form.there === 'yes' && !form.rating) problems.rating = 'Tell us how it was.';
+  if (!form.wmt) problems.wmt = 'Choose one.';
+  if (!form.firstName.trim()) problems.firstName = 'Add your first name.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) problems.email = 'Check your email address.';
+  return problems;
+}
+
+/** Saves the answers through the registration Worker, which then says where the recording is. */
+export async function submitEventFeedback(key: string, form: FeedbackForm, send: typeof fetch = fetch): Promise<{ recording_url: string }> {
+  const endpoint = registrationEndpoint();
+  if (!endpoint) throw new EventRegistrationError('registration_unavailable');
+  let turnstile: string | undefined;
+  try {
+    turnstile = await joinRobotToken('event');
+  } catch {
+    throw new EventRegistrationError('robot_check');
+  }
+  const there = form.there === 'yes';
+  const response = await send(endpoint + '/v1/events/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      event: key,
+      firstName: form.firstName.trim().replace(/\s+/g, ' '),
+      email: form.email.trim().toLowerCase(),
+      wasThere: there,
+      rating: there ? Number(form.rating) : null,
+      takeaway: there ? form.takeaway.trim() : '',
+      better: there ? form.better.trim() : '',
+      wmt: form.wmt,
+      ...(turnstile ? { turnstile } : {}),
+    }),
+  });
+  if (!response.ok) {
+    const refused = response.status === 403 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : undefined;
+    throw new EventRegistrationError(response.status === 429 ? 'registration_rate_limited' : response.status === 400 ? 'invalid_registration'
+      : response.status === 404 || response.status === 409 ? 'no_recording' : refused === 'robot_check' ? 'robot_check' : 'registration_unavailable');
+  }
+  return await response.json() as { recording_url: string };
+}
+
+export function feedbackProblem(error: unknown) {
+  const word = error instanceof Error ? error.message : '';
+  if (word === 'no_recording') return 'The recording isn’t up yet. Come back a little later.';
+  if (word === 'registration_rate_limited' || word === 'invalid_registration' || word === 'robot_check') return registrationProblem(error);
+  return 'We couldn’t send your answers just now. Check your connection and try again.';
+}
+
+/** The player's address for a YouTube link, or null when it isn't one. */
+export function recordingEmbed(link: string): string | null {
+  try {
+    const url = new URL(link);
+    const host = url.hostname.replace(/^(?:www|m)\./, '');
+    const id = host === 'youtu.be' ? url.pathname.slice(1)
+      : host === 'youtube.com' ? url.searchParams.get('v') ?? /^\/(?:live|embed)\/([^/]+)/.exec(url.pathname)?.[1] : null;
+    return url.protocol === 'https:' && id && /^[\w-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kept on this device only, so someone who has answered doesn't answer again to finish watching. */
+export type KeptRecording = { url: string; name: string; wmt: FeedbackForm['wmt'] };
+const recordingKey = (key: string) => 'wmt.recording.' + key;
+export function rememberRecording(key: string, kept: KeptRecording) {
+  try { localStorage.setItem(recordingKey(key), JSON.stringify(kept)); } catch { /* A private window: it asks again next time. */ }
+}
+export function rememberedRecording(key: string): KeptRecording | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(recordingKey(key)) ?? 'null') as KeptRecording | null;
+    return kept && typeof kept.name === 'string' && recordingEmbed(kept.url) ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
 export function calendarLink(key: string, token: string, endpoint = registrationEndpoint()) {
   return endpoint ? `${endpoint}/v1/events/calendar?key=${encodeURIComponent(key)}&t=${encodeURIComponent(token)}` : null;
 }
@@ -171,12 +260,30 @@ export function useEventRegistrations(event: string | undefined, enabled: boolea
   });
 }
 
+/** EVENT-RECORDING: what people said before watching. The counts are for admins; `feedback` is empty except for the owner. */
+export type EventFeedbackRow = {
+  first_name: string; email: string; was_there: boolean; rating: number | null; takeaway: string | null; better: string | null;
+  wmt: 'in' | 'want' | 'not_now'; created_at: string; updated_at: string;
+};
+export type EventFeedback = {
+  event: string; count: number; not_there: number; ratings: Record<'1' | '2' | '3' | '4', number>;
+  wmt: Record<EventFeedbackRow['wmt'], number>; feedback: EventFeedbackRow[];
+};
+export const FEEDBACK_WMT: Record<EventFeedbackRow['wmt'], string> = { in: 'Already in WMT', want: 'Wants to join', not_now: 'Not now' };
+
+export function useEventFeedback(event: string) {
+  return useQuery({
+    queryKey: [...adminEventsKey, 'feedback', event],
+    queryFn: () => rpc<EventFeedback>('admin_event_feedback', { p_event: event }),
+  });
+}
+
 export type EventDraft = {
   key: string; title: string; subline: string; description: string; startsAt: string; endsAt: string;
-  meetLink: string; whatsappLink: string; heroImage: string; scenes: EventScene[];
+  meetLink: string; whatsappLink: string; recordingLink: string; heroImage: string; scenes: EventScene[];
 };
 export const emptyEventDraft: EventDraft = {
-  key: '', title: '', subline: '', description: '', startsAt: '', endsAt: '', meetLink: '', whatsappLink: '', heroImage: 'hero', scenes: [],
+  key: '', title: '', subline: '', description: '', startsAt: '', endsAt: '', meetLink: '', whatsappLink: '', recordingLink: '', heroImage: 'hero', scenes: [],
 };
 
 /** A datetime-local value ("2026-12-30T20:30") read as Lagos time (WAT, UTC+1, no daylight saving). */
@@ -186,7 +293,10 @@ export const toLagos = (iso: string) => (iso ? new Date(Date.parse(iso) + 3_600_
 export const slugify = (title: string) => title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '')
   .replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
-export type DraftField = 'key' | 'title' | 'startsAt' | 'endsAt' | 'meetLink' | 'whatsappLink' | 'scenes';
+/** EVENT-RECORDING: one YouTube video, as the database checks it (events_recording_url_ok). */
+export const RECORDING_LINK = /^https:\/\/((www\.|m\.)?youtube\.com\/(watch\?([\w=%.-]+&)*v=[\w-]{11}(&[\w=%.&-]*)?|live\/[\w-]{11}(\?[\w=%.&-]*)?)|youtu\.be\/[\w-]{11}(\?[\w=%.&-]*)?)$/;
+
+export type DraftField = 'key' | 'title' | 'startsAt' | 'endsAt' | 'meetLink' | 'whatsappLink' | 'recordingLink' | 'scenes';
 export function checkEventDraft(draft: EventDraft, isNew: boolean): Partial<Record<DraftField, string>> {
   const problems: Partial<Record<DraftField, string>> = {};
   if (isNew && !/^[a-z0-9][a-z0-9-]{2,58}[a-z0-9]$/.test(draft.key)) problems.key = 'Use 4 to 60 lowercase letters, numbers and hyphens, like pre-ramadan-2027.';
@@ -198,18 +308,21 @@ export function checkEventDraft(draft: EventDraft, isNew: boolean): Partial<Reco
   if (draft.whatsappLink.trim() && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(draft.whatsappLink.trim())) {
     problems.whatsappLink = 'Paste the group’s invite link, starting https://chat.whatsapp.com/';
   }
+  const recording = draft.recordingLink.trim();
+  if (recording && (recording.length > 300 || !RECORDING_LINK.test(recording))) problems.recordingLink = 'Paste the video’s YouTube link, like https://youtu.be/…';
   if (draft.scenes.some((sc) => !sc.title.trim())) problems.scenes = 'Give each extra scene a title, or remove it.';
   return problems;
 }
 
 export const draftFromEvent = (e: AdminEventRow): EventDraft => ({
   key: e.key, title: e.title, subline: e.subline, description: e.description, startsAt: toLagos(e.starts_at), endsAt: toLagos(e.ends_at),
-  meetLink: e.meet_link ?? '', whatsappLink: e.whatsapp_link ?? '', heroImage: e.hero_image, scenes: e.scenes,
+  meetLink: e.meet_link ?? '', whatsappLink: e.whatsapp_link ?? '', recordingLink: e.recording_url ?? '', heroImage: e.hero_image, scenes: e.scenes,
 });
 
 export const draftFields = (d: EventDraft) => ({
   title: d.title.trim(), subline: d.subline.trim(), description: d.description.trim(),
   starts_at: fromLagos(d.startsAt), ends_at: fromLagos(d.endsAt), meet_link: d.meetLink.trim(), whatsapp_link: d.whatsappLink.trim(),
+  recording_url: d.recordingLink.trim(),
   hero_image: d.heroImage, scenes: d.scenes.map((sc) => ({
     title: sc.title.trim(), text: sc.text.trim(), image: sc.image, ...(sc.chips?.length ? { chips: sc.chips } : {}),
   })),
@@ -236,5 +349,11 @@ export function csvCell(value: string) {
 export function registrationsCsv(rows: EventRegistration[]) {
   const head = ['First name', 'Email', 'WhatsApp', 'Event reminders', 'Contact about WMT events', 'Source', 'Registered at'];
   const body = rows.map((r) => [r.first_name, r.email, r.whatsapp, r.reminder_ok ? 'yes' : 'no', r.contact_ok ? 'yes' : 'no', r.source, r.created_at]);
+  return [head, ...body].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+export function feedbackCsv(rows: EventFeedbackRow[]) {
+  const head = ['First name', 'Email', 'Was there', 'Rating out of 4', 'Takeaway', 'What would be better', 'WMT 2027', 'First sent at', 'Last sent at'];
+  const body = rows.map((r) => [r.first_name, r.email, r.was_there ? 'yes' : 'no', r.rating === null ? '' : String(r.rating), r.takeaway ?? '', r.better ?? '',
+    FEEDBACK_WMT[r.wmt], r.created_at, r.updated_at]);
   return [head, ...body].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
