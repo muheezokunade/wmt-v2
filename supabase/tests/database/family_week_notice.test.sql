@@ -11,8 +11,8 @@ insert into public.space_settings (space_id) values (pg_temp.u(101)), (pg_temp.u
 set local session_replication_role = replica;   -- the rows as they'd stand; the date guard is tested elsewhere
 update public.space_settings set prayers_apart_from = '2027-01-01' where space_id = pg_temp.u(101);
 update public.profiles set first_name = 'Made-up', time_zone = 'Africa/Lagos' where id in (pg_temp.u(1), pg_temp.u(2), pg_temp.u(3), pg_temp.u(4));
-insert into public.memberships (space_id, user_id, role)
-  values (pg_temp.u(101), pg_temp.u(1), 'member'), (pg_temp.u(101), pg_temp.u(2), 'member'), (pg_temp.u(102), pg_temp.u(3), 'member'), (pg_temp.u(102), pg_temp.u(4), 'admin');
+insert into public.memberships (space_id, user_id, role, created_at)
+  select s, u, r::public.space_role, '2026-12-01' from (values (pg_temp.u(101), pg_temp.u(1), 'member'), (pg_temp.u(101), pg_temp.u(2), 'member'), (pg_temp.u(102), pg_temp.u(3), 'member'), (pg_temp.u(102), pg_temp.u(4), 'admin')) v(s, u, r);
 insert into public.buddy_families (id, space_id, name) values (pg_temp.u(201), pg_temp.u(101), 'Ihsan'), (pg_temp.u(202), pg_temp.u(102), 'Falah');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
   values (pg_temp.u(101), pg_temp.u(201), pg_temp.u(1), '2026-12-01'), (pg_temp.u(101), pg_temp.u(201), pg_temp.u(2), '2026-12-01'),
