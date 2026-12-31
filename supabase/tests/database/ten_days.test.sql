@@ -23,13 +23,14 @@ begin
   delete from private.producer_progress where producer = 'recurring';
   perform private.queue_due_notifications();
 end $$;
+-- Saved on its month's 1st: at the real now(), the carry-on would leave it alone on a real 31 March near noon (its last 10 minutes).
 create function pg_temp.goal(n int, p_month date, p_title text, p_unit text default 'pages') returns uuid language plpgsql as $$
 declare v uuid;
 begin
-  insert into public.goals (space_id, owner_id, month, pillar, title, target_value, target_unit)
-  values (pg_temp.s(), pg_temp.u(n), p_month, 'faith', p_title, 60, p_unit) returning id into v;
-  insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, amount, effective_from)
-  values (pg_temp.s(), pg_temp.u(n), v, 'Read 2 pages of Qur''an', 'daily', 'after_fajr', 1, p_month + 5);
+  insert into public.goals (space_id, owner_id, month, pillar, title, target_value, target_unit, created_at)
+  values (pg_temp.s(), pg_temp.u(n), p_month, 'faith', p_title, 60, p_unit, p_month + time '09:00') returning id into v;
+  insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, amount, effective_from, created_at)
+  values (pg_temp.s(), pg_temp.u(n), v, 'Read 2 pages of Qur''an', 'daily', 'after_fajr', 1, p_month + 5, p_month + time '09:00');
   return v;
 end $$;
 -- A goal saved at a given moment.

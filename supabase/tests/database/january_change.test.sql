@@ -35,12 +35,18 @@ create function pg_temp.december(n int) returns text language sql as $$
   select string_agg(t.title || ' ' || t.effective_from || '..' || coalesce(t.effective_to::text, 'open'), ', ' order by t.effective_from)
     from public.tasks t join public.goals g on g.id = t.goal_id where t.owner_id = pg_temp.u(n) and g.month = '2026-12-01' $$;
 
+-- An approved change makes its new action at the real now(), whatever the made-up day is. The carry-on leaves anything saved in the
+-- 10 minutes before it (or the hour after) alone, so on a real 31 December or 31 January near noon it would skip these people.
+create function pg_temp.settled() returns void language sql as $$
+  update public.tasks set created_at = private.rules_now() - interval '1 day' where space_id = '3a4c0000-0000-4000-8000-0000000000a1' and created_at > '2026-12-01';
+  update public.goals set created_at = private.rules_now() - interval '1 day' where space_id = '3a4c0000-0000-4000-8000-0000000000a1' and created_at > '2026-12-01' $$;
+
 -- Asked in December. 1 approved on 30 Dec, 2 on 31 Dec before noon, 3 after it, 4 on 1 January, 5 a removal on 1 January.
 select pg_temp.at('2026-12-28 09:00+00');
 select pg_temp.ask(n, '2026-12-01', case when n = 5 then 'delete' else 'edit' end) from generate_series(1, 10) n where n not in (7, 8);
 select pg_temp.at('2026-12-30 09:00+00'); select pg_temp.approve(1);
 select pg_temp.at('2026-12-31 10:00+00'); select pg_temp.approve(2);
-select pg_temp.at('2026-12-31 11:05+00');
+select pg_temp.at('2026-12-31 11:05+00'); select pg_temp.settled();
 select private.carry_month('3a4c0000-0000-4000-8000-0000000000a1', pg_temp.u(n), private.rules_now()) from generate_series(1, 7) n;
 select is((select count(*)::int from public.goals where space_id = '3a4c0000-0000-4000-8000-0000000000a1' and month = '2027-01-01' and kept_from is not null), 7, 'everyone''s goal carried on at noon');
 select is(pg_temp.counts(1, '2027-01-01'), 'Walk 10 MUST', 'approved on 30 December: January has it');
@@ -85,7 +91,7 @@ select public.request_action_change((select t.id from public.tasks t join public
   'edit', '{"title": "Walk 5"}', 'My knee needs even shorter walks.') is not null;
 select pg_temp.at('2027-01-20 09:00+00'); select pg_temp.approve(7);
 select is(pg_temp.counts(7, '2027-01-21'), 'Walk 5 MUST', 'a second change in the same month counts too');
-select pg_temp.at('2027-01-31 11:05+00');
+select pg_temp.at('2027-01-31 11:05+00'); select pg_temp.settled();
 select private.carry_month('3a4c0000-0000-4000-8000-0000000000a1', pg_temp.u(7), private.rules_now());
 select is(pg_temp.counts(7, '2027-02-01'), 'Walk 5 MUST', 'February carries it on');
 select pg_temp.at('2027-02-10 09:00+00'); select pg_temp.be(7);
