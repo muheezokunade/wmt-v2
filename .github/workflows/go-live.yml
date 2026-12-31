@@ -320,7 +320,7 @@ jobs:
       # ---- oneoff: a reviewed SQL file from scripts/oneoff/ ------------------------------------
       # PAYMENT-EMAIL: a missing file answers 200 with the app's own page, so the kind counts too.
       - name: The payment email's pictures are on our address
-        if: inputs.step == 'oneoff' && inputs.script == 'payment-email-on.sql'
+        if: inputs.step == 'oneoff' && inputs.script == 'payment-email-on.private.sql'
         run: |
           for want in "payment-sky.jpg image/jpeg" "payment-logo.png image/png"; do
             read -r file kind <<< "$want"

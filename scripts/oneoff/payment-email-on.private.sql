@@ -3,6 +3,7 @@
 -- pictures are live with the app; the notify Worker is deployed with PAYMENT_EMAIL_SEND "true", Brevo's key and an address to send from.
 -- From the next minute, every membership paid since send_from (31 December 2026, midnight in Lagos) that had no email gets one, oldest
 -- first, 2 a minute and at most the day's limit. It prints how many that is. A second run changes nothing. Off again: payment-email-off.sql.
+-- PRIVATE: that number says how many people paid, and the run logs are public, so go-live encrypts the output.
 begin;
 do $$
 declare
