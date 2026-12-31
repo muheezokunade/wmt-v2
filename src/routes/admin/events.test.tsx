@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_SPACE, renderApp } from '../../test/renderApp';
-import { EventsAdmin, RegistrationsPanel, type EventsActions } from './Events';
-import { sampleAdminEvents, sampleRegistrations } from '../dev/eventsFixture';
+import { EventsAdmin, FeedbackPanel, RegistrationsPanel, type EventsActions } from './Events';
+import { noFeedback, sampleAdminEvents, sampleFeedback, sampleRegistrations } from '../dev/eventsFixture';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/supabase', async (importOriginal) => {
@@ -18,7 +18,8 @@ afterEach(() => rpc.mockReset());
 const actions = (): EventsActions & { save: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> } => ({ save: vi.fn(async () => undefined), set: vi.fn(async () => undefined) });
 const show = (a = actions()) => {
   render(<MemoryRouter><EventsAdmin events={sampleAdminEvents} actions={a}
-    registrations={(event) => <RegistrationsPanel title={event.title} data={sampleRegistrations} onExport={() => undefined} />} /></MemoryRouter>);
+    registrations={(event) => <RegistrationsPanel title={event.title} data={sampleRegistrations} onExport={() => undefined} />}
+    feedback={(event) => <FeedbackPanel title={event.title} data={event.key === sampleFeedback.event ? sampleFeedback : noFeedback(event.key)} onExport={() => undefined} />} /></MemoryRouter>);
   return a;
 };
 
@@ -38,7 +39,7 @@ describe('EVENTS: Admin › Events', () => {
     expect(within(cards[1]!).getByRole('button', { name: 'Publish' })).toBeTruthy();
     expect(within(cards[1]!).getByRole('button', { name: 'Open sign-ups' })).toBeTruthy();
     // Edit and Registrations come first.
-    expect(within(cards[0]!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Copy link', 'Edit', 'Registrations', 'Unpublish', 'Close event']);
+    expect(within(cards[0]!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Copy link', 'Edit', 'Registrations', 'Feedback', 'Unpublish', 'Close event']);
   });
 
   it('N-118: a published event links to "View public page"; a hidden one has no page to view', () => {
@@ -118,5 +119,49 @@ describe('EVENTS: Admin › Events', () => {
     renderApp('/admin/events', { spaces: [{ ...TEST_SPACE, role: 'member' }] });
     await new Promise((done) => setTimeout(done, 100));
     expect(rpc.mock.calls.some(([name]) => name === 'admin_events')).toBe(false);
+  });
+
+  it('EVENT-RECORDING: the recording link shows when editing, is checked, and is saved', async () => {
+    const a = show();
+    const cards = within(screen.getByRole('list', { name: 'Events' })).getAllByRole('listitem');
+    await userEvent.click(within(cards[0]!).getByRole('button', { name: 'Edit' }));
+    const input = screen.getByLabelText<HTMLInputElement>('Recording link');
+    expect(input.value).toBe('https://youtu.be/AAAAAAAAAAA');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'https://example.test/video');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByText(/^Paste the video’s YouTube link/)).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+    expect(a.save).not.toHaveBeenCalled();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'https://youtu.be/BBBBBBBBBBB');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(a.save).toHaveBeenCalledWith('goal-setting-night-2027', expect.objectContaining({ recordingLink: 'https://youtu.be/BBBBBBBBBBB' }));
+  });
+
+  it('EVENT-RECORDING: feedback shows the counts and each answer, and an event without any says so', async () => {
+    show();
+    const cards = () => within(screen.getByRole('list', { name: 'Events' })).getAllByRole('listitem');
+    await userEvent.click(within(cards()[0]!).getByRole('button', { name: 'Feedback' }));
+    expect(screen.getByText('people have sent feedback')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'The event' }).textContent).toBe('The eventRated it 4 of 41Rated it 3 of 41Rated it 2 of 40Rated it 1 of 40Weren’t there1');
+    expect(screen.getByRole('region', { name: 'WMT 2027' }).textContent).toBe('WMT 2027Already in WMT1Wants to join1Not now1');
+    const answers = within(screen.getByRole('list', { name: 'Feedback' })).getAllByRole('listitem');
+    expect(answers).toHaveLength(3);
+    expect(within(answers[1]!).getByText('Rated it 3 of 4 · Wants to join')).toBeTruthy();
+    expect(answers[1]!.textContent).toContain('What would be better: More time for questions.');
+    expect(within(answers[2]!).getByText('Wasn’t there · Not now')).toBeTruthy();
+    expect(answers[2]!.textContent).not.toContain('Takeaway');
+    await userEvent.click(screen.getByRole('button', { name: /back/i }));
+    await userEvent.click(within(cards()[1]!).getByRole('button', { name: 'Feedback' }));
+    expect(screen.getByText('No one has sent feedback yet.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+  });
+
+  it('EVENT-RECORDING: an admin sees the counts only', () => {
+    render(<FeedbackPanel title="Night" data={{ ...sampleFeedback, feedback: [] }} onExport={() => undefined} owner={false} />);
+    expect(screen.getByText('Who sent it, and what they wrote, is for the owner.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Feedback' })).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ export type PublicEvent = {
   /** EVENT-RECORDING: there's one to watch. Its link comes only after the feedback form. */
   has_recording?: boolean;
 };
-export type AdminEventRow = PublicEvent & { published: boolean; meet_link: string | null; whatsapp_link: string | null; count: number };
+export type AdminEventRow = PublicEvent & { published: boolean; meet_link: string | null; whatsapp_link: string | null; recording_url?: string | null; count: number };
 export type Registered = { title: string; starts_at: string; ends_at: string; meet_link: string | null; whatsapp_link: string | null; token: string };
 
 /** The site's own photos an event can use (public/img/website/<name>-1x.webp and -2x.webp). */
@@ -260,12 +260,30 @@ export function useEventRegistrations(event: string | undefined, enabled: boolea
   });
 }
 
+/** EVENT-RECORDING: what people said before watching. The counts are for admins; `feedback` is empty except for the owner. */
+export type EventFeedbackRow = {
+  first_name: string; email: string; was_there: boolean; rating: number | null; takeaway: string | null; better: string | null;
+  wmt: 'in' | 'want' | 'not_now'; created_at: string; updated_at: string;
+};
+export type EventFeedback = {
+  event: string; count: number; not_there: number; ratings: Record<'1' | '2' | '3' | '4', number>;
+  wmt: Record<EventFeedbackRow['wmt'], number>; feedback: EventFeedbackRow[];
+};
+export const FEEDBACK_WMT: Record<EventFeedbackRow['wmt'], string> = { in: 'Already in WMT', want: 'Wants to join', not_now: 'Not now' };
+
+export function useEventFeedback(event: string) {
+  return useQuery({
+    queryKey: [...adminEventsKey, 'feedback', event],
+    queryFn: () => rpc<EventFeedback>('admin_event_feedback', { p_event: event }),
+  });
+}
+
 export type EventDraft = {
   key: string; title: string; subline: string; description: string; startsAt: string; endsAt: string;
-  meetLink: string; whatsappLink: string; heroImage: string; scenes: EventScene[];
+  meetLink: string; whatsappLink: string; recordingLink: string; heroImage: string; scenes: EventScene[];
 };
 export const emptyEventDraft: EventDraft = {
-  key: '', title: '', subline: '', description: '', startsAt: '', endsAt: '', meetLink: '', whatsappLink: '', heroImage: 'hero', scenes: [],
+  key: '', title: '', subline: '', description: '', startsAt: '', endsAt: '', meetLink: '', whatsappLink: '', recordingLink: '', heroImage: 'hero', scenes: [],
 };
 
 /** A datetime-local value ("2026-12-30T20:30") read as Lagos time (WAT, UTC+1, no daylight saving). */
@@ -275,7 +293,10 @@ export const toLagos = (iso: string) => (iso ? new Date(Date.parse(iso) + 3_600_
 export const slugify = (title: string) => title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '')
   .replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
-export type DraftField = 'key' | 'title' | 'startsAt' | 'endsAt' | 'meetLink' | 'whatsappLink' | 'scenes';
+/** EVENT-RECORDING: one YouTube video, as the database checks it (events_recording_url_ok). */
+export const RECORDING_LINK = /^https:\/\/((www\.|m\.)?youtube\.com\/(watch\?([\w=%.-]+&)*v=[\w-]{11}(&[\w=%.&-]*)?|live\/[\w-]{11}(\?[\w=%.&-]*)?)|youtu\.be\/[\w-]{11}(\?[\w=%.&-]*)?)$/;
+
+export type DraftField = 'key' | 'title' | 'startsAt' | 'endsAt' | 'meetLink' | 'whatsappLink' | 'recordingLink' | 'scenes';
 export function checkEventDraft(draft: EventDraft, isNew: boolean): Partial<Record<DraftField, string>> {
   const problems: Partial<Record<DraftField, string>> = {};
   if (isNew && !/^[a-z0-9][a-z0-9-]{2,58}[a-z0-9]$/.test(draft.key)) problems.key = 'Use 4 to 60 lowercase letters, numbers and hyphens, like pre-ramadan-2027.';
@@ -287,18 +308,21 @@ export function checkEventDraft(draft: EventDraft, isNew: boolean): Partial<Reco
   if (draft.whatsappLink.trim() && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(draft.whatsappLink.trim())) {
     problems.whatsappLink = 'Paste the group’s invite link, starting https://chat.whatsapp.com/';
   }
+  const recording = draft.recordingLink.trim();
+  if (recording && (recording.length > 300 || !RECORDING_LINK.test(recording))) problems.recordingLink = 'Paste the video’s YouTube link, like https://youtu.be/…';
   if (draft.scenes.some((sc) => !sc.title.trim())) problems.scenes = 'Give each extra scene a title, or remove it.';
   return problems;
 }
 
 export const draftFromEvent = (e: AdminEventRow): EventDraft => ({
   key: e.key, title: e.title, subline: e.subline, description: e.description, startsAt: toLagos(e.starts_at), endsAt: toLagos(e.ends_at),
-  meetLink: e.meet_link ?? '', whatsappLink: e.whatsapp_link ?? '', heroImage: e.hero_image, scenes: e.scenes,
+  meetLink: e.meet_link ?? '', whatsappLink: e.whatsapp_link ?? '', recordingLink: e.recording_url ?? '', heroImage: e.hero_image, scenes: e.scenes,
 });
 
 export const draftFields = (d: EventDraft) => ({
   title: d.title.trim(), subline: d.subline.trim(), description: d.description.trim(),
   starts_at: fromLagos(d.startsAt), ends_at: fromLagos(d.endsAt), meet_link: d.meetLink.trim(), whatsapp_link: d.whatsappLink.trim(),
+  recording_url: d.recordingLink.trim(),
   hero_image: d.heroImage, scenes: d.scenes.map((sc) => ({
     title: sc.title.trim(), text: sc.text.trim(), image: sc.image, ...(sc.chips?.length ? { chips: sc.chips } : {}),
   })),
@@ -325,5 +349,11 @@ export function csvCell(value: string) {
 export function registrationsCsv(rows: EventRegistration[]) {
   const head = ['First name', 'Email', 'WhatsApp', 'Event reminders', 'Contact about WMT events', 'Source', 'Registered at'];
   const body = rows.map((r) => [r.first_name, r.email, r.whatsapp, r.reminder_ok ? 'yes' : 'no', r.contact_ok ? 'yes' : 'no', r.source, r.created_at]);
+  return [head, ...body].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+export function feedbackCsv(rows: EventFeedbackRow[]) {
+  const head = ['First name', 'Email', 'Was there', 'Rating out of 4', 'Takeaway', 'What would be better', 'WMT 2027', 'First sent at', 'Last sent at'];
+  const body = rows.map((r) => [r.first_name, r.email, r.was_there ? 'yes' : 'no', r.rating === null ? '' : String(r.rating), r.takeaway ?? '', r.better ?? '',
+    FEEDBACK_WMT[r.wmt], r.created_at, r.updated_at]);
   return [head, ...body].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
