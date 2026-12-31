@@ -4,11 +4,11 @@
 \set ON_ERROR_STOP on
 \pset footer off
 \pset tuples_only on
--- When the update went live (Wednesday 30 December, 23:10 Lagos): days before the start date changed after this are
+-- When the update went live (Thursday 31 December, about 00:30 Lagos; set fc_released to the real time if it differs): days before the start date changed after this are
 -- counted. Go-live passes no -v, so this is the default; -v fc_released='…' overrides it. Empty stops with an error.
 \if :{?fc_released}
 \else
-  \set fc_released '2026-12-30 22:10+00'
+  \set fc_released '2026-12-30 23:30+00'
 \endif
 select :'fc_released' <> '' as fc_released_given,
        to_regclass('private.day_prayers') is not null and to_regproc('private.is_first_prayer_day') is not null
@@ -16,7 +16,7 @@ select :'fc_released' <> '' as fc_released_given,
                        and column_name = 'prayers_apart_from') as fc_in \gset
 \if :fc_released_given
 \else
-  \echo 'FIRST-CLOSES: fc_released is empty. Say when the update went live, or leave it out for 2026-12-30 22:10+00. Nothing was checked.'
+  \echo 'FIRST-CLOSES: fc_released is empty. Say when the update went live, or leave it out for 2026-12-30 23:30+00. Nothing was checked.'
   do $$ begin raise exception 'FIRST-CLOSES: fc_released is empty'; end $$;
 \endif
 \if :fc_in

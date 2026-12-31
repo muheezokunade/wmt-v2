@@ -28,6 +28,10 @@ export const secondHalf = [
   ['coach-target', '/dev/coach/plan', [['click', 'button', /Change the target/]]],
   ['coach-read-all', '/dev/coach/agree', [['click', 'button', 'Read all of it']]],
   ['coach-saved', '/dev/coach/plan', [['click', 'button', /^Save to/], ['see', 'heading', /^Saved to/]]],
+  // "This answer isn't right" (COACH-REPORT)
+  ['coach-report', '/dev/coach/plan?report', [['click', 'button', 'This answer isn’t right'], ['click', 'radio', 'It’s wrong'], ['click', 'checkbox', /^Send this answer too/]]],
+  ['coach-report-thanks', '/dev/coach/after?report', [['click', 'button', 'This answer isn’t right'], ['click', 'radio', 'It’s about religion'], ['click', 'button', 'Send'], ['see', 'heading', 'Thank you']]],
+  ['coach-report-owner', L + 'problems?coach'],
   // The Qur'an section
   ['quran-grow', L + 'grow/quran'],
   // The Qur'an home before 23 Dec and after it: main and this branch both come here.
