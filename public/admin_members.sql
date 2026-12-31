@@ -9,6 +9,7 @@
 --   20270222897600_members_filters.sql
 --   20270222920000_solo.sql
 --   20270222930000_no_fee.sql
+--   20270222997590_admin_form.sql
 
 CREATE OR REPLACE FUNCTION public.admin_members(p_space uuid, p_numbers boolean DEFAULT false)
  RETURNS jsonb
@@ -69,7 +70,8 @@ begin
           left join public.profiles b on b.id = private.current_buddy(p_space, m.user_id)
           left join public.member_stats st on st.space_id = p_space and st.user_id = m.user_id
           cross join lateral (
-            select floor(avg(dr.pct) filter (where dr.status in ('perfect', 'met', 'missed')))::int as avg7,
+            select floor(avg(dr.pct) filter (where dr.status in ('perfect', 'met')
+                                               or (dr.status = 'missed' and not private.compulsory_left(dr))))::int as avg7,   -- ADMIN-FORM
                    count(*) filter (where dr.status = 'missed')::int as missed7
               from public.day_results dr
              where dr.space_id = p_space and dr.user_id = m.user_id and dr.day >= d.today - 7 and dr.day < d.today) r

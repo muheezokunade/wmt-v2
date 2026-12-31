@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270222660000_why_missed.sql
 --   20270222997500_prayers_apart.sql
+--   20270222997590_admin_form.sql
 
 CREATE OR REPLACE FUNCTION public.missed_day_page(p_space uuid, p_day date, p_member uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -142,6 +143,11 @@ begin
       'owed', (select jsonb_build_object('id', i.id, 'kind', i.kind) from public.miss_items i
                 where i.space_id = p_space and i.owner_id = v_user and i.member_id = v_user and i.day = p_day and i.status = 'open'
                 order by i.kind <> 'reflection_note' limit 1));
+  end if;
+
+  -- PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form, with no %, counts or list.
+  if private.compulsory_left(r) then
+    v_page := (v_page - 'pct' - 'done' - 'total' - 'tasks') || jsonb_build_object('reason', 'compulsory');
   end if;
 
   -- An admin looked at a member's day: who, whose and which day. Never which actions.
