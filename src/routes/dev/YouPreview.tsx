@@ -43,7 +43,7 @@ import { myBuddyKey } from '../../lib/myBuddy';
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
  * SHOW-REWARDS: /dev/you/certificates (a Yellow belt and a 30-day streak earned); ?zero anywhere for a member with
  *   0 XP, 0 coins and no certificates (with /dev/you/shop, coins 0; ?zero&closed for the closed shop's balance).
- * HOWTO-VIDEOS: /dev/you/how-to (?member hides the two admin videos; ?video=02-today opens one).
+ * HOWTO-VIDEOS: /dev/you/how-to (?member hides the two admin videos; ?video=07-your-day-on-today opens one).
  * G-05b: /dev/you/store-admin (storeSample.ts lists its states).
  * PLANS-UI: /dev/you/membership?plans (in the trial: choose a 3, 6 or 12-month plan at the first payment, as once
  *   long_plans is on); ?plans&paid (an active monthly member: move to a longer plan from the next payment).
