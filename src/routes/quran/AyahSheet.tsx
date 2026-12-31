@@ -2,6 +2,7 @@ import { createElement, useEffect, useId, useRef, useState, type KeyboardEvent, 
 import { useQuery } from '@tanstack/react-query';
 import { Button, SegmentedControl, Tabs } from '../../components/ui';
 import type { AyahWord, QuranLanguage, Tafsir, TafsirName, Translation } from '../../lib/quranAyah';
+import { useQuranText } from '../../lib/quranFont';
 import { ayahName, surahName } from '../../lib/surahNames';
 import { AyahShare } from './AyahShare';
 import './quranFont.css';
@@ -93,6 +94,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       '/v1/ayah/' + ayah + '/words/' + glossaryLanguage, signal),
   });
   const words = glossary.data?.words;
+  const drawn = useQuranText();
 
   function playWord(word: AyahWord) {
     const audio = player.current;
@@ -228,7 +230,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     <p className={s.assistive} aria-live="polite">{ayah !== firstAyah ? ayahName(ayah) : ''}</p>
     <Tabs label="Ayah reading view" tabs={[{ id: 'translation', label: 'Ayah' }, { id: 'words', label: 'Word by word' }]}
       value={view} onChange={(next) => { player.current?.pause(); setView(next); }} />
-    {view === 'translation' && arabic && <p className={s.arabic} lang="ar" dir="rtl" translate="no">{arabic}</p>}
+    {view === 'translation' && arabic && <p className={s.arabic} lang="ar" dir="rtl" translate="no">{drawn(arabic)}</p>}
     {view === 'words' && <section role="tabpanel" aria-label="Word by word">
       {glossary.isPending && <p role="status">Loading words…</p>}
       {glossary.isError && <p role="status">Word meanings are unavailable. <Button variant="secondary"
@@ -236,8 +238,8 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       {words && <ol className={s.wordGrid} dir="rtl">
         {words.map((word) => <li key={word.position}>
           {word.audio ? <button type="button" onClick={() => playWord(word)} className={s.word}
-            aria-label={'Play word ' + word.position + ' · ' + word.arabic} lang="ar">{word.arabic}</button>
-            : <span className={s.word} lang="ar" translate="no">{word.arabic}</span>}
+            aria-label={'Play word ' + word.position + ' · ' + word.arabic} lang="ar">{drawn(word.arabic)}</button>
+            : <span className={s.word} lang="ar" translate="no">{drawn(word.arabic)}</span>}
           {word.meaning && <span dir="auto" className={s.meaning}>{word.meaning}</span>}
         </li>)}
       </ol>}

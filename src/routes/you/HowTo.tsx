@@ -2,14 +2,15 @@ import { SubHeader } from '../../components/ui';
 import { HowToSheet } from '../../components/HowTo';
 import { useHowToVideo } from '../../components/useHowToVideo';
 import { useSpace } from '../../app/space';
-import { howToFiles, howTosFor, type HowTo } from '../../lib/howto';
+import { HOWTO_SECTIONS, howToFiles, howTosFor, lengthInWords, type HowTo } from '../../lib/howto';
 import { apartOn, howToApartLine, usePrayersApartFrom } from '../../lib/prayersApartDay';
 import { isoDate } from '../../lib/goals';
 import s from './HowTo.module.css';
 
 /**
  * You › How-to videos (HOWTO-VIDEOS, #27 Reviewer 19 Dec): every video as a poster with its title and length; a tap
- * plays it in a sheet. The two admin videos show only to the Space's owner and admins.
+ * plays it in a sheet. NEW-GUIDE (31 Dec): the guide films, under a heading for each part of WMT. The two admin videos show
+ * only to the Space's owner and admins.
  */
 export function Component() {
   const space = useSpace();
@@ -20,7 +21,6 @@ export function Component() {
   const apartFrom = usePrayersApartFrom(space.id).data;
   const apart = apartFrom && apartOn(apartFrom, isoDate(new Date())) ? apartFrom : null;
   // P-42: the admin videos under their own heading, last, and only for admins.
-  const members = videos.filter((v) => !v.admins);
   const admins = videos.filter((v) => v.admins);
   const list = (items: HowTo[], label: string) => (
     <ul className={s.list} aria-label={label}>
@@ -28,13 +28,13 @@ export function Component() {
         <li key={v.id}>
           <button type="button" className={s.item} onClick={() => show(v.id)}>
             {/* N-81: a clear play mark on the poster, and "Watch" at the end of the row. */}
-            <span className={s.thumb} aria-hidden="true">
-              <img className={s.poster} src={howToFiles(v.id).poster} alt="" width={72} height={128} loading="lazy" />
+            <span className={v.admins ? s.tall : s.thumb} aria-hidden="true">
+              <img className={s.poster} src={howToFiles(v.id).poster} alt="" width={v.admins ? 72 : 640} height={v.admins ? 128 : 360} loading="lazy" />
               <span className={s.play}><PlayIcon /></span>
             </span>
             <span className={s.text}>
               <span className={s.title}>{shownTitle(v)}</span>
-              <span className={s.length}>{Math.round(v.seconds)} sec</span>
+              <span className={s.length}>{lengthInWords(v.seconds)}</span>
             </span>
             <span className={s.watch} aria-hidden="true">Watch</span>
           </button>
@@ -48,7 +48,12 @@ export function Component() {
       <div className={s.body}>
         <p className={s.lead}>Short videos with subtitles, so you can watch without sound.</p>
         {apart && <p className={s.lead}>{howToApartLine(apart)}</p>}
-        {list(members, 'How-to videos')}
+        {HOWTO_SECTIONS.map((section, i) => (
+          <section key={section} aria-labelledby={`howto-${i}`}>
+            <h2 id={`howto-${i}`} className={s.h2}>{section}</h2>
+            {list(videos.filter((v) => v.section === section), section)}
+          </section>
+        ))}
         {admins.length > 0 && (
           <section aria-labelledby="howto-admins">
             <h2 id="howto-admins" className={s.h2}>For admins</h2>

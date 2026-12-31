@@ -42,7 +42,7 @@ const owners = {
   CI: 'scale', 'Deploy to Cloudflare Pages': 'scale', 'Database migrations': 'scale', 'Migration dry run': 'scale',
   'Account deletion': 'security', 'Auth email settings': 'security', 'File retention': 'security',
   Backups: 'jobs', 'Staging cleanup': 'jobs', 'Workers': 'jobs', 'Qur’an reader Worker': 'jobs', 'Registration Worker': 'security', 'Watchdog Worker': 'jobs',
-  Uptime: 'jobs', 'Job health': 'jobs', 'Alert drill': 'jobs', 'Race tests': 'jobs',
+  Uptime: 'jobs', 'Job health': 'jobs', 'Alert drill': 'jobs', 'Race tests': 'jobs', 'Slow queries': 'scale',
   'A-06 capacity': 'scale', 'Nightly checks': 'jobs', 'Dependency audit': 'security', 'Engineering readiness': 'scale', 'Secret scan': 'security',
 };
 if (!Object.hasOwn(owners, run.name)) throw new Error('AP-06 unregistered workflow');

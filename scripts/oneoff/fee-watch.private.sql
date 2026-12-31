@@ -11,7 +11,7 @@
 \endif
 \if :{?same_from}
 \else
-  \set same_from '2026-12-30 22:10+00'
+  \set same_from '2026-12-30 23:30+00'
 \endif
 \ir ../fee-watch/checks.sql
 begin transaction read only;

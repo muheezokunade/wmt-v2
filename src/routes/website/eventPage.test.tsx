@@ -1,7 +1,7 @@
 // EVENTS (#27, Reviewer 20 Dec) and EVENTS-DESIGN (Muheez, 20 Dec): the event page. The first screen registers
 // (first name, WhatsApp, email, Register free) under "N people are going"; afterwards the same place says "You're in"
 // with the Meet link, Add to calendar and the WhatsApp group. No link to either before registering; an ended event says so.
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -102,6 +102,13 @@ describe('EVENTS: the event page', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);
   });
 
+  it('EVENT-RECORDING: an ended event with a recording leads to it; one that is only closed early does not', () => {
+    show({ ...sampleEvent, starts_at: '2020-01-01T19:30:00Z', ends_at: '2020-01-01T20:30:00Z', ended: true, has_recording: true });
+    expect(screen.getByRole('link', { name: 'Watch the recording' }).getAttribute('href')).toBe('/events/' + sampleEvent.key + '/recording');
+    cleanup();
+    show({ ...sampleEvent, starts_at: '2099-01-01T19:30:00Z', ends_at: '2099-01-01T20:30:00Z', status: 'closed', ended: true, has_recording: true });
+    expect(screen.queryByRole('link', { name: 'Watch the recording' })).toBeNull();
+  });
   it('M-22: closed early, before the event, says registration is closed, not that it has ended', () => {
     show({ ...sampleEvent, starts_at: '2099-01-01T19:30:00Z', ends_at: '2099-01-01T20:30:00Z', status: 'closed', ended: true });
     expect(screen.getByText('Registration is closed.')).toBeTruthy();

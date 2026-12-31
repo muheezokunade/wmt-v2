@@ -57,7 +57,7 @@ const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.Excuse
 const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow), ({ label, className }) => (
   <span className={className ?? howToStyle.watch} style={{ visibility: 'hidden' }} aria-hidden="true">
     <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className={howToStyle.play} />
-    {label ?? 'Watch how (48s)'}
+    {label ?? 'Watch how (47s)'}
   </span>
 ));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
@@ -139,7 +139,7 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 // OVERDUE-UX: the blocked card can have no button (the fee while payments are off).
 // HOWTO-VIDEOS: a card can offer a how-to video under its action.
 /** NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec): the missed-day film shows a note recorded in the app, so it's hidden while notes go on WhatsApp. */
-const missedFilm = (): HowToId | undefined => (RECORD_MISS_NOTES ? '04-missed-a-day' : undefined);
+const missedFilm = (): HowToId | undefined => (RECORD_MISS_NOTES ? '21-you-missed-a-day' : undefined);
 type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; see?: string | undefined; howto?: HowToId };
 
 export function Component() {
@@ -887,7 +887,7 @@ export function Component() {
               {/* They put the last steps off after accepting the rules: the card further down waits behind this box. */}
               {onboarding.data && !onboarding.data.completed_at && <ButtonLink block to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
               <Button block variant={onboarding.data && !onboarding.data.completed_at ? 'secondary' : 'primary'} onClick={showPlan}>See tomorrow&apos;s plan</Button>
-              <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
+              <WatchHow id="07-your-day-on-today" label="Watch how a day works (47s)" className={s.watch} />
             </div>
           ) : practise ? (
             <div className={s.welcome}>
