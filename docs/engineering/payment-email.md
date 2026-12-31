@@ -43,7 +43,7 @@ In Brevo, **blocking of unknown IP addresses must be off for API keys** (Securit
 2. The app's release, so `/email/payment-sky.jpg` and `/email/payment-logo.png` are on app.wemovetomorrow.com.
 3. The secret and the variables above.
 4. Go live, step **notify**, with **send ticked** (unticked, it would stop everyone's notifications).
-5. Go live, step **oneoff**: `payment-email-on.sql`. The step first checks that both pictures answer, as pictures, on our own address, and stops if they don't. It prints how many are due an email. Then `payment-email-check.sql` to see them go: 2 a minute.
+5. Go live, step **oneoff**: `payment-email-on.private.sql`. The step first checks that both pictures answer, as pictures, on our own address, and stops if they don't. It prints how many are due an email. Then `payment-email-check.private.sql` to see them go: 2 a minute.
 
 ## Turning it off
 

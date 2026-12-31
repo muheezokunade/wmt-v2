@@ -21,7 +21,11 @@ select l.first_name, l.time_zone, to_char(now() at time zone private.profile_tim
        (select count(*) from public.goals g where g.space_id = l.space_id and g.owner_id = l.user_id and g.month = '2027-01-01') as january_dropped,
        (select to_char(x.carried_at at time zone 'Africa/Lagos', 'DD Mon HH24:MI') from private.month_plans x
          where x.space_id = l.space_id and x.user_id = l.user_id and x.month = '2027-01-01') as carried_at,
-       private.counts_on(l.space_id, l.user_id, '2027-01-01') as counts_on_the_1st
+       private.counts_on(l.space_id, l.user_id, '2027-01-01') as counts_on_the_1st,
+       (select s.slug = 'wmt' from public.spaces s where s.id = l.space_id) as in_wmt,      -- the job looks at active Spaces only
+       (select s.status from public.spaces s where s.id = l.space_id) as space_status,
+       (select count(*) from public.goals g join public.spaces s on s.id = g.space_id and s.slug = 'wmt'
+         where g.owner_id = l.user_id and g.month = '2027-01-01' and g.dropped_from is null) as january_goals_in_wmt
   from left_out l order by l.joined;
 -- Did the job that carries them run, and did it fail for anyone?
 select job, to_char(started_at at time zone 'Africa/Lagos', 'DD Mon HH24:MI') as started, ok, error_code
