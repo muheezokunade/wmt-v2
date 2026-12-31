@@ -180,7 +180,7 @@ export async function submitEventFeedback(key: string, form: FeedbackForm, send:
   if (!response.ok) {
     const refused = response.status === 403 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : undefined;
     throw new EventRegistrationError(response.status === 429 ? 'registration_rate_limited' : response.status === 400 ? 'invalid_registration'
-      : response.status === 404 ? 'no_recording' : refused === 'robot_check' ? 'robot_check' : 'registration_unavailable');
+      : response.status === 404 || response.status === 409 ? 'no_recording' : refused === 'robot_check' ? 'robot_check' : 'registration_unavailable');
   }
   return await response.json() as { recording_url: string };
 }

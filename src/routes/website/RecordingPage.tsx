@@ -103,7 +103,7 @@ function Feedback({ event, send, onDone }: { event: PublicEvent; send: Send; onD
       {error && <p className={e.notice} role="alert">{error}</p>}
       <div className={e.robot} data-turnstile-anchor="" />
       <button type="submit" className={s.button + ' ' + r.send} disabled={busy}>{busy ? 'Opening…' : 'Open the recording'}</button>
-      <p className={e.small}>Only WMT’s admins see your answers. They help us plan the next one.</p>
+      <p className={e.small}>Only the people who run WMT see your answers. They help us plan the next one.</p>
     </form>
   );
 }

@@ -80,6 +80,12 @@ describe('what is sent and kept', () => {
     for (const link of [URL_, 'https://www.youtube.com/watch?v=AAAAAAAAAAA&t=3', 'https://youtube.com/live/AAAAAAAAAAA']) expect(recordingEmbed(link)).toContain('/embed/AAAAAAAAAAA?');
     for (const link of ['http://youtu.be/AAAAAAAAAAA', 'https://youtube.com.example.test/watch?v=AAAAAAAAAAA', 'javascript:alert(1)', 'https://youtu.be/"><script>', '']) expect(recordingEmbed(link)).toBeNull();
   });
+  it('says there is no recording when the server says so', async () => {
+    vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://register.example.test');
+    for (const status of [404, 409]) {
+      await expect(submitEventFeedback(event.key, { ...emptyFeedback, there: 'no' }, vi.fn<typeof fetch>(async () => Response.json({}, { status })))).rejects.toThrow('no_recording');
+    }
+  });
   it('forgets a kept link that is not one', () => {
     rememberRecording(event.key, { url: 'https://example.test/x', name: 'A', wmt: 'in' });
     expect(rememberedRecording(event.key)).toBeNull();
