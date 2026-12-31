@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(44);
+-- The switch may be on in a restored copy. Only there is "made switched off" skipped: a fresh database has no people, and still checks it.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'whatsapp_messages';
 set local wmt.test_now = '2027-03-01T09:00:00Z';
 
 insert into auth.users (id, email) values ('d0700000-0000-4000-8000-000000000001', 'mt07-a@example.test'), ('d0700000-0000-4000-8000-000000000002', 'mt07-b@example.test');
@@ -18,7 +20,9 @@ create function pg_temp.remind(n text, k text, key text) returns void language s
 create function pg_temp.code(n text) returns text language sql security definer as $$
   select fields[1] from public.whatsapp_messages where user_id = ('d0700000-0000-4000-8000-00000000000' || n)::uuid and template = 'verify_number' and status = 'queued' order by created_at desc limit 1 $$;
 
-select is((select enabled from public.platform_flags where key = 'whatsapp_messages'), false, 'MT-07: it starts switched off');
+select case when current_setting('wmt.live_on') = 'true' then skip('mt07_whatsapp: whatsapp_messages has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'whatsapp_messages'), false, 'MT-07: it starts switched off') end;
+update public.platform_flags set enabled = false where key = 'whatsapp_messages';
 select ok(exists (select 1 from public.platform_flags where key = 'move_me'), 'MT-07: the other switches are still there');
 select lives_ok($$ insert into public.platform_flags (key, enabled, reason) values ('payments_checkout', false, 'MT-07 test row') on conflict (key) do nothing $$, 'MT-07: and still allowed');
 select pg_temp.sign_in('1');
