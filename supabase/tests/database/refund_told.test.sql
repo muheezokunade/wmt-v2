@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(23);
+-- The restore test runs this on a copy of a live group too: other people's renewals mustn't be claimed first. Rolls back.
+update public.subscriptions set next_charge_at = null where next_charge_at is not null;
 
 select set_config('wmt.test_now', now()::text, true) is null;
 insert into auth.users (id, email) values

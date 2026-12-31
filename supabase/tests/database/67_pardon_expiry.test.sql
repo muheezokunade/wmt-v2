@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(4);
+-- The restore test runs this on a copy of a live group too: only this test's requests count. Rolls back.
+delete from public.pardon_requests;
 
 insert into auth.users (id, email)
 select ('d6700000-0000-4000-8000-0000000000' || x)::uuid, 'd67-' || x || '@example.test' from unnest(array['e1', 'e2', 'c1', 'c2', 'c3']) x;

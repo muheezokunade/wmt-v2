@@ -6,6 +6,8 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(14);
+-- The restore test runs this on a copy of a live group too: other people's renewals mustn't be claimed first. Rolls back.
+update public.subscriptions set next_charge_at = null where next_charge_at is not null;
 
 insert into auth.users (id, email) values
   ('f4000000-0000-4000-8000-0000000000e1', 'p4-u1@example.test'),

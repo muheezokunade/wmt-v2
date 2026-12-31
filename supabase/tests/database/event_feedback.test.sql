@@ -4,6 +4,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select no_plan();
+-- The restore test runs this on a copy of a live group too: only this test's feedback counts. Rolls back.
+delete from public.event_feedback;
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('ef000000-0000-4000-8000-0000000000e' || n)::uuid $$;
 insert into auth.users (id, email, email_confirmed_at) select pg_temp.u(n), 'ef-' || n || '@example.test', now() from generate_series(1, 4) n;

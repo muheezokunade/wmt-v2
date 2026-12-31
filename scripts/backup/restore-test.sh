@@ -189,6 +189,8 @@ if [ "${FULL_DRILL:-}" = 1 ] || { [ -n "${ARCHIVE_TARGET:-}" ] && log_is_counts_
   grep -E "[(]Wstat:.*Failed: [1-9]" "$scratch/tap.log" | grep -Eo "[a-zA-Z0-9_]+[.]test[.]sql" || true
   grep -E '^(Files=|Result:|[[:space:]]*Failed tests?:)' "$scratch/tap.log" || true
   grep -Eo '[a-zA-Z0-9_]+[.]test[.]sql:[0-9]+: ERROR:' "$scratch/tap.log" || true
+  # How many lines were skipped because a switch is on in this copy, and no more than that (scripts/ci/switch-skips.sh).
+  TESTS_DIR="$scratch/supabase/tests/database" bash "$repo/scripts/ci/switch-skips.sh" copy postgresql://postgres:postgres@127.0.0.1:54322/postgres || status=1
   echo "Recovery through pgTAP seconds: $(( $(date +%s) - DRILL_START ))"
   exit "$status"
 fi

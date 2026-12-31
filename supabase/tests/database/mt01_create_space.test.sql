@@ -3,6 +3,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(48);
+-- The restore test runs this on a copy of a live group too, where the switch may be on. Only then is "made switched off" skipped: a fresh database still
+-- checks it, because it has no people. Rolls back.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'create_space';
 
 insert into auth.users (id, email) select ('01000000-0000-4000-8000-0000000000e' || n)::uuid, 'mt01-' || n || '@example.test' from generate_series(1, 3) n;
 update public.profiles set time_zone = 'Europe/London' where id = '01000000-0000-4000-8000-0000000000e1';
@@ -15,7 +18,9 @@ begin perform pg_temp.act_as(n); v := public.create_space(p_name, p_rules, p_fee
 create function pg_temp.space(p_slug text) returns uuid language sql as $$ select id from public.spaces where slug = p_slug $$;
 
 -- Off until it's turned on.
-select is((select enabled from public.platform_flags where key = 'create_space'), false, 'MT-01: it''s made switched off');
+select case when current_setting('wmt.live_on') = 'true' then skip('mt01_create_space: create_space has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'create_space'), false, 'MT-01: it''s made switched off') end;
+update public.platform_flags set enabled = false where key = 'create_space';
 select throws_ok($$ select pg_temp.make(1, 'Mt01 Circle') $$, 'PT503', 'feature_paused', 'MT-01: and while it is, nobody can make a Space');
 update public.platform_flags set enabled = true where key = 'create_space';
 select ok((select count(*) = 4 from unnest(array['payments_checkout', 'file_uploads', 'move_me', 'create_space']) k

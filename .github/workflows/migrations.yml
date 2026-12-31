@@ -16,6 +16,7 @@ on:
   pull_request:
     paths:
       - "supabase/**"
+      - "scripts/ci/switch-skips.sh"
       - ".github/workflows/migrations.yml"
   push:
     branches: [main]
@@ -53,6 +54,9 @@ jobs:
       # public has RLS off, or if one Space can read or write another's rows.
       - name: Database tests (supabase/tests/database)
         run: supabase test db
+      # A few tests skip "it's made switched off" on a restored copy where the switch has been switched on since. Never here.
+      - name: On a fresh database nothing is skipped for a switch
+        run: bash scripts/ci/switch-skips.sh fresh postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
   # ONE-SESSION (#27, Reviewer 23 Dec): a release runs `supabase db push`, which applies every pending migration in one
   # session, so a temporary helper one leaves behind stops the next ("already exists", pg_temp.patch on 22 Dec). The
