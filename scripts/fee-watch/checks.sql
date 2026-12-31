@@ -178,12 +178,21 @@ begin
    where exists (select 1 from private.overdue_items(s.space_id, s.user_id, p_now) o where o.id = s.id)
          <> (s.status in ('past_due', 'blocked') and s.grace_ends_at is not null and s.grace_ends_at < p_now)
   union all
-  -- 15. A paying member with days that counted and no membership at all (it starts with their first counted day).
-  select 'no membership at all', mm.space_id, mm.user_id, 'counted days, no membership'
+  -- 15. A paying member who should have a membership and has none at all. It starts with their first live tick (a practice
+  --     one too), never with a day closing: a newcomer who hasn't ticked yet has none, and that's right, whatever their days
+  --     say (the group's free day on 30 December closed as free for people still before their Day 1).
+  select 'no membership at all', mm.space_id, mm.user_id, 'ticks, or a membership before, and none now'
     from members mm
    where not private.pays_no_fee(mm.space_id, mm.user_id)
      and not exists (select 1 from public.subscriptions s where s.space_id = mm.space_id and s.user_id = mm.user_id and s.status not in ('cancelled', 'ended'))
-     and exists (select 1 from public.day_results r where r.space_id = mm.space_id and r.user_id = mm.user_id and r.status <> 'no_tasks')
+     and (exists (select 1 from public.day_results r where r.space_id = mm.space_id and r.user_id = mm.user_id and r.status in ('met', 'perfect'))
+          or exists (select 1 from public.task_days t where t.space_id = mm.space_id and t.owner_id = mm.user_id and t.done
+                        and t.day >= (t.ticked_at at time zone private.member_time_zone(mm.space_id, mm.user_id))::date - 1)
+          -- Moved from the old app, or had one before: any day that counted.
+          or ((exists (select 1 from migration.id_map i where i.old_table = 'users' and i.new_id = mm.user_id)
+               or exists (select 1 from public.subscriptions s where s.space_id = mm.space_id and s.user_id = mm.user_id))
+              and exists (select 1 from public.day_results r where r.space_id = mm.space_id and r.user_id = mm.user_id
+                             and r.status not in ('no_tasks', 'free', 'paused'))))
   union all
   -- 16. Active, its month over, and nothing due: no next date, or one after the month ended (unless an owner gave more time).
   select 'month over, nothing due', s.space_id, s.user_id, 'ended ' || s.current_period_end || ', next ' || coalesce(s.next_charge_at::text, 'none')
@@ -204,7 +213,7 @@ create or replace function pg_temp.fee_watch_kinds() returns setof text language
     'late payment moved the date', 'late payment, date not known', 'period with nothing behind it', 'ticking and fee disagree',
     'no membership at all', 'month over, nothing due']) $$;
 
--- What it looked at: members, paying, fee-free, in free days, paid, past due, blocked, payments since the first day. These
+-- What it looked at: members, paying, fee-free, no membership yet, in free days, paid, past due, blocked, payments since the first day. These
 -- would show the group's income, so only fee-watch.private.sql prints them; the public file says how many members.
 create or replace function pg_temp.fee_watch_looked(p_now timestamptz, p_from timestamptz) returns text language sql stable as $$
   with members as (
@@ -216,7 +225,9 @@ create or replace function pg_temp.fee_watch_looked(p_now timestamptz, p_from ti
                           and s.status not in ('cancelled', 'ended') order by s.created_at desc limit 1) x
   )
   select 'looked at: ' || (select count(*) from members) || ' members (' || (select count(*) filter (where not free) from members) || ' paying, '
-      || (select count(*) filter (where free) from members) || ' fee-free); ' || (select count(*) filter (where status = 'trialing') from subs) || ' in free days, '
+      || (select count(*) filter (where free) from members) || ' fee-free); '
+      || (select count(*) from members mm where not mm.free and not exists (select 1 from public.subscriptions s where s.space_id = mm.space_id
+            and s.user_id = mm.user_id and s.status not in ('cancelled', 'ended'))) || ' with no membership yet (free days start at the first tick), ' || (select count(*) filter (where status = 'trialing') from subs) || ' in free days, '
       || (select count(*) filter (where status = 'active') from subs) || ' paid, ' || (select count(*) filter (where status = 'past_due') from subs) || ' past due, '
       || (select count(*) filter (where status = 'blocked') from subs) || ' blocked; '
       || (select count(*) from public.payments p where p.kind = 'membership' and p.status = 'success' and p.paid_at >= p_from and p.paid_at <= p_now)
