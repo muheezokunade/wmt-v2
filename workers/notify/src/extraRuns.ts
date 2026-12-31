@@ -4,7 +4,7 @@ import { REQUEST_BUDGET, run, type Env, type Push, type RunResult } from './send
  * Workers Free limits both CPU and outside requests. Each invocation sends to at
  * most three devices. One scheduled run and three extra runs can therefore reach
  * 12 single-device members per tick. Even if all calls share a 50-request limit,
- * 4 × (claim + 3 pushes + report) + 3 bindings + 21 email + 1 receipt = 45.
+ * 4 × (claim + 3 pushes + report) + 3 bindings + 21 email + 1 receipt + 5 payment email = 50.
  * Claims use row locks and leases. A failed binding leaves the next batch queued.
  */
 export const PUSHES_PER_RUN = 3;

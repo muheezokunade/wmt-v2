@@ -16,7 +16,7 @@ describe('MAIN-ADDRESS: the pages on wemovetomorrow.com', () => {
   const here = routes.flatMap((r) => (r.path && r.path !== '*' && whereItOpens(new URL('https://wemovetomorrow.com' + r.path.replace(':key', 'x'))) === null ? [r.path] : [])).sort();
 
   it('are the ones people read, and nothing of the app', () => {
-    expect(here).toEqual(['/', '/about', '/contact', '/events/:key', '/goal-setting-night', '/how-it-works', '/manifesto', '/privacy', '/rules', '/terms']);
+    expect(here).toEqual(['/', '/about', '/contact', '/events/:key', '/events/:key/recording', '/goal-setting-night', '/how-it-works', '/manifesto', '/privacy', '/rules', '/terms']);
   });
 
   it('a link to anything else leaves for the app before the router takes it; the rest are left alone', () => {

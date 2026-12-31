@@ -1,15 +1,20 @@
+import { forAmiri } from '../../src/lib/quranFont';
 import { expect, type Page } from './test';
 
 /** Quran Foundation's fonts: the Mushaf's page fonts, the Hafs text font and IndoPak. */
 export const FONT_HOST = 'https://verses.quran.foundation/**';
 
 /**
- * Every mark the Hafs text uses on a letter (counted over the whole Qur'an, 17 Dec 2026), and the letters and signs that stand alone.
- * U+06E1, the Qur'an's own sukun, is there about 37,000 times.
+ * Every mark the Hafs text puts on a letter, and the letters and signs that stand alone. U+06E1, the Qur'an's own sukun, is there
+ * about 37,000 times. The open tanween is U+0657, U+065E and U+0656 (about 6,600 times, counted 30 Dec 2026), which only the
+ * Mushaf's own font draws that way: the font that stands in is given their standard names (`forAmiri`, src/lib/quranFont.ts).
  */
-const MARKS = [0x64b, 0x64c, 0x64d, 0x64e, 0x64f, 0x650, 0x651, 0x652, 0x653, 0x654, 0x655, 0x65c, 0x670, 0x6d6, 0x6d7, 0x6d8, 0x6d9, 0x6da, 0x6db, 0x6dc, 0x6e0, 0x6e1, 0x6e2, 0x6e3, 0x6e4, 0x6e7, 0x6e8, 0x6ec, 0x6ed, 0x8f0, 0x8f1, 0x8f2];
+const MARKS = [0x64b, 0x64c, 0x64d, 0x64e, 0x64f, 0x650, 0x651, 0x652, 0x653, 0x654, 0x655, 0x656, 0x657, 0x65c, 0x65e, 0x670, 0x6d6, 0x6d7, 0x6d8, 0x6d9, 0x6da, 0x6db, 0x6dc, 0x6e0, 0x6e1, 0x6e2, 0x6e3, 0x6e4, 0x6e7, 0x6e8, 0x6ea, 0x6ec, 0x6ed];
 const ALONE = [...'ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىيٱ١٢٣٤٥٦٧٨٩٠'].map((c) => c.codePointAt(0)!).concat([0x6e5, 0x6e6, 0x6de, 0x6e9]);
+/** As the text sends them, for the Mushaf's own font. */
 export const EVERY_CLUSTER = [...ALONE.map((c) => String.fromCodePoint(c)), ...MARKS.map((m) => 'ل' + String.fromCodePoint(m)), ...MARKS.filter((m) => m !== 0x651).map((m) => 'لّ' + String.fromCodePoint(m))];
+/** As the font that stands in is given them. */
+export const EVERY_CLUSTER_STANDING_IN = EVERY_CLUSTER.map(forAmiri);
 
 /**
  * The Arabic on the page whose words aren't as wide as the font that should draw them makes them: the sign of a phone's own
