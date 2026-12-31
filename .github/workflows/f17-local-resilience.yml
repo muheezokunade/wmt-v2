@@ -33,3 +33,13 @@ jobs:
       - run: supabase db start
       - run: supabase test db supabase/tests/database/a03_notification_claim.test.sql
       - run: python3 scripts/resilience/postgres.py
+  close-cut:
+    # The real 11pm close, cut halfway by a killed connection and by a server crash, then every coin checked.
+    # Its own throwaway Postgres 16 on this runner, made-up members, no secrets. ubuntu-24.04 comes with 16; newer ones don't.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/resilience/close_cut.py
