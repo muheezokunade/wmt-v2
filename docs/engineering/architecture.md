@@ -50,7 +50,8 @@ downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200
 - **The day engine** (`20261209090000_day_engine.sql` and later): `task_days` hold ticks (each with a
   `mutation_id`, so a retry never counts twice); `private.close_member_day` scores a day into `day_results`
   (perfect, met at the Space standard, missed, or leave/free/no tasks), pays day coins and XP, and raises
-  missed-day items (`miss_items`). A late tick (synced within 2 hours of the cutoff, AUD-01; DEC-22 allowed 14 days) re-scores with reversing rows.
+  missed-day items (`miss_items`). A late tick (made before the day's lock and
+  arriving within 14 days of it, SYNC-LATER) re-scores with reversing rows, and never turns a day that counted into a miss.
 - **Functions** are `security definer`, `set search_path = ''`, check the caller and revoke `public` and
   `anon` (`docs/security/f19-definer-inventory.md`; `f19-anon-execute.yml` fails if a definer function
   in `public` is executable by `anon`).
@@ -182,9 +183,10 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
   50 subrequests per Worker run shape the jobs (A-03, AP-08). Production has been on Supabase Pro since
   15 December 2026; staging stays on Free and every Worker on Workers Free (`docs/engineering/scale-gates.md`).
 - **Ledgers, not balances** (G-03): exact rebuilds and audits; costs more rows (retention, A-06).
-- **Offline-first ticks with a 2-hour sync window** (DEC-22, narrowed from 14 days by AUD-01): the phone's
-  tick time can't be checked, so a 14-day window let a member backdate a missed day to perfect. A tick
-  made before the cutoff still counts if it syncs within 2 hours; older days reopen only through I slept off.
+- **Offline-first ticks with a 14-day sync window** (DEC-22; AUD-01 cut it to 2 hours, SYNC-LATER put it back on
+  27 Dec 2026): a tick made before the day's lock counts if it arrives within 14 days of it. One made after the lock is
+  refused unless I slept off reopened the day. The phone sends its present time too, so a clock more than 5 minutes out is
+  corrected. A tick time made up on purpose still can't be ruled out, so admins see every late tick from the last 90 days.
 - **Web push, not native apps:** one codebase; iPhone needs the Home Screen install (iOS 16.4+).
 - **One Paystack account, owners paid outside the app** (Dec-55): no subaccounts to manage; manual payouts.
 - **Synthetic e2e members per PR and per run** instead of shared fixtures: no races between PRs; costs
