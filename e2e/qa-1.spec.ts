@@ -35,7 +35,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `qa1f-welcome-none-${look}`, 'One final connection.');
     await noAxeFailures(page, 'welcome-none');
     await next.getByRole('button', { name: /^Watch: your day on Today \(\d+s\)$/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Your day on Today' }).locator('video')).toHaveAttribute('src', '/howto/02-today.mp4');
+    await expect(page.getByRole('dialog', { name: 'Your day on Today' }).locator('video')).toHaveAttribute('src', '/howto/07-your-day-on-today.mp4');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Your day on Today' })).toHaveCount(0);
 
