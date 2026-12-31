@@ -36,6 +36,7 @@ import {
   goalsKey,
   lockedLine,
   shortDay,
+  startDay,
   startsLine,
   tomorrowOf,
   wholeNumber,
@@ -303,7 +304,10 @@ export function Component() {
         tick.flash();
         await new Promise((done) => window.setTimeout(done, 450));
       }
-      navigate(out, { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` } : null });
+      // GOAL-SAVED: a new goal can be for a month that isn't on the screen yet, so the next page says it's saved.
+      const said = adding && addFrom ? `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.`
+        : draft.id ? null : `Saved. “${draft.title.trim()}” starts ${startDay(starts, today)}.`;
+      navigate(out, { replace: true, state: said ? { said } : null });
     } catch (err) {
       setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? WHY.invalid ?? '']);
       if (err instanceof GoalError && err.reason === 'already_there') {

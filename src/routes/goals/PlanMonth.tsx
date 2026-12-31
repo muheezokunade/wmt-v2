@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMyDay } from '../../lib/today';
 import { keepPlan, keptPlan, type PlanDraft } from '../../lib/planDraft';
@@ -36,6 +36,9 @@ const CHOICES: Array<{ id: PlanDecision; label: string }> = [
 /** Plan the month (/goals/plan): Keep, Change or Drop each goal, add new ones (07 C7; canvas PlanMonth). */
 export function Component() {
   const navigate = useNavigate();
+  // GOAL-SAVED: a goal added from here comes back here, and it's said once.
+  const { state } = useLocation();
+  const [said] = useState(() => (state as { said?: string } | null)?.said ?? '');
   const queryClient = useQueryClient();
   const space = useSpace();
   const auth = useAuth();
@@ -132,6 +135,7 @@ export function Component() {
           <Hero sky label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
         </div>
 
+        {said && <p className={s.said} role="status">{said}</p>}
         {!win.open && <p className={s.planNote}>You can change your goals for {monthName(next)} from noon on {shortDay(win.opens)}. You can add a new goal now.</p>}
 
         <div className={s.sectionHead}>

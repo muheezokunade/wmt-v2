@@ -14,7 +14,7 @@ import { appendFileSync } from 'node:fs';
 /** Each Worker on production, and the code it's built from. */
 export const WORKERS = [
   { name: 'files', paths: ['workers/files', 'workers/shared', 'src/lib/opus'] },
-  { name: 'notify', paths: ['workers/notify', 'workers/shared'] },
+  { name: 'notify', paths: ['workers/notify', 'workers/shared', 'src/lib/clock.ts'] },
   { name: 'quran', paths: ['workers/quran', 'workers/shared', 'src/lib/quranIndex.ts'] },
   { name: 'registration', paths: ['workers/registration', 'workers/shared'] },
   { name: 'payments', paths: ['workers/payments', 'workers/shared'] },
