@@ -5,7 +5,7 @@
 // for 23:10; and nothing said when the others (deployed by hand with go-live.yml) had fallen behind. Now every production
 // deploy carries its commit ("commit <sha>", wrangler --message). After a release, this compares each Worker's folders at
 // that commit with the released one. The files Worker is then released (workers.yml, that same commit); the others are
-// named, for a person to deploy with Go live. It reads Cloudflare and changes nothing there itself.
+// named, for a person to deploy: with Go live, or the coach with Workers. It reads Cloudflare and changes nothing there itself.
 //
 // Usage: node scripts/ci/workers-changed.mjs <released sha>   (a full clone; CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)
 import { execFileSync } from 'node:child_process';
@@ -19,6 +19,8 @@ export const WORKERS = [
   { name: 'registration', paths: ['workers/registration', 'workers/shared'] },
   { name: 'payments', paths: ['workers/payments', 'workers/shared'] },
   { name: 'watchdog', paths: ['workers/watchdog', 'workers/shared'] },
+  // The coach reads its rules and words from the app's own files. A test finds any that are missing here.
+  { name: 'coach', paths: ['workers/coach', 'workers/shared', 'src/lib/coachShape.ts', 'src/lib/coachReport.ts', 'src/lib/coachText.ts', 'src/lib/coachWords.ts'], how: 'Actions, Workers, from main, target production, only: coach' },
 ];
 
 /** The commit a deployment was made from, or null when it carries none. */
@@ -41,7 +43,7 @@ export function report(rows) {
   return {
     releaseFiles: files?.state === 'changed' || files?.state === 'unknown',
     warn: rows.filter((r) => r.name !== 'files' && (r.state === 'changed' || r.state === 'unknown'))
-      .map((r) => `The ${r.name} Worker ${r.state === 'changed' ? 'on production runs older code than this release' : "doesn't say which code it runs"}. To bring it up to date: Actions, Go live (production), step ${r.name}.`),
+      .map((r) => `The ${r.name} Worker ${r.state === 'changed' ? 'on production runs older code than this release' : "doesn't say which code it runs"}. To bring it up to date: ${WORKERS.find((w) => w.name === r.name)?.how ?? `Actions, Go live (production), step ${r.name}`}.`),
   };
 }
 
