@@ -167,6 +167,11 @@ export function newGoalMonth(timeZone: string | null | undefined): string {
   return `${tomorrow.slice(0, 7)}-01`;
 }
 
+/** GOAL-SAVED: "tomorrow, Fri 1 Jan", or "on Fri 1 Jan" for a day further off. */
+export function startDay(starts: Date, now: Date): string {
+  return `${starts.toDateString() === tomorrowOf(now).toDateString() ? 'tomorrow, ' : 'on '}${shortDay(starts)}`;
+}
+
 /** ADD-ACTION: the day an action added now to that month's goal would start; null when the month has no day left for it. */
 export function addStarts(now: Date, month: string): Date | null {
   const { starts } = goalChange(now, month, undefined);

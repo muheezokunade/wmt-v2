@@ -36,7 +36,7 @@ import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused 
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
-import type { Anchor } from '../../lib/goals';
+import { daysLeftInMonth, nextMonthStart, useGoals, type Anchor } from '../../lib/goals';
 import s from './Today.module.css';
 import howToStyle from '../../components/HowTo.module.css';
 import { PlaceActionsCard } from './PlaceActionsCard';
@@ -165,6 +165,10 @@ export function Component() {
     || missItems.data?.some((i) => i.status === 'open' && i.member_id === userId));
   const sleptOff = useSleptOff(space.id, userId, ownMissed);
   const onboarding = useOnboarding(space.id, userId);
+  // GOAL-SAVED: with no goals this month, on its last day: are next month's saved already?
+  const dayNow = new Date(`${query.data?.day ?? '2000-01-01'}T12:00:00`);
+  const noneOnLastDay = Boolean(query.data && !query.data.has_goals && daysLeftInMonth(dayNow) === 0);
+  const ahead = useGoals(space.id, userId, nextMonthStart(dayNow), later && noneOnLastDay);
   // G-13: around the month's end, its review (read only in that window).
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
   const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
@@ -630,7 +634,9 @@ export function Component() {
     const m = monthName(data.plan_month);
     cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: data.plan_carried ? `See my ${m} plan` : `Plan ${m}`, to: '/goals/plan' } });
   }
-  if (!data.has_goals && !data.rules_first) {
+  if (noneOnLastDay && !data.rules_first && ahead.data?.length) {
+    cards.push({ id: 'goal', text: `Your ${monthName(ahead.data[0]!.month)} goals are saved. They start tomorrow.`, action: { label: 'See my goals', to: '/goals' } });
+  } else if (!data.has_goals && !data.rules_first) {
     cards.push({ id: 'goal', text: `You have no goals for ${monthName(data.day)} yet. Add one: its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
   }
   // D-13: a family member needs you (quiet for 2 days, no leave).
