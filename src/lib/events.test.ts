@@ -1,8 +1,9 @@
 // EVENTS (#27, Reviewer 20 Dec): the form checks, the Worker call, calendar links and Admin › Events helpers.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  calendarLink, checkEventDraft, checkEventForm, emptyEventDraft, emptyEventForm, eventWhen, fromLagos, googleCalendarLink,
-  registerForEvent, registrationProblem, registrationsCsv, searchRegistrations, slugify, toLagos,
+  calendarLink, checkEventDraft, checkEventForm, emptyEventDraft, emptyEventForm, eventWhen, feedbackCsv, fromLagos, googleCalendarLink,
+  RECORDING_LINK, registerForEvent, registrationProblem, registrationsCsv, searchRegistrations, slugify, toLagos,
 } from './events';
 import { fetchUpcomingEvents } from './publicEvents';
 
@@ -86,5 +87,26 @@ describe('EVENTS: Admin › Events helpers', () => {
     const csv = registrationsCsv(rows);
     expect(csv.split('\r\n')[0]).toBe('"First name","Email","WhatsApp","Event reminders","Contact about WMT events","Source","Registered at"');
     expect(csv).toContain('"\'=cmd"');
+  });
+});
+
+describe('EVENT-RECORDING', () => {
+  const row = { first_name: '=SUM(A1)', email: 'aisha@example.test', was_there: true, rating: 4, takeaway: 'Say "yes",\nthen start', better: null, wmt: 'want' as const, created_at: 'a', updated_at: 'b' };
+  it('the feedback CSV is quoted, and never a formula', () => {
+    const [head, ...rest] = feedbackCsv([row, { ...row, was_there: false, rating: null, better: '@x', wmt: 'not_now' }]).split('\r\n');
+    expect(head).toBe('"First name","Email","Was there","Rating out of 4","Takeaway","What would be better","WMT 2027","First sent at","Last sent at"');
+    expect(rest[0]).toBe('"\'=SUM(A1)","aisha@example.test","yes","4","Say ""yes"",\nthen start","","Wants to join","a","b"');
+    expect(rest[1]).toContain('"no","","Say ""yes"",\nthen start","\'@x","Not now"');
+  });
+  it('checks a recording link as the database does', () => {
+    const database = /recording_url ~\s+'(\^https:[^']+\$)'/.exec(readFileSync('supabase/migrations/20270222997565_event_feedback.sql', 'utf8'))![1]!;
+    for (const [link, ok] of [
+      ['https://www.youtube.com/watch?v=AAAAAAAAAAA', true], ['https://m.youtube.com/watch?app=desktop&v=AAAAAAAAAAA', true], ['https://youtu.be/AAAAAAAAAAA?si=abc_DEF-1', true],
+      ['https://www.youtube.com/live/AAAAAAAAAAA?feature=shared', true], ['http://youtu.be/AAAAAAAAAAA', false], ['https://youtube.com.example.test/watch?v=AAAAAAAAAAA', false],
+      ['https://youtu.be/short', false], ['https://www.youtube.com/watch?list=x', false], ['https://youtu.be/AAAAAAAAAAA"x', false],
+    ] as const) {
+      expect([link, RECORDING_LINK.test(link)]).toEqual([link, ok]);
+      expect([link, new RegExp(database).test(link)]).toEqual([link, ok]);
+    }
   });
 });

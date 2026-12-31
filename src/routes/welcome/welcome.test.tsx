@@ -763,8 +763,8 @@ describe('First 10 days (D-11)', () => {
     const next = screen.getByRole('region', { name: 'WHAT HAPPENS NEXT' });
     expect(next.textContent).toContain('Tomorrow at Fajr: your first day starts. Nothing is counted against you today.');
     expect(next.textContent).toContain('Within 24 hours: we match you with a family.');
-    await user.click(screen.getByRole('button', { name: 'Watch: your day on Today (48s)' }));
-    expect((await screen.findByRole('dialog', { name: 'Your day on Today' })).querySelector('video')?.getAttribute('src')).toBe('/howto/02-today.mp4');
+    await user.click(screen.getByRole('button', { name: 'Watch: your day on Today (47s)' }));
+    expect((await screen.findByRole('dialog', { name: 'Your day on Today' })).querySelector('video')?.getAttribute('src')).toBe('/howto/07-your-day-on-today.mp4');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Your day on Today' })).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Continue to the manifesto' }));
