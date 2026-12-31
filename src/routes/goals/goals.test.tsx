@@ -404,6 +404,34 @@ describe('action amounts (Dec-41)', () => {
     window.localStorage.clear(); // what was typed is kept for next time (KEEP-GOAL)
   });
 
+  it.each(['0.5', '0,5'])('HALVES: half a page a day, typed as %s, can be counted in half pages', async (typed) => {
+    vi.mocked(goals.saveGoal).mockClear();
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [] });
+    await user.type(await screen.findByLabelText('Your goal'), 'Memorise Juz Amma');
+    await user.type(screen.getByLabelText('Target number'), '15');
+    await user.type(screen.getByLabelText('What are you counting?'), 'Pages');
+    await user.type(screen.getByLabelText('Action'), 'Memorise half a page');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    const tick = screen.getByLabelText<HTMLInputElement>('Each tick counts as');
+    expect(tick.inputMode, 'a phone’s number keys have a dot').toBe('decimal');
+    await user.clear(tick);
+    await user.type(tick, typed);
+    expect(tick.value).toBe('0.5');
+    expect(screen.getByText('Count this goal in half pages instead. Your target becomes 30, and each tick counts as 1.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Count in half pages' }));
+    expect(tick.value).toBe('1');
+    expect(screen.queryByText('Whole numbers only')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Count in half pages' })).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>('Target number').value).toBe('30');
+    expect(screen.getByLabelText<HTMLInputElement>('What are you counting?').value).toBe('half pages');
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
+    const sent = vi.mocked(goals.saveGoal).mock.calls[0]![1];
+    expect([sent.target_value, sent.target_unit, sent.actions[0]!.amount]).toEqual([30, 'half pages', 1]);
+    window.localStorage.clear();
+  });
+
   it('BIG-NUMBERS: a number that can\'t be used, in an action they closed, is in front of them when Save refuses it', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [] });

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
@@ -48,6 +48,7 @@ import {
   type GoalDraft,
   withOwnId,
 } from '../../lib/goals';
+import { halfTyped, inHalves } from '../../lib/halves';
 import s from './Goals.module.css';
 import { useAboveSaveBar } from './useAboveSaveBar';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
@@ -59,7 +60,7 @@ import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionReque
 const HELP = {
   target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
   must: 'An action you can\'t skip. It shows MUST beside it on Today. If you miss it, the day counts as missed, even if you ticked everything else.',
-  amount: 'How much one tick counts toward your target. If your target is 60 pages and this action is "Read 2 pages", each tick counts as 2. Leave it at 1 when each tick is one of what you count.',
+  amount: 'How much one tick counts toward your target. If your target is 60 pages and this action is "Read 2 pages", each tick counts as 2. Leave it at 1 when each tick is one of what you count. Doing half? Type 0.5.',
 };
 
 const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
@@ -504,6 +505,8 @@ export function Component() {
                 focus={tapped}
                 locked={locked && Boolean(action.id)}
                 unit={draft.target_unit.trim()}
+                halves={locked ? undefined : (typed) => inHalves(draft, index, typed)}
+                onHalves={({ target_value, target_unit, actions }) => update({ target_value, target_unit, actions })}
                 saved={savedHowMuch(action)}
                 stuckUntil={!action.id && addFrom ? shortDay(win.opens) : undefined}
                 sister={sister}
@@ -651,21 +654,26 @@ function afterPaint(run: () => void) {
  * BIG-NUMBERS: a number of what they count. What's typed stays as it was typed, with its thousands marked, and a line under
  * the field says when it can't be used. `value` is 0 while there's none, or it isn't a whole number.
  */
-function NumberField({ id, top, value, onChange, className, empty = 0, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & {
+function NumberField({ id, top, value, onChange, className, empty = 0, onHalf, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & {
   id: string; top: number; value: number; onChange: (value: number) => void; /** What an empty field goes back to when it's left. */ empty?: number;
+  /** HALVES: what to offer under a typed half. */ onHalf?: ((typed: number) => ReactNode) | undefined;
 }) {
   const [typed, setTyped] = useState('');
   // Changed from outside (the two buttons, Start again), the number wins over what was typed before.
   const shown = wholeNumber(typed) === value ? typed : value ? withCommas(value) : '';
   const grouped = (text: string) => (/^[\d,]*\d[\d,]*$/.test(text) ? withCommas(wholeNumber(text)) : text);
   const problem = /\.\d/.test(shown) ? 'Whole numbers only' : value > top ? `Up to ${withCommas(top)}` : null;
+  const half = halfTyped(shown);
+  const offer = half !== null && onHalf?.(half);
   return (
     <>
-      <input {...props} id={id} className={className} inputMode="numeric" autoComplete="off" maxLength={15} value={shown}
+      <input {...props} id={id} className={className} inputMode={onHalf ? 'decimal' : 'numeric'} autoComplete="off" maxLength={15} value={shown}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined}
         onChange={(e) => {
           const { value: text, selectionStart } = e.target;
-          const kept = text.replace(/[^\d.,]/g, '');
+          // HALVES: a phone set to another language has a comma where the dot is, so "0,5" is a half. Thousands are never typed one digit at a time.
+          const plain = text.replace(/[^\d.,]/g, '');
+          const kept = onHalf ? plain.replace(/^(\d+),(\d?)$/, '$1.$2') : plain;
           // Only at the end: rewriting the middle of a number would move where they're typing.
           setTyped(selectionStart === text.length ? grouped(kept) : kept);
           onChange(wholeNumber(kept));
@@ -675,7 +683,7 @@ function NumberField({ id, top, value, onChange, className, empty = 0, ...props 
           setTyped(none ? '' : grouped(shown));
           if (none && empty) onChange(empty);
         }} />
-      <div className={s.numberProblem} role="status"><FieldError id={`${id}-problem`}>{problem}</FieldError></div>
+      <div className={s.numberProblem} role="status"><FieldError id={`${id}-problem`}>{problem}</FieldError>{offer}</div>
     </>
   );
 }
@@ -729,6 +737,8 @@ export function ActionEditor({
   focus = false,
   locked = false,
   unit = '',
+  halves,
+  onHalves,
   saved,
   stuckUntil,
 }: {
@@ -741,6 +751,9 @@ export function ActionEditor({
   locked?: boolean;
   /** What the goal counts, said after "Each tick counts as". */
   unit?: string;
+  /** HALVES: the goal said in halves when a half is typed, and the way to take it. Only where the whole goal can change. */
+  halves?: ((typed: number) => GoalDraft | null) | undefined;
+  onHalves?: (next: GoalDraft) => void;
   /** What "How much each day" is on the server, so a change that isn't saved can still be. */
   saved?: string | null | undefined;
   /** ADD-ACTION: added mid-month, it can't be changed again until this day. */
@@ -927,6 +940,15 @@ export function ActionEditor({
           empty={1}
           value={action.amount ?? 1}
           onChange={(amount) => onChange({ amount })}
+          onHalf={halves && ((typed) => {
+            const next = halves(typed);
+            return next && (
+              <div className={s.halves}>
+                <p>Count this goal in {next.target_unit} instead. {next.target_value > 0 ? `Your target becomes ${withCommas(next.target_value)}, and each tick` : 'Each tick'} counts as {withCommas(typed * 2)}.{next.actions.length > 1 && ' Your other actions change to match.'}</p>
+                <button type="button" className={s.halvesButton} onClick={() => { onHalves?.(next); document.getElementById('action-amount')?.focus(); }}>Count in {next.target_unit}</button>
+              </div>
+            );
+          })}
         />
         <span className={s.amountUnit}>{unit || 'of what you count'}</span>
         </div>
