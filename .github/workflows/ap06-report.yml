@@ -2,13 +2,14 @@ name: AP-06 check failure reporting
 
 on:
   workflow_run:
-    workflows: [CI, Deploy to Cloudflare Pages, Database migrations, Migration dry run, Account deletion, Auth email settings, File retention, Backups, Staging cleanup, Workers, Qur’an reader Worker, Registration Worker, Watchdog Worker, Uptime, Job health, Alert drill, Race tests, Slow queries]
+    workflows: [CI, Deploy to Cloudflare Pages, Database migrations, Migration dry run, Account deletion, Auth email settings, File retention, Backups, Staging cleanup, Workers, Qur’an reader Worker, Registration Worker, Watchdog Worker, Uptime, Job health, Alert drill, Race tests, Slow queries, A-06 capacity, Nightly checks, Dependency audit, Engineering readiness, Secret scan]
     types: [completed]
     branches: [main]
 
 permissions:
   contents: read
   actions: read
+  checks: read # whether a cancelled job was stopped for taking too long
   issues: write
 
 concurrency:
