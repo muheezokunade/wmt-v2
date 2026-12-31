@@ -19,7 +19,7 @@ export function HowToSheet({ id, onClose }: { id: HowToId; onClose: () => void }
     <div onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} data-howto={video.id}>
       <Sheet title={video.title} onClose={onClose} closeLabel="Close">
         <video
-          className={s.video}
+          className={video.admins ? s.video : `${s.video} ${s.wide}`}
           src={files.video}
           poster={files.poster}
           controls
