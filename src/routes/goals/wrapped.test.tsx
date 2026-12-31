@@ -63,8 +63,8 @@ describe('YEAR-WRAP: the year, one moment to a slide', () => {
 
   it('someone who joined as the year was ending has one too, and its own card', async () => {
     const user = userEvent.setup();
-    open({ ...FULL, days_on_track: 0, days_counted: 0, perfect_days: 0, best_streak: 0, belts: [], goals_hit: 0 }, { ticks: 0, top: null, months: NONE, comebacks: 0 }, { joined: '2026-12-31T20:00:00Z' });
-    expect(await read(user)).toEqual(['Your 2026 in WMT', 'Your first move', 'And now']);
+    open({ ...FULL, days_on_track: 0, days_counted: 0, perfect_days: 0, best_streak: 0, belts: [], goals_hit: 0 }, { ticks: 0, top: null, months: NONE, comebacks: 0 }, { joined: '2026-12-31T20:00:00Z', family: { id: 'f', name: 'Falah', members: [{ userId: TEST_USER.id, firstName: 'Umar' }], pairs: [] } });
+    expect(await read(user)).toEqual(['Your 2026 in WMT', 'Your first move', 'You won’t do it alone', 'And now']);
     await user.click(screen.getByRole('button', { name: 'Share my year' }));
     await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({ label: 'MY 2026 WRAP', title: 'I started.' }), expect.anything()));
   });

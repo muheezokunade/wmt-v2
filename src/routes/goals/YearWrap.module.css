@@ -1,6 +1,6 @@
 /* YEAR-WRAP: the evening sky in every look, so its colours are its own and don't come from the look. */
 .screen { position: fixed; inset: 0; z-index: 20; overflow: hidden auto; background: #17153a; color: #fff; }
-.sky { position: fixed; inset: 0; pointer-events: none; background: url('/img/sign-in-2x.webp') center bottom / cover; }
+.sky { position: fixed; inset: 0; pointer-events: none; background: url('/img/sign-in-2x.webp') center bottom / cover, linear-gradient(#17153a, #17153a); }
 /* The night over it lifts a little with each slide, so the year ends as day breaks. */
 .sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(13 12 36 / 84%), rgb(17 16 44 / 72%) 45%, rgb(13 12 36 / 86%)); opacity: calc(1 - var(--dawn) * .62); }
 .sky::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 38%, rgb(255 150 84 / 46%) 78%, rgb(255 190 112 / 30%)); opacity: var(--dawn); }

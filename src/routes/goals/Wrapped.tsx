@@ -34,10 +34,12 @@ function slides(year: number, y: Wrapped, x: WrapExtras | undefined, me: Me): Sl
   const month = x ? x.months.indexOf(best) : -1;
   const hello: Slide = { label: `Your ${year} in WMT`, words: me.name ? `${me.name}, this was your year.` : 'This was your year.', line: 'Before you move, look back.',
     ...(me.open ? { detail: 'Today joins in once it closes.' } : {}) };
-  const people: Slide[] = me.family ? [{ label: 'You didn’t do it alone', words: me.family, line: me.buddy ? `And ${me.buddy}, your buddy.` : 'Your people in WMT.' }]
-    : me.buddy ? [{ label: 'You didn’t do it alone', words: me.buddy, line: 'Your buddy in WMT.' }] : [];
+  const fresh = !y.days_counted && !x?.ticks;
+  const together = fresh ? 'You won’t do it alone' : 'You didn’t do it alone';
+  const people: Slide[] = me.family ? [{ label: together, words: me.family, line: me.buddy ? `And ${me.buddy}, your buddy.` : 'Your people in WMT.' }]
+    : me.buddy ? [{ label: together, words: me.buddy, line: 'Your buddy in WMT.' }] : [];
   const bye: Slide = { label: 'And now', words: `${year + 1}.`, line: 'May Allaah accept what you did, and put barakah in what’s next.' };
-  if (!y.days_counted && !x?.ticks) {
+  if (fresh) {
     return [
       { ...hello, words: me.name ? `${me.name}, you’re here.` : 'You’re here.', line: `And ${year} wasn’t even over.`, detail: undefined },
       { label: 'Your first move', words: 'Some people wait for January.', line: 'You didn’t.' },
