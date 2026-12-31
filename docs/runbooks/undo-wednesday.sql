@@ -38,6 +38,9 @@
 --   6. 20270222997590 (ADMIN-FORM), if it is in, is undone first, by its own undo (scripts/oneoff/2027-01-admin-form-undo.sql):
 --      its two admin patches call private.compulsory_left, which 997500's undo takes away, so the Missed days list and
 --      the Undo page would fail for every admin. This page stops if it finds them. (997570 and 997580 need nothing.)
+--   7. 20270222997620 (FAMILY-WEEK), if it is in, is undone first, by its own undo (scripts/oneoff/2027-01-family-week-undo.sql):
+--      its line in family_space reads space_settings.prayers_apart_from, which #987's undo takes away, so the Family page
+--      and Today's family card would fail for every member. This page stops if it finds that line.
 --
 -- HOW IT RUNS
 --   Each undo is its own transaction, as its file is written: if one stops, everything before it stays undone and nothing
@@ -115,6 +118,8 @@ select (pg_get_functiondef('public.my_share_cards(uuid)'::regprocedure) like '%'
                 in pg_get_functiondef('public.missed_days_for_admin(uuid)'::regprocedure)) > 0
          or position('PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form'
                 in pg_get_functiondef('public.missed_day_page(uuid, date, uuid)'::regprocedure)) > 0 as in_997590,
+       position('coalesce((select s.prayers_apart_from from public.space_settings s where s.space_id = p_space and s.prayers_apart_from <= v_day)'
+                in pg_get_functiondef('public.family_space(uuid)'::regprocedure)) > 0 as in_997620,
        to_regclass('supabase_migrations.schema_migrations') is not null as has_list \gset
 \if :has_list
   select exists (select 1 from supabase_migrations.schema_migrations where version = '20270222997900') as in_997900 \gset
@@ -129,6 +134,9 @@ select 'UNDO-WEDNESDAY ' || :'way' || ' · ' || to_char(now() at time zone 'Afri
 \endif
 \if :in_997590
   do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997590 (ADMIN-FORM) is in. Undo it first, by its own undo (scripts/oneoff/2027-01-admin-form-undo.sql). Nothing was changed.'; end $$;
+\endif
+\if :in_997620
+  do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997620 (FAMILY-WEEK) is in. Undo it first, by its own undo (scripts/oneoff/2027-01-family-week-undo.sql). Nothing was changed.'; end $$;
 \endif
 
 -- STEP 0: the prayers' date, while no day from it has closed in WMT.
