@@ -426,26 +426,3 @@ jobs:
       - name: If this failed, how to finish it
         if: failure()
         run: echo "::error::The app is live, but the files Worker may still run older code. Start it by hand with Actions, Workers, target production, commit ${GITHUB_SHA}."
-
-  # G-14: audit this PR's staging preview, not production or the shared staging-test branch.
-  lighthouse-preview:
-    name: G-14 mobile Lighthouse (PR preview)
-    needs: deploy
-    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/g14-home-performance' || github.head_ref == 'g-14-home' || github.head_ref == 'g-14-staging-tasks') && needs.deploy.outputs.url != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      PREVIEW_URL: ${{ needs.deploy.outputs.url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - name: Compare staging and preview on one runner
-        if: github.head_ref == 'g-14-staging-tasks'
-        shell: bash
-        run: bash scripts/staging/checks/lighthouse.sh "$PREVIEW_URL" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Audit staging preview
-        if: github.head_ref != 'g-14-staging-tasks'
-        shell: bash
-        run: bash scripts/staging/checks/lighthouse-preview.sh | tee -a "$GITHUB_STEP_SUMMARY"
