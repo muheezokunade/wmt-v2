@@ -17,13 +17,18 @@ create function pg_temp.pay(p text, p_plan uuid default null, p_ref text default
 declare v_ref text := coalesce(p_ref, 'wmt_sd_' || p || '_' || extract(epoch from private.rules_now())::bigint);
         v_amount bigint := coalesce((select amount_kobo from public.member_plans where id = p_plan), 500000);
         v_invoice uuid;
+        v_said text;
 begin
   insert into public.invoices (space_id, user_id, kind, amount_kobo, currency, status, due_at, plan_id)
   values (pg_temp.s(), pg_temp.u(p), 'membership', v_amount, 'NGN', 'open', private.rules_now(), p_plan) returning id into v_invoice;
   insert into public.payments (space_id, user_id, invoice_id, kind, status, amount_kobo, currency, reference, created_at, plan_id)
   values (pg_temp.s(), pg_temp.u(p), v_invoice, 'membership', 'pending', v_amount, 'NGN', v_ref, private.rules_now(), p_plan);
-  return public.apply_payment_success(v_ref, jsonb_build_object('status', 'success', 'amount', v_amount, 'currency', 'NGN',
+  v_said := public.apply_payment_success(v_ref, jsonb_build_object('status', 'success', 'amount', v_amount, 'currency', 'NGN',
            'channel', 'bank_transfer', 'paid_at', private.rules_now()));
+  -- It's stamped as checked by the real clock. The days here are made up, so it's stamped by them: or, once a day has really
+  -- passed, the payment before looks newer than this one's checkout, and this one reads as a second payment for that month.
+  update public.payments set verified_at = private.rules_now() where reference = v_ref and verified_at is not null;
+  return v_said;
 end $$;
 
 select pg_temp.at('2026-12-01 09:00+00');
