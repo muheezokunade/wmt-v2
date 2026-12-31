@@ -23,6 +23,8 @@ const SELF = "'self'";
 const TURNSTILE = 'https://challenges.cloudflare.com';
 const PAYSTACK = ['https://js.paystack.co', 'https://checkout.paystack.com'];
 const WALLETS = ['https://applepay.cdn-apple.com', 'https://pay.google.com'];
+/** An event's recording plays inside its page (EVENT-RECORDING). This address sets no cookie until someone presses play. */
+const YOUTUBE = 'https://www.youtube-nocookie.com';
 const QURAN_FONTS = 'https://verses.quran.foundation';
 /**
  * B-17 route D: Google's own sign-in button, as Google's setup page lists it (script, its iframe, its calls and its
@@ -69,7 +71,7 @@ export function contentSecurityPolicy(env: Env, html: string): string {
       ...origin(env.VITE_PAYMENTS_URL), ...origin(env.VITE_QURAN_READER_URL), ...origin(env.VITE_NOTIFY_URL), ...origin(env.VITE_COACH_URL),
       ...origin(env.VITE_WEBSITE_REGISTRATION_URL), ...origin(env.VITE_SENTRY_DSN),
       'https://api.aladhan.com', 'https://api.paystack.co', 'https://standard.paystack.co', 'https://checkout.paystack.com', ...google.connect],
-    'frame-src': ['https://checkout.paystack.com', 'https://standard.paystack.co', 'https://pay.google.com', TURNSTILE, ...google.frame],
+    'frame-src': ['https://checkout.paystack.com', 'https://standard.paystack.co', 'https://pay.google.com', TURNSTILE, YOUTUBE, ...google.frame],
     'worker-src': [SELF],
     'manifest-src': [SELF],
     'object-src': ["'none'"],
