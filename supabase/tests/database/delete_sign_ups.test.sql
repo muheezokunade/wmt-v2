@@ -50,7 +50,7 @@ select ok(not has_function_privilege('authenticated', 'private.delete_sign_ups(u
 select is((
   select array_agg(c.table_name::text order by c.table_name::text collate "C") from information_schema.columns c join pg_tables t on t.schemaname = c.table_schema and t.tablename = c.table_name
    where c.table_schema = 'public' and c.column_name = 'email'),
-  array['billing_customers', 'event_registrations', 'website_registrations'], 'no other table keeps an email address');
+  array['billing_customers', 'event_feedback', 'event_registrations', 'website_registrations'], 'no other table keeps an email address');
 
 select * from finish();
 rollback;

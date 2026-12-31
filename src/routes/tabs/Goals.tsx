@@ -24,6 +24,7 @@ import {
   useGoalProgress,
   useGoals,
   usePastMonths,
+  startDay,
   startsLine,
   windowSentence,
   type Goal,
@@ -166,7 +167,9 @@ function ThisMonth({
   // On the last day from noon: is the new month planned, or carried on, already? On the 1st, with no goals yet: did last
   // month have any to bring?
   const onThe1st = win.open && win.month === month;
-  const nextGoals = useGoals(spaceId, userId, win.month, win.open && !onThe1st);
+  // GOAL-SAVED: on the month's last day a new goal is for the next one, so that month's goals show too, all day.
+  const nextGoals = useGoals(spaceId, userId, nextMonthStart(today), left === 0);
+  const ahead = left === 0 && <NextMonth goals={nextGoals.data} failed={notLoaded(nextGoals)} again={nextGoals} month={nextMonthStart(today)} today={today} />;
   const lastMonth = isoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
   const lastGoals = useGoals(spaceId, userId, lastMonth, onThe1st && !loading && !goals?.length);
   const planned = win.open && (onThe1st || keptPlan(userId, spaceId, win.month).confirmed || nextGoals.data?.some((g) => g.kept_from));
@@ -181,6 +184,17 @@ function ThisMonth({
   if (!goals?.length) {
     if (lastGoals.isLoading) return <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
     const planning = onThe1st && lastGoals.data?.length !== 0;
+    // GOAL-SAVED: nothing this month, and next month's are set already.
+    if (left === 0 && nextGoals.isLoading) return <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
+    if (left === 0 && nextGoals.data?.length) {
+      return (
+        <div data-sky-end="" ref={skyEnd}>
+          {ahead}
+          <div style={{ marginTop: 16 }}><ButtonLink to="/goals/new" block variant="secondary">Add another goal</ButtonLink></div>
+          <CoachOffer />
+        </div>
+      );
+    }
     return (
       <div data-sky-end="" ref={skyEnd} >
         {/* TEN-DAYS: on the 1st, last month's goals can still be kept until noon. That comes first. */}
@@ -230,6 +244,7 @@ function ThisMonth({
             )) : undefined} />
         ))}
       </div>
+      {ahead}
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
@@ -242,6 +257,19 @@ function ThisMonth({
       </Link>
       <CoachOffer />
     </>
+  );
+}
+
+/** GOAL-SAVED: on the month's last day, the goals already saved for the next one, so nobody wonders or adds them twice. */
+function NextMonth({ goals, failed, again, month, today }: { goals: Goal[] | undefined; failed: boolean; again: { refetch: () => unknown }; month: string; today: Date }) {
+  if (failed) return <LoadError what={`your ${monthName(month)} goals`} reads={[again]} />;
+  if (!goals?.length) return null;
+  return (
+    <section aria-labelledby="next-month-goals">
+      <div className={s.sectionHead}><h2 id="next-month-goals">Your {monthName(month)} goals</h2></div>
+      <p className={s.nextMonthLine}>Saved. {goals.length === 1 ? 'It starts' : 'They start'} {startDay(new Date(`${month}T12:00:00`), today)}.</p>
+      {goals.map((goal) => <GoalItem key={goal.id} goal={goal} ticks={0} />)}
+    </section>
   );
 }
 
@@ -315,7 +343,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
               <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
-          <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
+          <Link to={`/goals/${goal.id}/edit${goal.month > isoDate(new Date()) ? `?month=${goal.month}` : ''}`} className={s.textLink}>
             Edit goal
           </Link>
         </div>

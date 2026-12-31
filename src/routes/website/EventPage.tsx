@@ -149,8 +149,8 @@ function Done({ event, done, name }: { event: PublicEvent; done: Registered; nam
 /** After the event, or once an admin has closed registration: what's next instead of the event's own scenes. */
 const next = () => ({ title: 'Every day counts', text: everyDayLine().replace('\n', ' '), image: 'day', chips: undefined });
 
-function JoinNext() {
-  return <JoinLink className={s.button} />;
+function JoinNext({ second }: { second?: boolean }) {
+  return <JoinLink className={second ? s.ghost : s.button} />;
 }
 
 /** The page itself, also used by tests and the /dev preview. */
@@ -208,8 +208,11 @@ export function EventView({ event, register, going }: { event: PublicEvent; regi
                     ? (
                       <div className={e.over}>
                         <p className={e.ended}>{over ? 'This event has ended.' : 'Registration is closed.'}</p>
+                        {over && event.has_recording
+                          ? <Link className={s.button} to={'/events/' + event.key + '/recording'}>Watch the recording</Link>
+                          : null}
                         <p className={e.overLine}>{over ? 'WMT 2027 is next.' : 'If you’ve registered, your place is safe. WMT 2027 is next.'}</p>
-                        <JoinNext />
+                        <JoinNext second={over && event.has_recording} />
                       </div>
                     )
                     : done

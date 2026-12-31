@@ -170,6 +170,9 @@ jobs:
         env:
           VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          # PAYMENT-EMAIL: off unless PAYMENT_EMAIL_SEND is "true" in this environment. No key, no email.
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          PAY_EMAIL: ${{ vars.PAYMENT_EMAIL_SEND == 'true' && 'true' || 'false' }}
           SEND: ${{ inputs.send && 'true' || 'false' }}
         run: |
           if [ "$SEND" = "true" ] && { [ -z "$VAPID_PUBLIC_KEY" ] || [ -z "$VAPID_PRIVATE_KEY" ]; }; then
@@ -177,9 +180,11 @@ jobs:
           fi
           npm ci --silent && npx vitest run workers/notify
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
-          S="$SERVICE_KEY" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
+          S="$SERVICE_KEY" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} if(process.env.BREVO_API_KEY)o.BREVO_API_KEY=process.env.BREVO_API_KEY; process.stdout.write(JSON.stringify(o))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" \
+            --var "PAYMENT_EMAIL_SEND:${PAY_EMAIL}" --var "PAYMENT_EMAIL_FROM:${{ vars.PAYMENT_EMAIL_FROM }}" \
+            --var "PAYMENT_EMAIL_REPLY_TO:${{ vars.PAYMENT_EMAIL_REPLY_TO }}" --var "PAYMENT_EMAIL_DAILY:${{ vars.PAYMENT_EMAIL_DAILY || '100' }}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to production; sending: ${SEND}. Add notify to the repository variable LIVE_WORKERS so Settings offers Send a test."
 
       # ---- quran -----------------------------------------------------------------------------
@@ -313,6 +318,16 @@ jobs:
           bash scripts/go-live/private-log.sh psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
 
       # ---- oneoff: a reviewed SQL file from scripts/oneoff/ ------------------------------------
+      # PAYMENT-EMAIL: a missing file answers 200 with the app's own page, so the kind counts too.
+      - name: The payment email's pictures are on our address
+        if: inputs.step == 'oneoff' && inputs.script == 'payment-email-on.private.sql'
+        run: |
+          for want in "payment-sky.jpg image/jpeg" "payment-logo.png image/png"; do
+            read -r file kind <<< "$want"
+            got=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{content_type}' "https://app.wemovetomorrow.com/email/${file}" || true)
+            [ "$got" = "200 ${kind}" ] || { echo "::error::/email/${file} answers '${got}', not a picture. Release the app first; the email stays off."; exit 1; }
+            echo "/email/${file}: ${got}"
+          done
       - name: Run a one-off SQL file on production
         if: inputs.step == 'oneoff'
         env:

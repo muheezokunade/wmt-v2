@@ -12,6 +12,7 @@ import { storeRoutes } from './storeRoutes';
 export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'production' ? [] : [
   { path: '/dev/website', lazy: async () => ({ Component: (await import('../routes/website/Website')).Home }) },
   // EVENTS: an event page with made-up data; registering saves nothing (?ended shows a closed event).
+  { path: '/dev/events/:key/recording', lazy: () => import('../routes/dev/RecordingPreview') },
   { path: '/dev/events/:key?', lazy: () => import('../routes/dev/EventPreview') },
   { path: '/dev/admin-events', lazy: () => import('../routes/dev/AdminEventsPreview') },
   { path: '/dev/admin-sign-ups', lazy: () => import('../routes/dev/SignUpsPreview') },
