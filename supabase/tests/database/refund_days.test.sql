@@ -90,7 +90,7 @@ select is(pg_temp.period('part'), '2026-12-31 10:00 > 2027-01-31 10:00 active', 
 -- 3. An earlier payment is refunded while later months paid ahead are kept: they move up, one month each.
 select pg_temp.member('early');
 select pg_temp.pay('early', 'early-1', '2026-12-31 10:00+00'), pg_temp.pay('early', 'early-2', '2027-01-10 10:00+00'), pg_temp.pay('early', 'early-3', '2027-01-20 10:00+00');
-select is(pg_temp.period('early'), '2027-02-28 10:00 > 2027-03-28 10:00 active', 'setup: three months, two of them ahead');
+select is(pg_temp.period('early'), '2027-02-28 10:00 > 2027-03-31 10:00 active', 'setup: three months, two of them ahead (SAME-DATE: back to the 31st)');
 select pg_temp.back('early-1');
 select is(pg_temp.period('early'), '2027-01-31 10:00 > 2027-02-28 10:00 active', 'REFUND-DAYS-14: the first is refunded: two paid months from 31 December end on 28 February');
 select is((select string_agg(to_char(i.period_start at time zone 'UTC', 'MM-DD') || '>' || to_char(i.period_end at time zone 'UTC', 'MM-DD'), ' ' order by i.period_start)

@@ -254,6 +254,7 @@ describe('First 10 days (D-11)', () => {
   });
 
   it('step 5 shows the rules this group has now, not fixed words (M-24)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T12:00:00Z') });   // before PRAYERS-APART, so the old lines
     const view = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
     expect(await screen.findByText('80% by 11pm? You’re good.')).toBeTruthy();
     expect(screen.getByText(/You record/).textContent).toBe(
@@ -265,6 +266,25 @@ describe('First 10 days (D-11)', () => {
     expect(screen.getByText(/You give/).textContent).toMatch(/^You give ₦5,000 to a charity you choose, with proof within 72 hours\. It goes to the charity, not to WMT\./);
     expect(screen.queryByText(/2-minute/)).toBeNull();
     expect(screen.getByText(/2 leave days a month/)).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  // PRAYERS-APART, SAYS-OTHERWISE 9 (Reviewer c692): the rules step's two lines, from a first day on or after 1 January.
+  it('PRAYERS-APART: step 5 says all five prayers count when their first day is on or after 1 January', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });   // their first day: 31 December
+    const before = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
+    expect(await screen.findByText('80% by 11pm? You’re good.')).toBeTruthy();
+    expect(screen.getByText('Under 80%? That’s a missed day.')).toBeTruthy();
+    before.unmount();
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00Z') });   // their first day: 1 January
+    const after = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
+    expect(await screen.findByText('All five prayers and 80% of your actions by 11pm? You’re good.')).toBeTruthy();
+    expect(screen.getByText('A prayer left, or under 80%? That’s a missed day.')).toBeTruthy();
+    expect(screen.queryByText('Under 80%? That’s a missed day.')).toBeNull();
+    act(() => after.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), { ...RULES, standard: 70, lockTime: '22:30:00' }));
+    expect(await screen.findByText('All five prayers and 70% of your actions by 10:30pm? You’re good.')).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it('step 4: a starter plan from what you chose; actions start tomorrow', async () => {
@@ -274,9 +294,54 @@ describe('First 10 days (D-11)', () => {
     expect(screen.getByRole('button', { name: /Walk for 20 minutes/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Looks good' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(3));
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 7);
+    // Tomorrow in the member's own time zone, as the app has it: in Lagos the day changes an hour before UTC.
+    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }).slice(0, 7);
     expect(vi.mocked(goals.saveGoal).mock.calls[0]?.[1].month).toBe(`${tomorrow}-01`);
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
+  });
+
+  // PRAYERS-APART (c666): a newcomer's first counted day is tomorrow, so the new words come the day before the start date.
+  it('PRAYERS-APART: step 4 says the prayers stand on their own when their first day is on or after 1 January', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });   // their first day: 31 December
+    const before = open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+    expect(await screen.findByText('Your five prayers count from your first day too. These are extra.')).toBeTruthy();
+    before.unmount();
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00Z') });   // their first day: 1 January
+    open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+    expect(await screen.findByText('Your five prayers come first, and all five must be ticked. These are extra: 80% of them counts the day.')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  // PRAYERS-APART: Welcome's first day is the member's own date + 1, by their profile's time zone. That's the rule
+  // private.covenant_version uses (997550) to record which rules they accepted, so the words they read and the version
+  // recorded agree. If this fails, change covenant_version with it (Claude 5's test names Welcome's rules step).
+  it('PRAYERS-APART: the new words go by the member\'s own date + 1, as private.covenant_version does', async () => {
+    // 11:30pm on 30 December in London (already 12:30am on the 31st in Lagos): still the 30th for them, so the old words.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T23:30:00Z') });
+    const london = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Europe/London' });
+    expect(await screen.findByText('80% by 11pm? You’re good.')).toBeTruthy();
+    london.unmount();
+    // The same moment in Lagos is the 31st: their first day is 1 January, so the new words.
+    const lagos = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Africa/Lagos' });
+    expect(await screen.findByText('All five prayers and 80% of your actions by 11pm? You’re good.')).toBeTruthy();
+    lagos.unmount();
+    // Step 4 goes by the same day.
+    open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Europe/London' });
+    expect(await screen.findByText('Your five prayers count from your first day too. These are extra.')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  // Reviewer, #830 28 Dec 05:40 (2b): "Read the full rulebook" opens Terms for the same day private.covenant_version records
+  // (the member's own date + 1). If this fails, change covenant_version with it.
+  it('PRAYERS-APART: the full rulebook from Welcome goes by the day private.covenant_version records', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T23:30:00Z') });
+    const london = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Europe/London' });
+    expect((await screen.findByRole('link', { name: 'Read the full rulebook' })).getAttribute('href')).toBe('/terms?day=2026-12-31');
+    london.unmount();
+    open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Africa/Lagos' });
+    expect((await screen.findByRole('link', { name: 'Read the full rulebook' })).getAttribute('href')).toBe('/terms?day=2027-01-01');
+    vi.useRealTimers();
   });
 
   // QA-1a (#27, 19 Dec): Today showed only the 5 salah in Tomorrow's plan until a reload.
@@ -603,7 +668,28 @@ describe('First 10 days (D-11)', () => {
     expect(screen.getByText('Your first day starts the day after you accept. Until then, nothing counts against you.')).toBeTruthy();
     await user.click(screen.getByLabelText('I’ve read the commitment and accept the WMT rules.'));
     await user.click(commit);
-    await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
+    await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id, expect.stringMatching(/^(2026-12|2027-01)$/)));
+  });
+
+  // SHOWN (Reviewer, #830 28 Dec 12:59): "I commit" says which rules were on the screen, from the words themselves.
+  it('SHOWN: step 5 sends the version of the rules it showed, the old words before the start date and the new ones from it', async () => {
+    const commitWith = async (now: string) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
+      const user = userEvent.setup();
+      const view = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
+      await screen.findByRole('button', { name: 'I commit, bi’idhnillah' });
+      const words = screen.queryByText(/^All five prayers and/) ? 'new' : 'old';
+      await user.click(screen.getByLabelText('I’ve read the commitment and accept the WMT rules.'));
+      await user.click(screen.getByRole('button', { name: 'I commit, bi’idhnillah' }));
+      await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalled());
+      const sent = vi.mocked(onb.acceptCovenant).mock.calls.at(-1);
+      view.unmount();
+      vi.useRealTimers();
+      vi.mocked(onb.acceptCovenant).mockClear();
+      return [words, sent?.[1]];
+    };
+    expect(await commitWith('2026-12-30T12:00:00Z')).toEqual(['old', '2026-12']);   // their first day: 31 December
+    expect(await commitWith('2026-12-31T12:00:00Z')).toEqual(['new', '2027-01']);   // their first day: 1 January
   });
 
   it('step 5 keeps the tick while they read the full rulebook', async () => {

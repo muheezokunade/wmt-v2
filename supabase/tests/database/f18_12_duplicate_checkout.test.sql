@@ -40,8 +40,8 @@ begin
 end $$;
 create function pg_temp.ahead(p_user text) returns text language sql as $$
   select case when current_period_end = now() + interval '4 days' then 'no month added'
-              when current_period_end = now() + interval '4 days' + interval '1 month' then 'one month'
-              when current_period_end = now() + interval '4 days' + interval '1 month' + interval '1 month' then 'two months'
+              when current_period_end = ((now() + interval '4 days') at time zone 'Africa/Lagos' + interval '1 month') at time zone 'Africa/Lagos' then 'one month'
+              when current_period_end = ((now() + interval '4 days') at time zone 'Africa/Lagos' + interval '2 months') at time zone 'Africa/Lagos' then 'two months'
               else current_period_end::text end || ', ' || status
     from public.subscriptions where user_id = ('f1812000-0000-4000-8000-0000000000' || p_user)::uuid $$;
 create function pg_temp.flags(p_ref text) returns text language sql as $$
@@ -141,7 +141,7 @@ update public.subscriptions set status = 'past_due', current_period_start = now(
  where user_id = 'f1812000-0000-4000-8000-0000000000a5';
 select pg_temp.paid('f1812-a5-old', '0');
 select is(pg_temp.flags('f1812-a5-old'), 'none', 'F18-12: paid after her month ran out, it isn''t a duplicate');
-select is((select status || ' ' || (current_period_end = now() + interval '1 month') from public.subscriptions where user_id = 'f1812000-0000-4000-8000-0000000000a5'), 'active true', 'F18-12: it gives the month she needs');
+select is((select status || ' ' || (current_period_end = ((now() - interval '2 days') at time zone 'Africa/Lagos' + interval '1 month') at time zone 'Africa/Lagos') from public.subscriptions where user_id = 'f1812000-0000-4000-8000-0000000000a5'), 'active true', 'F18-12: it gives the month she needs, from its date (SAME-DATE)');
 
 -- a6: the first was refunded before the second was paid.
 select pg_temp.opened('a6', 'f1812-a6-old', '3 hours'), pg_temp.opened('a6', 'f1812-a6-new', '2 hours');

@@ -48,6 +48,8 @@
   white-space: nowrap;
 }
 .onTrack .word { color: var(--look-accent-text, var(--accent)); }
+/* SAYS-OTHERWISE 8: "reached 80%" is wider than a circle, so it goes on two lines rather than into the next one. */
+.word.wraps { white-space: normal; text-align: center; }
 .missed .word { color: var(--danger); }
 .onTrack .ring { border-color: var(--accent); }
 .behind .ring { border-color: var(--field-border); }

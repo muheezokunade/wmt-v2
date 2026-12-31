@@ -8,4 +8,6 @@ export const shortDay = (day: string) =>
 /** " (scored 90%)": "Missed · 90%" read as if both could not be true (N-114). */
 export const scored = (pct: number | null) => (pct === null ? '' : ` (scored ${pct}%)`);
 /** WHY-MISSED: why the day closed as missed, as the close decided it. An admin reads that a MUST was left open, never which. */
-export const WHY: Record<MissedReason, string> = { must: 'a MUST was left open', overdue: 'something was overdue', under: 'not enough was done' };
+// PRAYERS-APART: 'compulsory' from the start date, for an own MUST or a prayer alike; 'prayer' is only ever the member's.
+export const WHY: Record<MissedReason, string> = { must: 'a MUST was left open', overdue: 'something was overdue', under: 'not enough was done',
+  compulsory: 'a compulsory action was left undone', prayer: 'a compulsory action was left undone' };
