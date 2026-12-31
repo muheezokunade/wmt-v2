@@ -1,6 +1,6 @@
 # Pull request #1071
 
-Commit `9e86adc47ae24a42a31047cc2a2ec045282e2bf3`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52908673173
+Commit `f8581308b9ab1e74485cbe6225784ca89852257d`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52916944613
 
 ## 390 px
 
@@ -148,6 +148,8 @@ Commit `9e86adc47ae24a42a31047cc2a2ec045282e2bf3`, run https://github.com/muheez
 - [delete-account-dawn](390/delete-account-dawn.png)
 - [delete-account-dusk](390/delete-account-dusk.png)
 - [delete-account-plain](390/delete-account-plain.png)
+- [event-recording-form](390/event-recording-form.png)
+- [event-recording-open](390/event-recording-open.png)
 - [events-dawn](390/events-dawn.png)
 - [events-done-dawn](390/events-done-dawn.png)
 - [events-done-dusk](390/events-done-dusk.png)
@@ -822,6 +824,8 @@ Commit `9e86adc47ae24a42a31047cc2a2ec045282e2bf3`, run https://github.com/muheez
 - [delete-account-dawn](820/delete-account-dawn.png)
 - [delete-account-dusk](820/delete-account-dusk.png)
 - [delete-account-plain](820/delete-account-plain.png)
+- [event-recording-form](820/event-recording-form.png)
+- [event-recording-open](820/event-recording-open.png)
 - [events-dawn](820/events-dawn.png)
 - [events-done-dawn](820/events-done-dawn.png)
 - [events-done-dusk](820/events-done-dusk.png)
@@ -1395,6 +1399,8 @@ Commit `9e86adc47ae24a42a31047cc2a2ec045282e2bf3`, run https://github.com/muheez
 - [delete-account-dawn](1440/delete-account-dawn.png)
 - [delete-account-dusk](1440/delete-account-dusk.png)
 - [delete-account-plain](1440/delete-account-plain.png)
+- [event-recording-form](1440/event-recording-form.png)
+- [event-recording-open](1440/event-recording-open.png)
 - [events-dawn](1440/events-dawn.png)
 - [events-done-dawn](1440/events-done-dawn.png)
 - [events-done-dusk](1440/events-done-dusk.png)
