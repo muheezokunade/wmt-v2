@@ -41,6 +41,8 @@ begin
   perform pg_temp.act_as(n);
   perform public.submit_miss_item(pg_temp.donation(n), v_file);
   execute 'reset role';
+  -- It's stamped by the real clock. This test's day is made up, so it's stamped by that: or it reads as sent late once the day has passed.
+  update public.miss_items set submitted_at = private.rules_now() where id = pg_temp.donation(n);
 end $$;
 
 select pg_temp.at('2027-01-01 09:00+00');
