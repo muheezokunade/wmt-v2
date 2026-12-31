@@ -79,3 +79,6 @@
 .soloLead { margin: 4px 0 16px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); }
 .soloActions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .soloNotice { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--ink-muted); }
+
+/* SAYS-OTHERWISE 8: "have reached 80%" wraps as one, under the count, never split. */
+.nowrap { white-space: nowrap; }

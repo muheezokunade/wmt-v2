@@ -46,6 +46,15 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 - Excused days: what somebody types about them is not kept, sent or asked about.
 - Stop is one tap, from About or from You › Settings: chats go at once, and only the version they agreed to and the two dates stay. Encrypted backups clear within 30 days. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.
 
+## "This answer isn't right"
+Under each answer the coach wrote. A member picks a reason, can add a line, and can tick to send the answer too.
+
+- **The tick starts empty**, and once it is on, the exact text that will go is under it, to read before Send. What they typed in the chat is never sent. "Why it matters" in a plan is their own words, so it's left out.
+- **The Worker trusts no text from the app:** it makes the answer again from the member's own saved chat, and refuses anything different.
+- **Only the group's owner reads them, with no name.** The account is stored only for deleting and for "Download my data".
+- Emails, phone numbers, links and excused days are taken out, as in a chat. Distress or being under 18 in the line gets the same answer as in the chat, and nothing is kept.
+- Ten a day each. They go after 30 days, on Stop, and with the account. Nothing goes to Anthropic, and no words go to logs or Sentry.
+
 ## Dates (Lagos)
 | When | What |
 | --- | --- |

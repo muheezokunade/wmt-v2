@@ -62,8 +62,9 @@ export function useMissedQueue(spaceId: string) {
         peopleOrNone(people),
         inParts(files, (ids) => db.from('files').select('id, duration_seconds, mime').in('id', ids)),
         // Only the days on the list: one item left open for weeks mustn't bring every day since, and a member who moved has months of them.
-        inParts(members, (ids) => everyRow((from, to) => db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId)
-          .in('user_id', ids).in('day', days).order('user_id').order('day').range(from, to)).then((data) => ({ data }), () => ({ data: [] }))),
+        // PRAYERS-APART: through admin_day_pcts, which gives no % for a day missed for a compulsory item.
+        inParts(members, (ids) => everyRow((from, to) => db.rpc('admin_day_pcts', { p_space: spaceId, p_members: ids, p_days: days })
+          .order('user_id').order('day').range(from, to)).then((data) => ({ data }), () => ({ data: [] }))),
         everyRow<{ user_id: string }>((from, to) => db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since)
           .order('user_id').order('day').range(from, to)).catch(() => []),
       ]);

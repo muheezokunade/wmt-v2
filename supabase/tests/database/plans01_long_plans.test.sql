@@ -152,7 +152,7 @@ select is((select (v ->> 'amount_kobo')::bigint from plans_t where k = 'b'), 260
 select is(pg_temp.paid((select v ->> 'reference' from plans_t where k = 'b'), 2600000, now() + interval '4 days 1 hour'), 'applied',
   'PLANS-01: and is paid');
 select is((select current_period_end from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000b1'),
-  now() + interval '4 days 1 hour' + interval '6 months', 'PLANS-01: six months more, from when the renewal was paid');
+  now() + interval '4 days' + interval '6 months', 'PLANS-01: six months more, from the date it was due (SAME-DATE)');
 select is((select coalesce(next_plan_id::text, 'none') from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000b1'), 'none',
   'PLANS-01: she is on 6 months now');
 -- A chargeback on that payment takes back its 6 months.

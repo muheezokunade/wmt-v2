@@ -426,8 +426,9 @@ gp() {
   run -c "update public.subscriptions set status='past_due', grace_ends_at='2027-04-06 10:00+00' where space_id='$sp' and user_id='$A'" >/dev/null
   ref=$(checkout '2027-04-06 11:00+00')
   two_at_once pc "public.apply_payment_success('$ref', $(verified '2027-04-06 11:00+00' 3$RANDOM))" system "private.block_lapsed_memberships()" system '2027-04-06 11:00+00'
-  if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && [ "$(sub_state)" = 'active to 06 May' ]; then
-    ok "F18-P lock: a payment and the blocking job at once: she ends active to 06 May, not blocked"
+  # SAME-DATE (996500): paid at noon on 6 April, before that day's 11pm, so the month keeps its date: to 01 May.
+  if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && [ "$(sub_state)" = 'active to 01 May' ]; then
+    ok "F18-P lock: a payment and the blocking job at once: she ends active to 01 May (SAME-DATE), not blocked"
   else not_ok "F18-P lock: payment vs blocking: $(sub_state)"; fi
 
   # p-d. The owner records the same cash payment twice at once (double tap).

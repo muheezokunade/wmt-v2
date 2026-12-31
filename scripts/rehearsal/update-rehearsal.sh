@@ -36,6 +36,30 @@ trap cleanup EXIT
 
 [ -s "$applied" ] || { echo "The list of applied versions is empty or missing." >&2; exit 1; }
 
+# Production's log is public. How many people have a fee due, a payment or a plan says what the group takes in, so those
+# numbers are printed as "some": every number in a payment job's row, and a payment table's in any row. Staging prints them.
+money_hidden() {
+  if [ "${REHEARSAL_TARGET:-}" != production ]; then cat; return; fi
+  sed -E \
+    -e 's/((public|private)[.][a-z_]*(subscription|payment|receipt|refund|renewal|charge|invoice|card)[a-z_]*) [+][0-9]+ ~[0-9]+ -[0-9]+/\1 some/g' \
+    -e 's/^([|] (public|private)[.][a-z_]*(subscription|payment|receipt|refund|renewal|charge|invoice|card)[a-z_]*) [|] [0-9-]+ [|] [0-9-]+ [|]$/\1 | some | changed |/' \
+    -e 's#([a-z0-9_-]+/[a-z0-9_-]*(renewal|payment|trial|membership|fee|refund|card)[a-z0-9_-]*) [0-9]+#\1 some#g' \
+    -e '/^[|] [a-z0-9-]*(renewal|payment|trial|membership|fee|refund)[a-z0-9-]* [|]/{s/ [+][0-9]+ ~[0-9]+ -[0-9]+/ some/g;s#([a-z0-9_-]+/[a-z0-9_-]+) [0-9]+#\1 some#g;}'
+}
+
+# FRIDAY-CLOSE (Reviewer, #830 29 Dec 20:45): with REHEARSAL_WALK=first-close, the first close of the prayers apart is
+# walked on the copy in place of step 6: its jobs, on the made-up clock from Thursday noon to Saturday 07:00 Lagos
+# (scripts/rehearsal/first-close-walk.sh). REHEARSAL_WALK_ONEOFF is the folder with the date and evening scripts, from the
+# commit whose updates were applied. Unset or "none": nothing in this script changes.
+case "${REHEARSAL_WALK:-none}" in none | first-close) ;; *) echo "Unknown walk: ${REHEARSAL_WALK}"; exit 1 ;; esac
+walk_instead() {
+  [ "${REHEARSAL_WALK:-none}" = first-close ] || return 0
+  set +e
+  APP_URL="$APP_URL" DB_URL="$DB_URL" bash "$repo/scripts/rehearsal/first-close-walk.sh" \
+    "${REHEARSAL_WALK_ONEOFF:?the folder with prayers-apart-date.sql and prayers-apart-eve.sql}" | money_hidden
+  exit "${PIPESTATUS[0]}"
+}
+
 # 1. Restore, as scripts/backup/restore-test.sh does for a full archive (Auth included). A failed step says which step it
 # was, with the code only (#815 review, change 4).
 failed() { echo "Failed at: $1${2:+ ($2)}"; exit 1; }
@@ -103,7 +127,7 @@ for f in "$migrations"/*.sql; do
 done
 n=$(grep -c . "$work/pending.txt" || true)
 echo "Applied on the project: $(grep -c . "$applied"). To apply now, in one session: $n."
-[ "$n" -gt 0 ] || { echo 'Nothing to apply.'; exit 0; }
+[ "$n" -gt 0 ] || { echo 'Nothing to apply.'; walk_instead; exit 0; }
 
 # 4. One session; each migration in its own transaction. Before each commit, what it changed and what it locked, from the
 # database's own statistics, so no row is read. Markers go to one file; psql's own output to another, never printed.
@@ -145,17 +169,6 @@ status=0
 psql "$APP_URL" -X -q -A -t -f "$work/driver.sql" >"$work/psql.log" 2>&1 || status=$?
 total=$(( $(date +%s) - total_start ))
 
-# Production's log is public. How many people have a fee due, a payment or a plan says what the group takes in, so those
-# numbers are printed as "some": every number in a payment job's row, and a payment table's in any row. Staging prints them.
-money_hidden() {
-  if [ "${REHEARSAL_TARGET:-}" != production ]; then cat; return; fi
-  sed -E \
-    -e 's/((public|private)[.][a-z_]*(subscription|payment|receipt|refund|renewal|charge|invoice|card)[a-z_]*) [+][0-9]+ ~[0-9]+ -[0-9]+/\1 some/g' \
-    -e 's/^([|] (public|private)[.][a-z_]*(subscription|payment|receipt|refund|renewal|charge|invoice|card)[a-z_]*) [|] [0-9-]+ [|] [0-9-]+ [|]$/\1 | some | changed |/' \
-    -e 's#([a-z0-9_-]+/[a-z0-9_-]*(renewal|payment|trial|membership|fee|refund|card)[a-z0-9_-]*) [0-9]+#\1 some#g' \
-    -e '/^[|] [a-z0-9-]*(renewal|payment|trial|membership|fee|refund)[a-z0-9-]* [|]/{s/ [+][0-9]+ ~[0-9]+ -[0-9]+/ some/g;s#([a-z0-9_-]+/[a-z0-9_-]+) [0-9]+#\1 some#g;}'
-}
-
 # 5. The report: only the markers, a failure's place and code, and the counts.
 echo
 echo '| Migration | Seconds | Rows changed (table +inserted ~updated -deleted) | Exclusive locks |'
@@ -193,6 +206,9 @@ join -a1 -a2 -e '-' -o '0,1.2,2.2' <(sort "$work/before.txt") <(sort "$work/afte
     { printf "| %s | %s | %s |\n", $1, $2, $3 }
     END { if (only_changed) printf "\n%d other tables unchanged.\n", same }' | money_hidden
 [ "$status" -eq 0 ] || exit "$status"
+
+# FRIDAY-CLOSE: the walk, in place of step 6 (it runs the jobs itself).
+walk_instead
 
 # 6. The first night on the copy (#815 review, change 3): each scheduled job's command once, by hand, in the order the
 # jobs were made (cron.job's id). Seconds, an error's code, rows changed in each table, and the notifications it queued,

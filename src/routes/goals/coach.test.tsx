@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { CoachApiContext, CoachError, coachKey, FAILURES, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, FAILURES, ReportError, keepWords, keptWords, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachReport, type CoachState, type ReportFailure } from '../../lib/coach';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, MUHEEZ_PHONE, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
@@ -28,6 +28,7 @@ const talking = (reply: CoachReply, turns_left = 7): CoachState => ({ ...open, s
 const api = {
   state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn<(version: string, adult: boolean) => Promise<undefined>>(), stop: vi.fn<(young?: boolean) => Promise<boolean>>(async () => false),
   finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
+  report: vi.fn<(r: CoachReport) => Promise<'sent' | 'distress' | 'minor'>>(async () => 'sent'),
   save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
 };
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
@@ -342,10 +343,114 @@ it('Settings: stop is there for anyone who agreed, even while the coach is close
   show({ ...open, open: false }, <CoachStop userId={USER.id} />);
   api.stop.mockRejectedValueOnce(new CoachError('network'));
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('nothing was deleted');
+  expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t check that it went through. Try again.');
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
   await screen.findByText(/Your chats are deleted/);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+// COACH-FULL-BOX: nothing they typed, pasted or spoke is cut.
+const BUS = 'I work from eight to six and by night I am too tired to read. ';
+const write = (words: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value: words } });
+const box = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+
+it('a message over the limit keeps every word, says how many are over, and waits until it fits', async () => {
+  show(open);
+  const long = BUS.repeat(20).trim(); // 1,239 characters
+  write(long);
+  expect(box().value).toBe(long);
+  expect(box().getAttribute('maxlength')).toBeNull();
+  expect(screen.getByText('One message holds up to 1,000 characters. Yours is 239 over, and all of it is still here.')).toBeTruthy();
+  const send = screen.getByRole('button', { name: 'Send' });
+  expect(send.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(send);
+  expect(api.ask).not.toHaveBeenCalled();
+  expect(box().value).toBe(long);
+  expect(document.activeElement).toBe(box());
+  // It's kept on this phone too, whole.
+  cleanup();
+  show(open);
+  expect(box().value).toBe(long);
+  write(long.slice(0, 1000));
+  expect(screen.queryByText(/One message holds/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(1));
+  expect(api.ask.mock.calls[0]![0].text).toBe(long.slice(0, 1000).trim());
+});
+
+it('a line of distress in a message that is too long still gets our screen, and nothing is sent', () => {
+  show(open);
+  write(`${BUS.repeat(18)}I want to kill myself. ${BUS}`);
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByRole('link', { name: /WhatsApp/ })).toBeTruthy();
+  expect(api.ask).not.toHaveBeenCalled();
+});
+
+it('a very long paste doesn’t hold the phone up', () => {
+  show(open);
+  const started = performance.now();
+  write('a'.repeat(100_000));
+  expect(performance.now() - started).toBeLessThan(1500);
+  expect(screen.getByText(/Yours is 99,000 over/)).toBeTruthy();
+});
+
+it('what is sent is what has to fit: a short address becomes longer words', () => {
+  show(open);
+  write(`${'a@b.co '.repeat(130)}I want to read`);
+  expect(box().value.length).toBeLessThan(1000);
+  expect(screen.getByText(/One message holds up to 1,000 characters/)).toBeTruthy();
+});
+
+it('“Start again” brings back the first message and what they were typing, whole', () => {
+  const first = BUS.repeat(15).trim(), typed = BUS.repeat(5).trim();
+  show({ ...open, session: { id: 'c1', month: monthStart(new Date()), turns: [{ id: 't1', said: first, reply: ASK }], turns_left: 0 } });
+  keepWords(USER.id, typed);
+  cleanup();
+  show({ ...open, session: { id: 'c1', month: monthStart(new Date()), turns: [{ id: 't1', said: first, reply: ASK }], turns_left: 0 } });
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+  return waitFor(() => expect(box().value).toBe(`${first}\n${typed}`));
+});
+
+it('resting: no day is promised, because the testing pot doesn’t refill', async () => {
+  show(open);
+  api.ask.mockRejectedValueOnce(new CoachError('resting'));
+  write('I want to read');
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('It has reached its limit for now, for everyone. What you typed is kept.')).toBeTruthy();
+  cleanup();
+  show(open);
+  expect(box().value).toBe('I want to read');
+});
+
+// Stop, when the connection drops after it worked: we don't say nothing was deleted, and trying again ends calmly.
+const UNSURE = 'We couldn’t check that it went through. Try again.';
+const STOP = { name: 'Stop and delete my chats' };
+it.each(['tap again', 'the app looks again'] as const)('Stop worked but its answer was lost, in About: %s', async (how) => {
+  keepWords(USER.id, 'something they began');
+  const client = show(open);
+  fireEvent.click(screen.getByRole('button', { name: 'About' }));
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', STOP));
+  expect((await screen.findByRole('alert')).textContent).toBe(UNSURE);
+  expect(screen.queryByText(/nothing was deleted/)).toBeNull();
+  if (how === 'tap again') fireEvent.click(screen.getByRole('button', STOP));
+  else await act(async () => { client.setQueryData(coachKey(USER.id), { ...open, agreed: null, session: null }); await new Promise((r) => { setTimeout(r, 0); }); });
+  await screen.findByRole('heading', { name: 'You’ve stopped the coach' });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(keptWords(USER.id)).toBe('');
+});
+it.each(['tap again', 'the app looks again'] as const)('the same in Settings: %s', async (how) => {
+  keepWords(USER.id, 'something they began');
+  const client = show(open, <CoachStop userId={USER.id} />);
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', STOP));
+  expect((await screen.findByRole('alert')).textContent).toBe(UNSURE);
+  if (how === 'tap again') fireEvent.click(screen.getByRole('button', STOP));
+  else await act(async () => { client.setQueryData(coachKey(USER.id), { ...open, agreed: null, session: null }); await new Promise((r) => { setTimeout(r, 0); }); });
+  await screen.findByText(/^Stopped\. Your chats are deleted/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(keptWords(USER.id)).toBe('');
 });
 
 // The quiet line: words we leave to the model must still meet a person's number when the model isn't there.
@@ -382,5 +487,123 @@ it.each([['closed', { ...open, open: false }], ['full', { ...open, agreed: null,
 });
 it('an ordinary chat doesn’t have it', () => {
   show(talking(ASK));
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+});
+
+// COACH-REPORT -------------------------------------------------------------------------------------------------------
+const TAP = 'This answer isn’t right';
+const openReport = (reply: CoachReply = ASK) => {
+  show({ ...talking(reply), report: true });
+  fireEvent.click(screen.getByRole('button', { name: TAP }));
+  return within(screen.getByRole('dialog', { name: 'What’s wrong with it?' }));
+};
+
+it('not offered: no way to report anywhere', () => {
+  for (const reply of [ASK, PLAN]) {
+    show(talking(reply));
+    expect(screen.queryByRole('button', { name: TAP })).toBeNull();
+    cleanup();
+  }
+});
+
+it('only what the model wrote can be reported, never our own words or the contact', () => {
+  const there: Record<CoachReply['kind'], boolean> = { ask: true, plan: true, refer: false, stuck: false, private: false, unread: false, minor: false, distress: false };
+  for (const [kind, can] of Object.entries(there)) {
+    const reply = kind === 'ask' ? ASK : kind === 'plan' ? PLAN : kind === 'refer' ? { kind: 'refer', about: 'religion' } as const : { kind } as CoachReply;
+    show({ ...talking(reply), report: true });
+    expect([kind, Boolean(screen.queryByRole('button', { name: TAP }))]).toEqual([kind, can]);
+    cleanup();
+  }
+});
+
+it('a reason is needed; the answer goes only with the tick, which starts empty', async () => {
+  const sheet = openReport();
+  const send = sheet.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+  expect(sheet.getAllByRole('radio').map((r) => (r as HTMLInputElement).checked)).toEqual([false, false, false, false]);
+  expect((sheet.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  expect(sheet.getByText(/We won’t show your name, so we can’t write back/)).toBeTruthy();
+  expect(sheet.getByText(/may still guess it was you/)).toBeTruthy();
+  expect(sheet.getByRole('link', { name: 'message Muheez on WhatsApp' }).getAttribute('href')).toBe(DISTRESS_CONTACT.whatsapp);
+  fireEvent.click(sheet.getByRole('radio', { name: 'It wasn’t kind' }));
+  fireEvent.click(send);
+  await screen.findByRole('dialog', { name: 'Thank you' });
+  expect(api.report.mock.calls).toEqual([[{ spaceId: 's1', turnId: 't1', reason: 'unkind', line: null, answer: null }]]);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+  expect(screen.getByText('You told Muheez about this answer.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: TAP })).toBeNull();
+});
+
+it('with the tick, exactly the text on the sheet goes, without what they typed', async () => {
+  const sheet = openReport(PLAN);
+  expect(document.querySelector('blockquote')).toBeNull();
+  fireEvent.click(sheet.getByRole('checkbox'));
+  const shown = document.querySelector('blockquote')!.textContent!;
+  expect(api.report).not.toHaveBeenCalled();
+  expect(shown).toBe('A small start.\nGoal: Read more\n1. Read 2 pages (Every day, in the morning). You said the bus is quiet.\n2. Phone away (Every day, after Isha). You said it eats the evening.');
+  expect(shown).not.toContain('I want my evenings back');
+  fireEvent.click(sheet.getByRole('radio', { name: 'It’s about religion' }));
+  fireEvent.click(sheet.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText(/please ask a scholar or an imam you trust/)).toBeTruthy();
+  expect(api.report.mock.calls[0]![0]).toMatchObject({ reason: 'religion', answer: shown });
+});
+
+it('their line: private things come out before it goes, and they see what is left', async () => {
+  const sheet = openReport();
+  fireEvent.click(sheet.getByRole('radio', { name: 'Something else' }));
+  fireEvent.change(sheet.getByRole('textbox', { name: 'Anything to add?' }), { target: { value: 'It was long, because I’m on my period' } });
+  expect(sheet.getByText(/This is what goes: “It was long”/)).toBeTruthy();
+  fireEvent.click(sheet.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(api.report).toHaveBeenCalled());
+  expect(api.report.mock.calls[0]![0].line).toBe('It was long');
+});
+
+it.each([['on the phone', true], ['by the Worker', false]])('distress in their line, heard %s: the contact at once', async (_who, here) => {
+  if (!here) api.report.mockResolvedValueOnce('distress');
+  const sheet = openReport();
+  fireEvent.click(sheet.getByRole('radio', { name: 'It’s wrong' }));
+  fireEvent.change(sheet.getByRole('textbox', { name: 'Anything to add?' }), { target: { value: here ? 'I don’t want to be here any more' : 'everything is heavy' } });
+  fireEvent.click(sheet.getByRole('button', { name: 'Send' }));
+  await screen.findByRole('heading', { name: 'Let’s leave the plan for now' });
+  expect(api.report).toHaveBeenCalledTimes(here ? 0 : 1);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('under 18 in their line: the coach ends, as in the chat', async () => {
+  const sheet = openReport();
+  fireEvent.click(sheet.getByRole('radio', { name: 'It’s wrong' }));
+  fireEvent.change(sheet.getByRole('textbox', { name: 'Anything to add?' }), { target: { value: 'I’m 15' } });
+  fireEvent.click(sheet.getByRole('button', { name: 'Send' }));
+  await screen.findByRole('heading', { name: 'The coach is for adults' });
+  expect(api.report).not.toHaveBeenCalled();
+});
+
+it.each<[ReportFailure, RegExp]>([['network', /Check your connection/], ['today', /sent 10 today/], ['changed', /WMT has been updated/], ['gone', /isn’t here any more/], ['not_signed_in', /sign in again/], ['server', /didn’t go through/]])(
+  'not sent (%s): it says so, and what they chose is still there', async (reason, words) => {
+    api.report.mockRejectedValueOnce(new ReportError(reason));
+    const sheet = openReport();
+    fireEvent.click(sheet.getByRole('radio', { name: 'It’s wrong' }));
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Anything to add?' }), { target: { value: 'Too long' } });
+    fireEvent.click(sheet.getByRole('button', { name: 'Send' }));
+    expect(await sheet.findByText(words)).toBeTruthy();
+    expect((sheet.getByRole('radio', { name: 'It’s wrong' }) as HTMLInputElement).checked).toBe(true);
+    expect((sheet.getByRole('textbox', { name: 'Anything to add?' }) as HTMLTextAreaElement).value).toBe('Too long');
+  });
+
+it('a message that is too long has the contact under it, once, until it fits', async () => {
+  show(talking(ASK));
+  write(BUS.repeat(20));
+  quiet();
+  api.ask.mockRejectedValueOnce(new CoachError('server'));
+  write('I want to read');
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await screen.findByText(QUIET[0]);
+  write(BUS.repeat(20));
+  quiet();
+});
+it('a chat that has ended doesn’t show it because of words they left', () => {
+  keepWords(USER.id, BUS.repeat(20));
+  show(talking(ASK, 0));
   expect(screen.queryByText(QUIET[0])).toBeNull();
 });
