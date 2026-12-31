@@ -1,16 +1,21 @@
 # LOAD-STAGING (docs/launch/load-1000-staging.md, level A): 1,000 made-up members on the hosted STAGING project.
 # Started by hand only, in the staging environment, so every run waits for Muheez's approval; and only on the Reviewer's word
-# on the day (#830). Never production. On a pull request it rehearses seed, close and teardown on a throwaway local database.
+# on the day (#830). Never production. On a pull request it rehearses seed, traffic, close and teardown on a throwaway local database.
 name: Load test on staging (level A)
 
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "dry: seed, close and teardown only (no traffic)"
+        description: "dry: seed, close and teardown only. level-a: the same, with 1,000 members opening Today and ticking"
         type: choice
-        options: [dry]
+        options: [dry, level-a]
         default: dry
+      minutes:
+        description: "level-a only: the 1,000 members arrive over this many minutes"
+        type: choice
+        options: ["10", "20"]
+        default: "10"
   pull_request:
     paths:
       - scripts/load/staging/**
@@ -28,7 +33,7 @@ env:
 
 jobs:
   rehearse:
-    name: Rehearse seed, close and teardown on a throwaway local database
+    name: Rehearse seed, traffic, close and teardown on a throwaway local database
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -41,12 +46,19 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Start Postgres and apply supabase/migrations
         run: supabase db start
-      - name: Seed, close only the made-up Space, tear down, and check nothing else changed
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: The database driver, outside the checkout
+        run: |
+          npm install --prefix "$RUNNER_TEMP/load" --ignore-scripts --no-audit --no-fund pg@8.16.3
+          echo "NODE_PATH=$RUNNER_TEMP/load/node_modules" >> "$GITHUB_ENV"
+      - name: Seed, traffic, close only the made-up Space, tear down, and check nothing else changed
         run: bash scripts/load/staging/rehearse.sh "$DB_URL"
 
   dry:
-    name: Seed, close and tear down on staging (no traffic)
-    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'dry'
+    name: "On staging: ${{ inputs.stage }}"
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 45
@@ -63,6 +75,15 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
+      - uses: actions/setup-node@v4
+        if: inputs.stage == 'level-a'
+        with:
+          node-version-file: .nvmrc
+      - name: The database driver, outside the checkout
+        if: inputs.stage == 'level-a'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/load" --ignore-scripts --no-audit --no-fund pg@8.16.3
+          echo "NODE_PATH=$RUNNER_TEMP/load/node_modules" >> "$GITHUB_ENV"
       - name: Database address (session pooler)
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -74,6 +95,12 @@ jobs:
         run: PGOPTIONS='-c statement_timeout=60s -c lock_timeout=2s' psql "$DB_URL" -X -q -v run="$RUN_TAG" -f scripts/load/staging/seed.sql
       - name: Guard, during
         run: psql "$DB_URL" -X -q -v phase=during -f scripts/load/staging/guard.sql
+      - name: 1,000 members open Today and tick (stops itself on the plan's limits)
+        if: inputs.stage == 'level-a'
+        env:
+          MINUTES: ${{ inputs.minutes }}
+          LOAD_POOL: "15"
+        run: node scripts/load/staging/traffic.cjs
       - name: The close, for the made-up Space only
         run: PGOPTIONS='-c statement_timeout=60s -c lock_timeout=2s' psql "$DB_URL" -X -q -v run="$RUN_TAG" -f scripts/load/staging/close.sql
       - name: Teardown (always), and the size after
