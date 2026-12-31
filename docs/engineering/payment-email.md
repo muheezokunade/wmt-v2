@@ -27,9 +27,9 @@ Nothing of it runs inside a payment: no trigger, and no payment function was cha
 | Where | Name | What |
 |---|---|---|
 | GitHub environment secret | `BREVO_API_KEY` | A Brevo **API** key (not the SMTP key the sign-in codes use). No key, no email. |
-| GitHub environment variable | `PAYMENT_EMAIL_SEND` | `true` to send. Anything else is off: the Worker doesn't even ask. |
-| GitHub environment variable | `PAYMENT_EMAIL_FROM` | `info@wemovetomorrow.com`. It must be on a domain Brevo has checked. Printed in public logs. |
-| GitHub environment variable | `PAYMENT_EMAIL_REPLY_TO` | `info@wemovetomorrow.com`: where replies go. Printed in public logs, so never a personal address. |
+| GitHub environment variable | `PAYMENT_EMAIL_SEND` | Production: on when empty, `false` turns it off (the go-live step fills it in). Staging: `true` to send, anything else is off. Off, the Worker doesn't even ask. |
+| GitHub environment variable | `PAYMENT_EMAIL_FROM` | `info@wemovetomorrow.com`, also when empty on production. It must be on a domain Brevo has checked. Printed in public logs. |
+| GitHub environment variable | `PAYMENT_EMAIL_REPLY_TO` | `info@wemovetomorrow.com`, also when empty on production: where replies go. Printed in public logs, so never a personal address. |
 | GitHub environment variable | `PAYMENT_EMAIL_DAILY` | How many a day (100 if empty). The rest wait for the next day, oldest first. Brevo's 300 a day are shared with the sign-in codes. |
 | Staging secret | `PAYMENT_EMAIL_ONLY` | The one address staging may email. Without it staging sends nothing. |
 | Database flag | `payment_email` | The quick switch. |
@@ -41,7 +41,7 @@ In Brevo, **blocking of unknown IP addresses must be off for API keys** (Securit
 
 1. The database update `20270222997595` (it comes off).
 2. The app's release, so `/email/payment-sky.jpg` and `/email/payment-logo.png` are on app.wemovetomorrow.com.
-3. The secret and the variables above.
+3. The secret. The variables above only if they should differ from what the step fills in.
 4. Go live, step **notify**, with **send ticked** (unticked, it would stop everyone's notifications).
 5. Go live, step **oneoff**: `payment-email-on.private.sql`. The step first checks that both pictures answer, as pictures, on our own address, and stops if they don't. It prints how many are due an email. Then `payment-email-check.private.sql` to see them go: 2 a minute.
 
