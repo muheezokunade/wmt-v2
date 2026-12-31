@@ -39,7 +39,7 @@ create function pg_temp.as_postgres() returns void language plpgsql as $$ begin 
 create function pg_temp.send(u text, p_turn text, p_session uuid default null, p_text text default 'I want to read more', p_goals uuid[] default '{}', p_reserve bigint default 100000, p_space text default '1')
 returns jsonb language sql as $$
   select public.coach_turn_begin(('c0ac0000-0000-4000-8000-0000000000e' || u)::uuid, ('c0ac0000-0000-4000-8000-0000000000a' || p_space)::uuid, p_session,
-    ('c0ac0000-0000-4000-9000-00000000' || p_turn)::uuid, date_trunc('month', now())::date, '{Study}', p_goals, p_text, 'pretend', p_reserve) $$;
+    ('c0ac0000-0000-4000-9000-00000000' || p_turn)::uuid, date_trunc('month', now() at time zone 'Africa/Lagos')::date, '{Study}', p_goals, p_text, 'pretend', p_reserve) $$;
 create function pg_temp.answer(p jsonb, p_turn text, p_reply jsonb default '{"kind":"ask","say":"When are you free?","choices":[]}', p_cost bigint default 5000)
 returns jsonb language sql as $$
   select public.coach_turn_end((p ->> 'call')::uuid, ('c0ac0000-0000-4000-9000-00000000' || p_turn)::uuid, p_reply, p_cost, case when p_reply is null then 'failed' else 'ok' end) $$;
