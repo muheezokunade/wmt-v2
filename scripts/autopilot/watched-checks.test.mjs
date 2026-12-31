@@ -31,14 +31,14 @@ let dir;
 afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); dir = undefined; });
 
 /** Runs the reporter on a made-up run of A-06 whose one job was cancelled, with GitHub's note on that job. */
-function report(note, notesStatus = 200) {
+function report(note, notesStatus = 200, runName = 'A-06 capacity') {
   dir = mkdtempSync(join(tmpdir(), 'ap06-hung-'));
   const repo = 'muheezokunade/wmt-v2';
   const url = `https://github.com/${repo}/actions/runs/700`;
   const job = { id: 701, name: 'sample (production)', completed_at: '2026-12-29T14:01:01Z', conclusion: 'cancelled', html_url: `${url}/job/701`,
     steps: [{ name: 'Set up job', number: 1, conclusion: 'success' }, { name: 'Run actions/checkout@v4', number: 2, conclusion: 'cancelled' }] };
-  writeFileSync(join(dir, 'event.json'), JSON.stringify({ repository: { full_name: repo }, workflow_run: {
-    name: 'A-06 capacity', id: 700, run_attempt: 1, event: 'schedule', head_branch: 'main', head_repository: { full_name: repo },
+  writeFileSync(join(dir, 'event.json'), JSON.stringify({ repository: { full_name: repo }, workflow: { name: 'A-06 capacity' }, workflow_run: {
+    name: runName, id: 700, run_attempt: 1, event: 'schedule', head_branch: 'main', head_repository: { full_name: repo },
     conclusion: 'cancelled', updated_at: '2026-12-29T14:01:02Z', html_url: url } }));
   writeFileSync(join(dir, 'api.mjs'), `
     import { writeFileSync } from 'node:fs';
@@ -73,4 +73,11 @@ it('AP-06: when GitHub will not say why it was cancelled, the reporter itself fa
 
 it('AP-06: the reporter may read those notes', () => {
   expect(listener).toMatch(/^permissions:\n(?: {2}.+\n)* {2}checks: read\b/m);
+});
+
+it('AP-06: a workflow whose runs have their own names is still known by its own name', () => {
+  const { status, stderr, issue } = report('The job has exceeded the maximum execution time of 5m0s', 200, 'A-06 capacity: by hand');
+  expect(stderr).toBe('');
+  expect(status).toBe(0);
+  expect(issue.title).toBe('[check] A-06 capacity / sample (production)');
 });

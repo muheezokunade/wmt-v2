@@ -162,6 +162,18 @@ if [ -n "${ARCHIVE_TARGET:-}" ] && [ -f "$legacy" ] &&
   echo "Backporting fixture-only cancellation assertions for legacy test 44"
   patch --batch --fuzz=0 "$legacy" < "$repo/scripts/backup/legacy-cancellation.patch"
 fi
+# The tests come from the backup's own commit, which can be ahead of the updates the project had been given. The tests for
+# those updates then fail. That's said here so nobody looks for a fault in the app; the result stays what the tests say.
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  behind=$(behind_by "$dump/manifest.txt")
+  if [ -z "$behind" ]; then
+    echo "This backup doesn't say which updates it had."
+  elif [ "$behind" -gt 0 ]; then
+    echo "::warning::This backup is $behind update(s) behind its tests: it was taken before they were released. Tests of those updates fail."
+  else
+    echo 'This backup has every update its tests expect.'
+  fi
+fi
 # A staging backup carries staging's lighter job schedules (scripts/staging/light-cron.sql), which
 # fail 10_day_engine test 48 (#619, 20 Dec: the Sunday test missed this step). The restored copy is
 # complete and checked by now, so only the test phase uses the migrations' schedules. A production
