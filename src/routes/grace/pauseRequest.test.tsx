@@ -246,7 +246,63 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
   });
 });
 
+/** PAUSE-FIND: who the box shows, and choosing one by typing. */
+const found = () => within(screen.getByRole('list', { name: 'Members found' })).getAllByRole('button').map((b) => b.textContent);
+const choose = async (user: ReturnType<typeof userEvent.setup>, letters: string, name: RegExp) => {
+  await user.type(await screen.findByLabelText('Find a member'), letters);
+  await user.click(screen.getByRole('button', { name }));
+};
+
 describe('Pause requests for admins (PAUSE-REQUEST)', () => {
+  it('PAUSE-FIND-UI-1: by keyboard alone: find two alike, change your mind, and the one shown is the one paused', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
+    const row = (user_id: string, first_name: string, family_name: string | null) => ({ user_id, first_name, family_name, email: null, joined_at: '2026-12-01T10:00:00Z' });
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [row('a1', 'Aisha', 'Noor'), row('a2', 'Aisha', 'Sabr'), row('b1', 'Bilal', 'Noor')]);
+    for (const id of ['a1', 'a2']) view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, id), { today: 0, yesterday: 0 });
+    (await screen.findByLabelText('Find a member')).focus();
+    await user.keyboard('ais');
+    expect(screen.getByText('2 members').getAttribute('role')).toBe('status');
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe('Aisha · Noor · joined Dec 2026');
+    await user.keyboard('{Enter}');
+    // Shown in place of the box, and the keyboard is on the way to change them.
+    const chosen = within(screen.getByRole('group', { name: 'Member' }));
+    expect(chosen.getByText('Aisha · Noor · joined Dec 2026')).toBeTruthy();
+    expect(screen.queryByLabelText('Find a member')).toBeNull();
+    expect(document.activeElement).toBe(chosen.getByRole('button', { name: 'Change' }));
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByLabelText('Find a member'));
+    await user.keyboard('aisha sabr');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Aisha · Sabr · joined Dec 2026')).toBeTruthy();
+    await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: in hospital this week.');
+    await user.click(screen.getByRole('button', { name: 'Pause them' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, pause Aisha' }));
+    await waitFor(() => expect(pauses.adminCreatePause).toHaveBeenCalledWith(expect.objectContaining({ memberId: 'a2' })));
+    // Done: nobody is chosen, and the message is there to read.
+    expect(await screen.findByText(/^Aisha · Sabr: paused/)).toBeTruthy();
+    expect(screen.getByLabelText('Find a member')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Pause them' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('PAUSE-FIND-UI-2: nobody found and more than eight each say so', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), Array.from({ length: 11 }, (_, i) => ({ user_id: `m${i}`, first_name: `Musa${i}`, family_name: 'Noor' })));
+    const box = await screen.findByLabelText('Find a member');
+    await user.type(box, 'xyz');
+    expect(screen.getByText(/^Nobody by that name\./)).toBeTruthy();
+    await user.clear(box);
+    await user.type(box, 'mus');
+    expect(found()).toHaveLength(8);
+    await user.click(screen.getByRole('button', { name: 'Show 3 more' }));
+    expect(found()).toHaveLength(11);
+  });
+
   it('PAUSE-FOLLOWUPS-UI-4: "Pause a member" tells two members with one first name apart', async () => {
     const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
@@ -254,10 +310,13 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [
       row('a1', 'Noor'), row('a2', 'Sabr'), row('a3', 'Sabr'), row('a4', null), row('a5', 'Falah', { membership_status: 'left' }),
     ]);
-    const list = await screen.findByLabelText('Member');
+    // PAUSE-FIND: nobody is listed until something is typed; who has left isn't found.
+    const box = await screen.findByLabelText('Find a member');
+    expect(screen.queryByRole('list', { name: 'Members found' })).toBeNull();
+    await userEvent.type(box, 'ais');
     // c599: every name with a near match shows what tells it apart, not only identical ones.
-    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Choose a member', 'Aisha · Noor · a1@example.test', 'Aisha · Sabr · a2@example.test', 'Aisha · Sabr · a3@example.test', 'Aisha · no family · a4@example.test',
+    expect(found()).toEqual([
+      'Aisha · Noor · a1@example.test', 'Aisha · Sabr · a2@example.test', 'Aisha · Sabr · a3@example.test', 'Aisha · no family · a4@example.test',
     ]);
   });
 
@@ -274,11 +333,13 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
       { user_id: 'b1', first_name: 'Bilal', family_name: 'Noor', role: 'member', joined_at: '2026-12-01T10:00:00Z', email: null },
     ]);
     view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'z1'), { today: 0, yesterday: 0 });
-    const list = await screen.findByLabelText('Member');
-    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Choose a member', 'Zainab · Sabr · joined Nov 2026', 'Zaynab · Sabr · joined Dec 2026', 'Bilal · Noor',
-    ]);
-    await user.selectOptions(list, 'z1');
+    const box = await screen.findByLabelText('Find a member');
+    await user.type(box, 'bil');
+    expect(found()).toEqual(['Bilal · Noor']);
+    await user.clear(box);
+    await user.type(box, 'Zainab');
+    expect(found()).toEqual(['Zainab · Sabr · joined Nov 2026', 'Zaynab · Sabr · joined Dec 2026']);
+    await user.click(screen.getByRole('button', { name: 'Zainab · Sabr · joined Nov 2026' }));
     await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: in hospital this week.');
     await user.click(screen.getByRole('button', { name: 'Pause them' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Pause Zainab?' }));
@@ -300,7 +361,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
       { user_id: 'z1', first_name: 'Zainab', family_name: 'Sabr', role: 'member', joined_at: '2026-11-03T10:00:00Z', email: null, gender: 'sister' },
     ]);
     view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'z1'), { today: 0, yesterday: 0 });
-    await user.selectOptions(await screen.findByLabelText('Member'), 'z1');
+    await choose(user, 'zai', /^Zainab/);
     await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: in hospital this week.');
     await user.click(screen.getByRole('button', { name: 'Pause them' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Pause Zainab?' }));
@@ -356,7 +417,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [{ user_id: 'u3', first_name: 'Bilal' }]);
     view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'u3'), { today: 0, yesterday: 0 });
-    await user.selectOptions(await screen.findByLabelText('Member'), 'u3');
+    await choose(user, 'bil', /^Bilal/);
     await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: his phone was stolen.');
     await user.click(screen.getByRole('button', { name: 'Pause them' }));
     // END-PAUSE (c591): nothing is saved until the check is answered.
@@ -375,7 +436,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [{ user_id: 'u3', first_name: 'Bilal', family_name: 'Sabr' }]);
     view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'u3'), { today: 7, yesterday: 9 });
-    await user.selectOptions(await screen.findByLabelText('Member'), 'u3');
+    await choose(user, 'bil', /^Bilal/);
     await user.selectOptions(screen.getByLabelText('For'), '5');
     await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: his phone was stolen.');
     await user.click(screen.getByRole('button', { name: 'Pause them' }));
@@ -385,7 +446,9 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     expect(sheet.getByText(/The app won’t count their five daily prayers on those days either\./)).toBeTruthy();
     await user.click(sheet.getByRole('button', { name: 'Choose someone else' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect((screen.getByLabelText('Member') as HTMLSelectElement).value).toBe('');
+    const box = screen.getByLabelText('Find a member') as HTMLInputElement;
+    expect(box.value).toBe('');
+    expect(document.activeElement).toBe(box);
     expect((screen.getByLabelText('For') as HTMLSelectElement).value).toBe('5');
     expect((screen.getByLabelText(/^Reason/) as HTMLTextAreaElement).value).toBe('Raised on WhatsApp: his phone was stolen.');
     expect(pauses.adminCreatePause).not.toHaveBeenCalled();
@@ -455,7 +518,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'u3'), { today: 0, yesterday: 0 });
     const card = within(await screen.findByRole('region', { name: 'Pause a member' }));
     expect(card.getByText(`For an emergency raised another way, like on WhatsApp. It pauses all their actions${at === LAST_MINUTE ? ' and moves their fee' : ''}. ${pauses.PRAYERS_TOO_ADMIN}`)).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText('Member'), 'u3');
+    await choose(user, 'bil', /^Bilal/);
     await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: his phone was stolen.');
     await user.click(screen.getByRole('button', { name: 'Pause them' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Pause Bilal?' }));

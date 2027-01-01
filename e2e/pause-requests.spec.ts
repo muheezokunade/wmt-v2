@@ -60,6 +60,25 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `pause-requests-admin-${look}`, 'Requests');
     await noAxeFailures(page, 'pause requests for admins');
 
+    // PAUSE-FIND: a few letters find them, by keyboard alone, and nothing stands out past the card.
+    await page.goto('/dev/you/pause-requests?find');
+    const card = page.getByRole('region', { name: 'Pause a member' });
+    await card.getByLabel('Find a member').focus();
+    await page.keyboard.type('zainab');
+    await expect(card.getByRole('status')).toHaveText('2 members');
+    await expect(card.getByRole('list', { name: 'Members found' }).getByRole('button')).toHaveText(['Zainab · Sabr · joined Dec 2026', 'Zaynab · Al-Noor · joined Nov 2026']);
+    await checkScreen(page, testInfo, seen, `pause-find-${look}`, 'Requests');
+    await noAxeFailures(page, 'finding a member');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(card.getByRole('group', { name: 'Member' })).toContainText('Zaynab · Al-Noor · joined Nov 2026');
+    await expect(card.getByRole('button', { name: 'Change' })).toBeFocused();
+    const [edge, field] = await Promise.all([card.boundingBox(), card.getByLabel('Starts').boundingBox()]);
+    expect(field!.x + field!.width).toBeLessThanOrEqual(edge!.x + edge!.width);
+    await checkScreen(page, testInfo, seen, `pause-chosen-${look}`, 'Requests');
+    await noAxeFailures(page, 'a member chosen');
+
     await page.goto('/dev/you?admin');
     await expect(page.getByRole('link', { name: /^Admin tools/ })).toContainText('9 waiting'); // the queues are on the admin home, and two members with no buddy (790000)
 

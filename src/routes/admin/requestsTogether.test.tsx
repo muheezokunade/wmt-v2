@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { adminActionRequestsKey } from '../../lib/actionRequests';
+import { adminMembersKey } from '../../lib/adminMembers';
 import { adminPauseRequestsKey } from '../../lib/pauseRequests';
 import { TEST_SPACE, renderApp } from '../../test/renderApp';
 
@@ -26,10 +27,24 @@ describe('Requests on a slow line', () => {
     await new Promise((done) => setTimeout(done, 50));
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Pause a member' })).toBeNull();
-    expect(screen.queryByLabelText('Member')).toBeNull();
+    expect(screen.queryByLabelText('Find a member')).toBeNull();
     view.queryClient.setQueryData(adminActionRequestsKey(TEST_SPACE.id), []);
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
-    expect(screen.getByLabelText('Member')).toBeTruthy();
+    expect(screen.getByLabelText('Find a member')).toBeTruthy();
+  });
+
+  it('PAUSE-FIND-UI-3: members still loading, or not loaded, never read as nobody by that name', async () => {
+    const view = renderApp('/admin/requests', ADMIN);
+    await screen.findByText('Loading requests');
+    act(() => {
+      view.queryClient.setQueryData(adminPauseRequestsKey(TEST_SPACE.id), []);
+      view.queryClient.setQueryData(adminActionRequestsKey(TEST_SPACE.id), []);
+    });
+    fireEvent.change(await screen.findByLabelText('Find a member', {}, { timeout: 5000 }), { target: { value: 'ais' } });
+    expect(screen.getByText('Loading the members…')).toBeTruthy();
+    act(() => view.queryClient.getQueryCache().find({ queryKey: adminMembersKey(TEST_SPACE.id) })!.setState({ status: 'error', error: new Error('no answer'), fetchStatus: 'idle' }));
+    expect(await screen.findByText(/We couldn't load the members/)).toBeTruthy();
+    expect(screen.queryByText(/Nobody by that name/)).toBeNull();
   });
 
   it('"Try again" on one list keeps the other, and what was typed', async () => {
