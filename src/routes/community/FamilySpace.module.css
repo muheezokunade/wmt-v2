@@ -30,6 +30,8 @@
 .bubble { min-width: min(100%, 11rem); max-width: calc(100% - 56px); display: grid; justify-items: start; gap: 4px; padding: 10px 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: 16px 16px 16px 4px; background: var(--look-post, var(--surface)); }
 .mine { justify-content: flex-end; }
 .mine .bubble { border-color: transparent; border-radius: 16px 16px 4px 16px; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); }
+/* My bubble is the other way round (dark by day, light by night), so a voice note in it takes the bubble's own ink. */
+.mine .bubble { --label-quran: var(--look-primary-ink, var(--surface)); --tint-quran: color-mix(in srgb, var(--look-primary-ink, var(--surface)) 12%, transparent); }
 .promptRow { display: grid; }
 .prompt { display: grid; gap: 4px; padding: 10px 14px; border-radius: 16px; background: var(--look-tag-dua-bg, var(--tint-quran)); color: var(--look-tag-dua-fg, var(--label-quran)); }
 .postHead { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: .8125rem; line-height: 1.125rem; }

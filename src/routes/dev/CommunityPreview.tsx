@@ -148,7 +148,6 @@ export function Component() {
             { what: 'comment', id: 'c9', body: 'A made-up comment.', author: 'Tunde', anonymous: false, family: null, hidden_at: '2026-12-21T10:00:00Z', can_show: true },
             { what: 'family', id: 'f9', body: '', author: 'Yusuf', anonymous: false, family: 'Ihsan', hidden_at: '2026-12-20T10:00:00Z', can_show: false },
           ] : []}
-          play={async () => undefined}
           write={write}
           base={base}
         />

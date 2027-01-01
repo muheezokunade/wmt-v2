@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Sheet, VoiceNote } from '../../components/ui';
+import { Button, Sheet } from '../../components/ui';
+import { VoiceNoteFile } from '../../components/VoiceNoteFile';
 import { initials } from '../../lib/families';
 import type { FamilyPost } from '../../lib/familySpace';
 import type { HideDo } from '../../lib/community';
@@ -8,7 +9,7 @@ import { HIDDEN_WORDS, hideWords, useHiding } from '../feed/useHiding';
 import s from './FamilySpace.module.css';
 
 /** The family chat, oldest first. HIDE: someone else's message has ··· to report it, and for an admin to hide it. */
-export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onPlay, onReport, onModerate }: {
+export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onReport, onModerate }: {
   posts: FamilyPost[];
   me: string;
   names: Map<string, string>;
@@ -16,7 +17,6 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onPlay,
   zone?: string;
   /** Owners and admins. A moderator hides a family's message from the queue, once it's reported. */
   canHide: boolean;
-  onPlay: (fileId: string) => void;
   onReport: (id: string, reason: string) => Promise<void>;
   onModerate: (id: string, act: HideDo) => Promise<void>;
 }) {
@@ -71,7 +71,7 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onPlay,
                     {p.hidden_at && <strong className={s.postBody}>{HIDDEN_WORDS}</strong>}
                     {p.body && <span className={s.postBody}>{p.body}</span>}
                     {p.voice_file_id && !p.hidden_at && (
-                      <VoiceNote from={mine ? 'you' : from === 'Former member' ? 'your family' : from} seconds={p.voice?.duration_seconds ?? 30} onPlay={() => onPlay(p.voice_file_id as string)} />
+                      <VoiceNoteFile id={p.voice_file_id} label={`${mine ? 'your' : `${from}’s`} voice note, ${formatTimeIn(at, zone)}`} seconds={p.voice?.duration_seconds} />
                     )}
                   </div>
                   {p.kind !== 'prompt' && !mine && (

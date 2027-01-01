@@ -1,6 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
-import { LoadError, ScreenSkeleton, VoiceNote } from '../../components/ui';
+import { LoadError, ScreenSkeleton } from '../../components/ui';
+import { VoiceNoteFile } from '../../components/VoiceNoteFile';
 import { useQuery } from '@tanstack/react-query';
 import { fileLink } from '../../lib/files';
 import { MOODS, sharedLine, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
@@ -74,19 +75,8 @@ export function PastEntries({ spaceId, userId, today }: { spaceId: string; userI
 }
 
 function Entry({ entry: e }: { entry: PastEntry }) {
-  const [playError, setPlayError] = useState(false);
   const mood = MOODS.find((m) => m.value === e.mood)?.label;
   const shared = sharedLine(e.share_with ?? []);
-
-  async function play() {
-    if (!e.voice_file_id) return;
-    setPlayError(false);
-    try {
-      await new Audio(await fileLink(e.voice_file_id)).play();
-    } catch {
-      setPlayError(true);
-    }
-  }
 
   return (
     <li className={s.entry}>
@@ -104,12 +94,7 @@ function Entry({ entry: e }: { entry: PastEntry }) {
       {(e.image_file_ids?.length ?? 0) > 0 && <EntryImages ids={e.image_file_ids!} />}
       {e.voice_file_id && (
         <div className={s.entryVoice}>
-          <VoiceNote from="you" seconds={e.voice?.duration_seconds ?? 60} onPlay={() => void play()} />
-          {playError && (
-            <p className={s.error} role="alert">
-              This voice note won&apos;t play right now. Check your connection and try again.
-            </p>
-          )}
+          <VoiceNoteFile id={e.voice_file_id} label={`your voice note from ${dayLabel(e.day)}`} seconds={e.voice?.duration_seconds} errorClass={s.error} />
         </div>
       )}
       <p className={s.entryShare}>{shared ? `Shared with ${shared}` : 'Private'}</p>

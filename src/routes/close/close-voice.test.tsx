@@ -10,10 +10,10 @@ import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 // Bug 4 (6 Dec): a note recorded but not sent with the recorder's own Send was dropped by Close my day.
 const state = vi.hoisted(() => ({ value: { recording: false, unsent: null as null | { blob: Blob; seconds: number } } }));
 vi.mock('../../components/VoiceRecorder', () => ({
-  VoiceRecorder: ({ onState, sendError }: { onState?: (s: typeof state.value) => void; sendError?: string | null }) => {
+  VoiceRecorder: ({ onState, onSend, sendError }: { onSend?: (note: { blob: Blob; seconds: number; type: string }) => Promise<void>; onState?: (s: typeof state.value) => void; sendError?: string | null }) => {
     useEffect(() => { onState?.(state.value); }, [onState]);
     // Like the real recorder: its error shows only with a recorded note.
-    return <div>{sendError && state.value.unsent && <p role="alert">{sendError}</p>}</div>;
+    return <div><button type="button" onClick={() => void onSend?.({ blob: new Blob(['x']), seconds: 240, type: 'audio/webm' }).catch(() => undefined)}>Send</button>{sendError && state.value.unsent && <p role="alert">{sendError}</p>}</div>;
   },
 }));
 vi.mock('../../lib/files', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/files')>()), uploadFile: vi.fn() }));
@@ -68,4 +68,37 @@ it('while still recording, it asks to stop first', async () => {
   await user.click(await screen.findByRole('radio', { name: /Speak it|Record/ }));
   await user.click(screen.getByRole('button', { name: 'Close my day' }));
   expect((await screen.findByRole('alert')).textContent).toBe('Stop your recording first, then close your day.');
+});
+
+// Claude 8, 30 Dec: closing while the note was still going up saved the day without it, and said thank you.
+it('Close my day waits for a note that is still being sent, and it goes once', async () => {
+  const user = userEvent.setup();
+  state.value = { recording: false, unsent: null };
+  let arrive: (file: files.StoredFile) => void = () => {};
+  vi.mocked(files.uploadFile).mockImplementation(() => new Promise((done) => { arrive = done; }));
+  vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: 1, offline: false, refused: 0 });
+  open();
+  await user.click(await screen.findByRole('radio', { name: /Record/ }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  await user.click(screen.getByRole('button', { name: 'Close my day' }));
+  expect(journal.flushEntries).not.toHaveBeenCalled();
+  expect(journal.pendingEntries(TEST_USER.id)).toHaveLength(0);
+  arrive({ id: 'voice-9', kind: 'journal_note', mime: 'audio/webm', size_bytes: 1, duration_seconds: 240, created_at: '' });
+  expect(await screen.findByText('Jazaakumullahu khayran for showing up today.')).toBeTruthy();
+  expect(files.uploadFile).toHaveBeenCalledTimes(1);
+  expect(journal.pendingEntries(TEST_USER.id)[0]?.voice_file_id).toBe('voice-9');
+});
+
+it('if a note on its way fails, the day stays open', async () => {
+  const user = userEvent.setup();
+  state.value = { recording: false, unsent: null };
+  let lose: (why: Error) => void = () => {};
+  vi.mocked(files.uploadFile).mockImplementation(() => new Promise((_done, fail) => { lose = fail; }));
+  open();
+  await user.click(await screen.findByRole('radio', { name: /Record/ }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  await user.click(screen.getByRole('button', { name: 'Close my day' }));
+  lose(new files.FileError('network'));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/your day isn't closed yet/);
+  expect(journal.flushEntries).not.toHaveBeenCalled();
 });
