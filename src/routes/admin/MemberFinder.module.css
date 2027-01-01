@@ -1,4 +1,4 @@
-/* PAUSE-FIND: the box, who it finds, and the one chosen. */
+/* FIND-MEMBER: the box, who it finds, and the one chosen. */
 .said { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 .said:empty { display: none; }
 .list { margin: 8px 0 0; padding: 0; list-style: none; border: 1px solid var(--field-border); border-radius: var(--radius-button); overflow: hidden; }

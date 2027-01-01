@@ -3,9 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, Sheet } from '../../components/ui';
 import { adminName, createFamily, familyMessage, familyName, familyTitle, type Family, type FamilyMember } from '../../lib/families';
 import { FAMILY_SIZE, mixed, nextOnes, pairTogether, placeTogether, roomIn, suggestPairs, unpairedAfter, waiting, type Who } from '../../lib/placeTogether';
+import { findMembers } from '../../lib/findMembers';
 import s from './Admin.module.css';
 
 const NEW = 'new';
+/** A list this short is read at a glance, so it has no box to find someone in. */
+const FEW = 8;
 type Data = { families: Family[]; unassigned: FamilyMember[] };
 const people = (n: number) => (n === 1 ? '1 member' : `${n} members`);
 
@@ -43,6 +46,7 @@ export function PlaceMembers({ spaceId, members, families }: { spaceId: string; 
 function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; members: FamilyMember[]; families: Family[]; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [who, setWho] = useState<Who>('all');
+  const [find, setFind] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [into, setInto] = useState(NEW);
   const [name, setName] = useState('');
@@ -58,7 +62,11 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
   const room = family ? roomIn(family) : FAMILY_SIZE;
   // Someone another admin has placed since isn't in the list any more, so they aren't counted either.
   const chosen = picked.filter((id) => members.some((m) => m.userId === id));
-  const shown = waiting(members, who);
+  // FIND-MEMBER: while a name is typed, who it finds, then everyone else already ticked, so nobody ticked is out of sight.
+  const listed = waiting(members, who);
+  const looking = find.trim() !== '';
+  const found = looking ? findMembers(find, listed.map((m) => ({ m, name: adminName(m) }))).map((x) => x.m) : listed;
+  const shown = looking ? [...found, ...members.filter((m) => chosen.includes(m.userId) && !found.includes(m))] : listed;
   const count = (g: Who) => toPlace(waiting(members, g));
   const unnamed = into === NEW && name.trim().length < 2;
   const over = chosen.length - room;
@@ -97,6 +105,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
     await reload();
     setStep(null);
     setPicked([]);
+    setFind('');
     setName('');
     setInto(out.problem ? target : NEW);
     setNote([`${people(out.done)} placed.`, out.taken ? `${people(out.taken)} already had a family.` : ''].filter(Boolean).join(' '));
@@ -141,11 +150,20 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
             ))}
           </ChipGroup>
           <div className={s.cardActs}>
-            <Button variant="secondary" disabled={busy || nextOnes(members, who, room).length === 0} onClick={() => setPicked(nextOnes(members, who, room))}>
+            <Button variant="secondary" disabled={busy || nextOnes(members, who, room).length === 0} onClick={() => { setFind(''); setPicked(nextOnes(members, who, room)); }}>
               Choose the next {Math.max(1, nextOnes(members, who, room).length)}
             </Button>
             {chosen.length > 0 && <Button variant="secondary" disabled={busy} onClick={() => setPicked([])}>Clear</Button>}
           </div>
+          {(looking || members.length > FEW) && (
+            <>
+              <label className={s.label} htmlFor="place-find">Find a member</label>
+              <input id="place-find" className={s.input} value={find} disabled={busy} placeholder="Type a few letters of their name" autoComplete="off" autoCorrect="off"
+                autoCapitalize="off" spellCheck={false} aria-describedby="place-found" onChange={(e) => setFind(e.target.value)} />
+              <p className={s.hint} id="place-found" role="status">{!looking ? '' : [found.length ? `${people(found.length)} found.` : 'Nobody by that name in this list.',
+                shown.length > found.length ? 'Those you’ve ticked stay below.' : ''].filter(Boolean).join(' ')}</p>
+            </>
+          )}
           <ul className={s.pickList} aria-label="Members with no family yet">
             {shown.map((m) => (
               <li key={m.userId}>

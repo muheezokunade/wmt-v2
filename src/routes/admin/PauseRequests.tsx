@@ -4,8 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../components/ui';
 import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
-import { memberOption, useAdminMembers, type AdminMember } from '../../lib/adminMembers';
-import { memberDetails, similarLine, similarNames, tellApart } from '../../lib/nearNames';
+import { memberOption, useAdminMembers } from '../../lib/adminMembers';
+import { memberDetails, similarLine } from '../../lib/nearNames';
+import { toFind } from '../../lib/findMembers';
 import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
@@ -169,13 +170,6 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
   );
 }
 
-/** c599: in "Find a member", what tells apart every name that has a near match, not only identical ones. */
-function choiceLabel(m: AdminMember, all: AdminMember[]): string {
-  const label = memberOption(m, all);
-  const apart = tellApart(m);
-  return apart && similarNames(m, all).length > 0 && !label.endsWith(apart) ? `${label} · ${apart}` : label;
-}
-
 /** An emergency raised on WhatsApp: pause a member's whole day directly, from today, with a reason. */
 function PauseAMember() {
   const space = useSpace();
@@ -184,7 +178,7 @@ function PauseAMember() {
   const today = isoDate(new Date());
   const sample = previewParam('confirm') !== null;
   const [member, setMember] = useState(() => (sample ? members.data?.[0]?.user_id ?? '' : ''));
-  // PAUSE-FIND: choosing someone else, so the box takes the keyboard.
+  // FIND-MEMBER: back from the check to choose someone else, so the box takes the keyboard.
   const [again, setAgain] = useState(false);
   const [start, setStart] = useState(today);
   const [days, setDays] = useState(3);
@@ -195,7 +189,7 @@ function PauseAMember() {
   // END-PAUSE: the member's name, family and dates once more before anything is saved.
   const [confirming, setConfirming] = useState(sample);
   const end = addDays(start || today, days - 1);
-  const choices = (members.data ?? []).filter((m) => m.membership_status !== 'left' && m.membership_status !== 'removed');
+  const people = (members.data ?? []).filter((m) => m.membership_status !== 'left' && m.membership_status !== 'removed').map((m) => toFind(m, members.data ?? []));
   const chosen = members.data?.find((m) => m.user_id === member);
   // END-PAUSE (c591): what they ticked today and yesterday, the best sign of a wrong name. Asked when the sheet opens.
   const ticks = useMemberTicks(space.id, confirming ? member || null : null);
@@ -237,9 +231,8 @@ function PauseAMember() {
     <section className={s.detail} style={{ marginTop: 12 }} aria-labelledby="pause-member-title">
       <p className={s.detailTitle} id="pause-member-title">Pause a member</p>
       <p className={s.detailLine}>For an emergency raised another way, like on WhatsApp. It pauses all their actions{pauseMovesFee() && ' and moves their fee'}. {PRAYERS_TOO_ADMIN}</p>
-      {/* PAUSE-FIND: a few letters find them, instead of one long list. Who may be chosen is the same. */}
-      <MemberFinder id="pause-member" members={choices} read={members} chosen={chosen} label={(m) => choiceLabel(m, members.data ?? [])}
-        refocus={again} onChoose={(id) => { setMember(id); setAgain(false); }} onChange={() => { setMember(''); setAgain(true); }} />
+      <MemberFinder id="pause-member" people={people} read={members} chosen={people.find((p) => p.id === member)} refocus={again}
+        onChoose={(id) => { setMember(id); setAgain(false); }} />
       <label className={s.label} htmlFor="pause-member-start">Starts</label>
       <input id="pause-member-start" className={s.input} type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
       <label className={s.label} htmlFor="pause-member-days">For</label>

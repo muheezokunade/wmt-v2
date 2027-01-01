@@ -33,7 +33,7 @@ describe('Requests on a slow line', () => {
     expect(screen.getByLabelText('Find a member')).toBeTruthy();
   });
 
-  it('PAUSE-FIND-UI-3: members still loading, or not loaded, never read as nobody by that name', async () => {
+  it('FIND-MEMBER-UI-3: members still loading, or not loaded, never read as nobody by that name', async () => {
     const view = renderApp('/admin/requests', ADMIN);
     await screen.findByText('Loading requests');
     act(() => {

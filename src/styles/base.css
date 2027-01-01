@@ -107,7 +107,7 @@ select {
 :root:root select { padding-right: 40px; }
 select:disabled { opacity: 0.4; }
 
-/* PAUSE-FIND: an iPhone draws a date or time box as its own kind of button, with a smallest width of its own, so it stood
+/* FIND-MEMBER: an iPhone draws a date or time box as its own kind of button, with a smallest width of its own, so it stood
    out past its card. Drawn as a plain field it keeps to the width its screen gives it. Only iOS has -webkit-touch-callout;
    :where() leaves every screen's own class in charge. An empty one would lose its height, so its line keeps one. */
 @supports (-webkit-touch-callout: none) {

@@ -60,7 +60,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `pause-requests-admin-${look}`, 'Requests');
     await noAxeFailures(page, 'pause requests for admins');
 
-    // PAUSE-FIND: a few letters find them, by keyboard alone, and nothing stands out past the card.
+    // FIND-MEMBER: a few letters find them, by keyboard alone, and nothing stands out past the card.
     await page.goto('/dev/you/pause-requests?find');
     const card = page.getByRole('region', { name: 'Pause a member' });
     await card.getByLabel('Find a member').focus();

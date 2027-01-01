@@ -246,7 +246,7 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
   });
 });
 
-/** PAUSE-FIND: who the box shows, and choosing one by typing. */
+/** FIND-MEMBER: who the box shows, and choosing one by typing. */
 const found = () => within(screen.getByRole('list', { name: 'Members found' })).getAllByRole('button').map((b) => b.textContent);
 const choose = async (user: ReturnType<typeof userEvent.setup>, letters: string, name: RegExp) => {
   await user.type(await screen.findByLabelText('Find a member'), letters);
@@ -254,7 +254,7 @@ const choose = async (user: ReturnType<typeof userEvent.setup>, letters: string,
 };
 
 describe('Pause requests for admins (PAUSE-REQUEST)', () => {
-  it('PAUSE-FIND-UI-1: by keyboard alone: find two alike, change your mind, and the one shown is the one paused', async () => {
+  it('FIND-MEMBER-UI-1: by keyboard alone: find two alike, change your mind, and the one shown is the one paused', async () => {
     const user = userEvent.setup();
     const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
@@ -288,7 +288,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     expect((screen.getByRole('button', { name: 'Pause them' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('PAUSE-FIND-UI-2: nobody found and more than eight each say so', async () => {
+  it('FIND-MEMBER-UI-2: nobody found and more than eight each say so', async () => {
     const user = userEvent.setup();
     const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
@@ -310,7 +310,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [
       row('a1', 'Noor'), row('a2', 'Sabr'), row('a3', 'Sabr'), row('a4', null), row('a5', 'Falah', { membership_status: 'left' }),
     ]);
-    // PAUSE-FIND: nobody is listed until something is typed; who has left isn't found.
+    // FIND-MEMBER: nobody is listed until something is typed; who has left isn't found.
     const box = await screen.findByLabelText('Find a member');
     expect(screen.queryByRole('list', { name: 'Members found' })).toBeNull();
     await userEvent.type(box, 'ais');

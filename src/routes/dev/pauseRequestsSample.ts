@@ -144,7 +144,7 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
     // ?ticked: they ticked 7 actions today, the sign of a wrong name.
     qc.setQueryData(memberTicksKey(spaceId, SAMPLE_MEMBER.user_id), { today: params.has('ticked') ? 7 : 0, yesterday: params.has('ticked') ? 9 : 0 });
   }
-  // PAUSE-FIND: ?find has made-up members to find by a few letters, two with one first name and two a letter apart.
+  // FIND-MEMBER: ?find has made-up members to find by a few letters, two with one first name and two a letter apart.
   else if (params.has('find')) {
     const people: [string, string | null, string][] = [
       ['Halimah', 'Al-Noor', '2026-11-02'], ['Aisha', 'Al-Noor', '2026-11-08'], ['Aisha', 'Sabr', '2026-12-03'], ['Zainab', 'Sabr', '2026-12-01'],
