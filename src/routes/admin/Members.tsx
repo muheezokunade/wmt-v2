@@ -23,6 +23,7 @@ import {
   statusChip,
   useAdminMembers,
   isUnpaired,
+  isExisting,
   isNew,
   isPaused,
   isNothingToTick,
@@ -61,7 +62,7 @@ import { ScreenSkeleton } from '../../components/ui';
  * (DEC-18). Families are built on /admin/families and free days on /admin/free-days.
  */
 
-type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired" | "setup" | "new" | "paused" | "nothing";
+type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired" | "setup" | "new" | "existing" | "paused" | "nothing";
 
 // Dec-57 (#27, 12 Dec): admins pair the beta families' unpaired members by hand, so each family
 // lists its members without a buddy first, with Brother/Sister; families in name order.
@@ -119,6 +120,7 @@ export function Component() {
       unpaired: c(unpaired),
       setup: c((m) => m.status !== "inactive" && m.set_up === false),
       new: c((m) => isNew(m)),
+      existing: c((m) => isExisting(m)),
       paused: c(isPaused),
       nothing: c(isNothingToTick),
     };
@@ -158,11 +160,13 @@ export function Component() {
               ? m.status === "inactive" || m.set_up !== false
               : filter === "new"
                 ? !isNew(m)
-                : filter === "paused"
-                  ? !isPaused(m)
-                  : filter === "nothing"
-                    ? !isNothingToTick(m)
-                    : m.status !== filter
+                : filter === "existing"
+                  ? !isExisting(m)
+                  : filter === "paused"
+                    ? !isPaused(m)
+                    : filter === "nothing"
+                      ? !isNothingToTick(m)
+                      : m.status !== filter
     )
       return false;
     return (
@@ -181,6 +185,7 @@ export function Component() {
   const FILTERS: Array<[Filter, string, number]> = [
     ["all", "Active", counts.all],
     ["new", "New", counts.new],
+    ["existing", "Existing", counts.existing],
     ["paused", "Paused", counts.paused],
     ["nothing", "Nothing to tick", counts.nothing],
     ["inactive", "Inactive", counts.inactive],
