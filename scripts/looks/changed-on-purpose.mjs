@@ -381,6 +381,12 @@ AGREED.push(
     ], // check.mjs
   },
 );
+AGREED.push(
+  { // OLD-AND-NEW (Muheez, 1 January): Members has an "Existing" filter beside New.
+    pr: 1115, states: [], pages: [],
+    admin: ['Members', 'Members, one open', 'Members, long name open', 'Members, no match'], // states/admin.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
