@@ -25,6 +25,7 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
  * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
  * COACH: ?coach shows "Plan with me" as if the coach were open.
+ * GOAL-SAVED: ?ahead=2 has two goals saved for next month; ?none has none this month.
  * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -131,7 +132,10 @@ export function GoalsPreview() {
       id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',
       time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
-    qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
+    // GOAL-SAVED: ?ahead=2, two goals already saved for next month (on the month's last day they show on Goals); ?none, none this month.
+    const search = new URLSearchParams(window.location.search);
+    qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), sampleGoals(nextMonthStart(today)).slice(1, 1 + Number(search.get('ahead') ?? 0)).map((g) => ({ ...g, id: `n-${g.id}` })));
+    if (search.has('none')) qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), []);
     if (new URLSearchParams(window.location.search).has('coach')) qc.setQueryData(coachKey(USER.id), { open: true, agreed: null, full: false, session: null } satisfies CoachState);
     qc.setQueryData(myActionRequestsKey(SPACE.id), new URLSearchParams(window.location.search).has('requests') ? sampleRequests() : []);
     // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.

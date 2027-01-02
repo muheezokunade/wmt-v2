@@ -4,15 +4,18 @@ import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ButtonLink, SubHeader } from '../../components/ui';
 import { useQuran, useQuranCircle, writeQuran, type QuranWrite, readingWeeksKey } from '../../lib/quran';
-import { useReaderPlace } from '../../lib/quranReaderPlace';
+import { readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
 import { useRevisionAyahs } from '../../lib/quranAyah';
+import { myDayKey } from '../../lib/today';
 import { shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
 import { QuranPersonal } from './Personal';
+import { FocusNightOnHome } from './FocusNight';
+import { focusNightEnabled } from '../../lib/focusNight';
 import { QuranRevision } from './Revision';
 import s from './Quran.module.css';
 
-const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_quran_hifdh', 'create_quran_circle']);
+const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_quran_hifdh', 'create_quran_circle', 'complete_quran_reading', 'save_quran_reader_place']);
 
 export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision' | 'recitation' }) {
   const quran = useQuran();
@@ -35,6 +38,10 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
       client.invalidateQueries({ queryKey: ['quran', quran.space, quran.user] }),
       client.invalidateQueries({ queryKey: readingWeeksKey(quran.space, quran.user) }),
       client.invalidateQueries({ queryKey: ['quran-circle', circle?.id, quran.user] }),
+      // PAGES-READ: where the Mushaf opens, what the reader counts from, and Today's linked action.
+      client.invalidateQueries({ queryKey: readerPlaceKey(quran.space, quran.user) }),
+      client.invalidateQueries({ queryKey: ['quran-reader', quran.space, quran.user] }),
+      ...(quran.user ? [client.invalidateQueries({ queryKey: myDayKey(quran.space, quran.user) })] : []),
       // Today's pages can finish a khatm.
       client.invalidateQueries({ queryKey: shareCardsKey(quran.space, quran.user ?? null) }),
     ]);
@@ -73,7 +80,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   return (
     <div className={s.body}>
       <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm}
-        logs={quran.data.logs} space={quran.space} user={quran.user} />
+        logs={quran.data.logs} space={quran.space} user={quran.user}
+        focus={focusNightEnabled ? <FocusNightOnHome space={quran.space} user={quran.user} /> : undefined} />
       <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
       <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
         {circle && !browse ? <>

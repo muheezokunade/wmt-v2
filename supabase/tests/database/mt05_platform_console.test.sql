@@ -3,6 +3,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(59);
+-- The restore test runs this on a copy of a live group too, where the switch may be on. Only then is "made switched off" skipped: a fresh database still
+-- checks it, because it has no people. Rolls back.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'platform_console';
 
 insert into auth.users (id, email) select ('05000000-0000-4000-8000-0000000000e' || n)::uuid, 'mt05-' || n || '@example.test' from generate_series(1, 5) n;
 update public.profiles set first_name = 'Synth' || right(id::text, 1), time_zone = 'Africa/Lagos', adult_confirmed_at = now() where id::text like '05000000-%';
@@ -22,7 +25,9 @@ insert into public.memberships (space_id, user_id, role, created_at) values
   (pg_temp.sp(), pg_temp.u(2), 'owner', '2027-03-01 08:00:00+00'), (pg_temp.sp(), pg_temp.u(3), 'member', '2027-03-01 08:00:00+00'), (pg_temp.sp(), pg_temp.u(4), 'member', '2027-03-01 08:00:00+00');
 
 -- Off, and for WMT's owner only.
-select is((select enabled from public.platform_flags where key = 'platform_console'), false, 'MT-05: it''s made switched off');
+select case when current_setting('wmt.live_on') = 'true' then skip('mt05_platform_console: platform_console has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'platform_console'), false, 'MT-05: it''s made switched off') end;
+update public.platform_flags set enabled = false where key = 'platform_console';
 select pg_temp.act_as(1);
 select throws_ok($$ select public.platform_spaces() $$, 'PT503', 'feature_paused', 'MT-05: and while it is, it can''t be opened');
 select throws_ok($$ select public.platform_pause_space(pg_temp.sp(), 'testing') $$, 'PT503', 'feature_paused', 'MT-05: or used');

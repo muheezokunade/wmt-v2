@@ -1,9 +1,9 @@
-# Wednesday 30 December: the coach for three more people
+# The night of Wednesday 30 December: the coach for three more people
 
-One page for the night. The Reviewer presses the buttons in steps 1 to 4, with Muheez's yes. In steps 5 and 6 Muheez pastes the scripts, because only Muheez can open the private SQL editor. No names or emails here, on the board, or in any log. Steps 4 to 6 and every way back were tried on 27 December with five made-up people, on a copy of Wednesday's release. Steps 1 to 3 are the usual release.
+One page for the night, on Thursday 31 December from 00:30 Lagos. The Reviewer presses the buttons in steps 1 to 4, with Muheez's yes. In steps 5 and 6 Muheez pastes the scripts, because only Muheez can open the private SQL editor. No names or emails here, on the board, or in any log. Steps 4 to 6 and every way back were tried on 27 December with five made-up people, on a copy of Wednesday's release. Steps 1 to 3 are the usual release, but the coach's Worker is started by hand. The page was read again on 30 December against the release itself, and the scripts tried again.
 
 ## Before
-- [ ] Muheez has said yes to the three people, and the privacy check is done.
+- [ ] Muheez has said yes to the three people. The privacy check is done before step 5.
 - [ ] `coach-open-again.sql` and "This answer isn't right" (#938) are on `main`, and all checks are green.
 - [ ] What's left to spend: **Go live** → `oneoff` → `coach-spend.private.sql` (its answer is encrypted to the Reviewer). One pot for all four people together, with no new money.
 - [ ] The Reviewer has written the three emails into the first script, in the private chat with Muheez.
@@ -11,22 +11,22 @@ One page for the night. The Reviewer presses the buttons in steps 1 to 4, with M
 ## Emergency stop, at any time
 **Go live** → `oneoff` → `coach-close.sql`. It closes the coach for everyone at once: no more calls, and nothing about it on any screen. Nobody's chats or goals change. `coach-open-again.sql` opens it again. Right is `calls_on f`, `flag_on f` after the stop, and `calls_on t`, `flag_on t` after it opens, with the same number of people.
 
-**When a Go live script refuses,** the log says only `Database error P0001` and "The command stopped". It changed nothing. The Reviewer reads the reason in the encrypted part.
+**When a Go live script refuses,** the log says only `Database error P0001 at` the script's name and line, and `The command stopped (exit 3)`. It changed nothing. The Reviewer reads the reason in the encrypted part.
 
 ## The night
 | | Do | Check | The way back |
 | --- | --- | --- | --- |
 | 1 | **Backups** → `backup`, `production` | Green, tonight's time | Nothing to undo |
-| 2 | **Database migrations**, `production` | Green. The coach still works for the owner, with no new button | None needed: its switch is off, so nobody sees a change |
-| 3 | The app's release, which follows by itself. Then the **Workers** run it starts | Both green. The Worker's health says `service_key`, `model` and `version` are true. The old Worker's health says the same, so also ask it: `POST /v1/report` with `{}` and no sign-in answers 400 from the new one and 404 from the old. Don't go on before the new one is live: until then "This answer isn't right" says "That didn't go through", and a message over 600 characters gets "The coach couldn't answer that", with the words kept | **Go live** → `oneoff` → `coach-close.sql` closes the coach for everyone at once. Nothing else in WMT changes |
-| 4 | **Go live** → `oneoff` → `coach-report-on.sql` | It prints `coach_report_on t`, `coach_on t`. The owner opens the coach again and sees "This answer isn't right" under an answer | `coach-report-off.sql`. Read what's in Admin → Problems first |
-| 5 | **Muheez** pastes the first script, already filled in, into Supabase → SQL Editor, and taps Run. **Then deletes it there** (below) | It prints **4** people, **35** places, and `t` twice: the calls and the coach are on. `f` means the coach is stopped: run `coach-open-again.sql`. An error means it changed nothing. It refuses before step 2, but it can't see the Worker: run it only after step 3. "2 of 3 were found": one email is misspelt, is there twice, is the owner's own, or belongs to somebody who has left or never said they're an adult. Run twice, it says four are on the list already | **Muheez** pastes the second script, filled in the same way, once for each person, and deletes it too |
+| 2 | Merge the release (#1035). Then **Database migrations**, `production` | Green. The merge starts a release of its own, which waits for the checks. If the updates aren't in by then it stops red, with "Production is missing migrations this release needs". That's right: this step starts another when it ends. The coach still works for the owner, with no new button | None needed: its switch is off, so nobody sees a change |
+| 3 | The app's release, which follows by itself. When it's green, start the coach's Worker **by hand**: Actions → **Workers**, from `main`, target `production`, only `coach`, commit empty | Both green. **The release doesn't start this Worker, and doesn't say that it's behind.** Its run ends with "The coach is at", after its health said `service_key`, `model` and `version` are true. The old Worker's health says the same, so also ask it, before and after: `POST /v1/report` with `{}` and no sign-in answers 404 from the old one and 400 from the new. A warning that the `payments` and `watchdog` Workers run older code is harmless tonight: only a test file differs. Don't go on before the new one is live: until then "This answer isn't right" says "That didn't go through", and a message over 600 characters gets "The coach couldn't answer that", with the words kept | **Go live** → `oneoff` → `coach-close.sql` closes the coach for everyone at once. Nothing else in WMT changes |
+| 4 | **Go live** → `oneoff` → `coach-report-on.sql` | It prints `coach_report_on t`, `coach_on t` and `audit_lines` (1 the first time). The owner closes the app and opens it again, opens the coach, and sees "This answer isn't right" under an answer | `coach-report-off.sql`. Read what's in Admin → Problems first |
+| 5 | The privacy check is done. **Muheez** pastes the first script, already filled in, into Supabase → SQL Editor, and taps Run. **Then deletes it there** (below) | It prints **4** people, **35** places, and `t` twice: the calls and the coach are on. `f` means the coach is stopped: run `coach-open-again.sql`. An error means it changed nothing. It refuses before step 2, but it can't see the Worker: run it only after step 3. "2 of 3 were found": one email is misspelt, is there twice, is the owner's own, or belongs to somebody who has left or never said they're an adult. Run twice, it says four are on the list already | **Muheez** pastes the second script, filled in the same way, once for each person, and deletes it too |
 | 6 | **Muheez** tells the three. The offer is on **Goals**, once they close the app and open it again | Each sees "Plan with me", ticks two boxes, and starts | As step 5 |
 
 **Don't run `coach-open-owner.sql` again.** With more than one person on the list it stops and changes nothing. After `coach-close.sql`, use `coach-open-again.sql`: it opens the coach for the people already on the list, and adds nobody. If anyone was taken off, the owner too, use the third script to put them back. The first script can't.
 
 ## The next morning
-- [ ] `coach-spend.private.sql` again. `coach-spend.private.sql` again. $2.50 or less left: tell Muheez that day.
+- [ ] `coach-spend.private.sql` again. $2.50 or less left: tell Muheez that day.
 - [ ] `coach-day.private.sql`, the same way: how many messages had no answer, what they cost, goals saved and reports by reason. Its last line says `look` or `fine`. Every morning until 6 January.
 - [ ] Admin → Problems → Coach answers, on the owner's account.
 

@@ -7,6 +7,8 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(15);
+-- The restore test runs this on a copy of a live group too: other people's renewals mustn't be claimed first. Rolls back.
+update public.subscriptions set next_charge_at = null where next_charge_at is not null;
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select ('fd730000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.at(p text) returns void language sql as $$ select set_config('wmt.test_now', p, true) $$;

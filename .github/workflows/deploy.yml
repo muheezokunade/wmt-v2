@@ -167,6 +167,8 @@ jobs:
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
           MOTION_ON: ${{ vars.MOTION_ON }}
           MEDALS_ON: ${{ vars.MEDALS_ON }}
+          FOCUS_NIGHT_OFF: ${{ vars.FOCUS_NIGHT_OFF }}
+          ADHKAAR_OFF: ${{ vars.ADHKAAR_OFF }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -188,6 +190,19 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$MEDALS_ON" != "true" ]; then medals=false; else medals=true; fi
           echo "VITE_MEDALS=${medals}" >> "$GITHUB_ENV"
           echo "Medals: ${medals}"
+          # FOCUS-NIGHT: tonight's recitation and Friday's Al-Kahf are on, in previews and production. The repository
+          # variable FOCUS_NIGHT_OFF set to true turns them off in production, as LOOKS_OFF does (c538 4). Off, nothing
+          # calls its database functions.
+          if [ "$TARGET" = "production" ] && [ "$FOCUS_NIGHT_OFF" = "true" ]; then focus_night=false; else focus_night=true; fi
+          echo "VITE_FOCUS_NIGHT=${focus_night}" >> "$GITHUB_ENV"
+          echo "Focus night: ${focus_night}"
+          # ADHKAAR-OWNER (Muheez, 2 Jan 2027): Grow > Adhkaar for WMT's owner alone, until a person of knowledge has checked
+          # the texts. The repository variable ADHKAAR_OFF set to true turns it off in production. To open it to everybody
+          # once they're checked: VITE_ADHKAAR_OWNER_ONLY=false, and only the checked ones show.
+          if [ "$TARGET" = "production" ] && [ "$ADHKAAR_OFF" = "true" ]; then adhkaar=false; else adhkaar=true; fi
+          echo "VITE_ADHKAAR=${adhkaar}" >> "$GITHUB_ENV"
+          echo "VITE_ADHKAAR_OWNER_ONLY=true" >> "$GITHUB_ENV"
+          echo "Adhkaar, for the owner alone: ${adhkaar}"
           # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
           # GOOGLE_BUTTON_ON to true (after the real-phone test), and on one test preview only: the branch named in
           # GOOGLE_BUTTON_TEST_BRANCH, whose address is in Google's authorised origins. Every other preview keeps
@@ -426,26 +441,3 @@ jobs:
       - name: If this failed, how to finish it
         if: failure()
         run: echo "::error::The app is live, but the files Worker may still run older code. Start it by hand with Actions, Workers, target production, commit ${GITHUB_SHA}."
-
-  # G-14: audit this PR's staging preview, not production or the shared staging-test branch.
-  lighthouse-preview:
-    name: G-14 mobile Lighthouse (PR preview)
-    needs: deploy
-    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/g14-home-performance' || github.head_ref == 'g-14-home' || github.head_ref == 'g-14-staging-tasks') && needs.deploy.outputs.url != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      PREVIEW_URL: ${{ needs.deploy.outputs.url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - name: Compare staging and preview on one runner
-        if: github.head_ref == 'g-14-staging-tasks'
-        shell: bash
-        run: bash scripts/staging/checks/lighthouse.sh "$PREVIEW_URL" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Audit staging preview
-        if: github.head_ref != 'g-14-staging-tasks'
-        shell: bash
-        run: bash scripts/staging/checks/lighthouse-preview.sh | tee -a "$GITHUB_STEP_SUMMARY"

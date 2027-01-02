@@ -28,7 +28,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/goals/archive', what: 'your past months', never: [/0 goals/, /Past months show here/] },
   { path: '/goals/plan', what: 'goals', never: [/No goals this month/] },
   { path: '/goals/g1/edit', what: 'this goal', never: [/no longer there/] },
-  { path: '/goals/wrapped/2026', what: 'your 2026 Wrapped', never: [/Loading your year/] },
+  { path: '/goals/wrapped/2026', what: 'your 2026 Wrap', never: [/Loading your year/] },
   { path: '/notifications', what: 'your notifications', never: [/Nothing yet/] },
   { path: '/community/family', what: 'your family', never: [/within 24 hours/] },
   { path: '/community/post/p1', what: 'this post', never: [/unavailable/] },

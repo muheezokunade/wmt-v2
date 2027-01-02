@@ -7,6 +7,8 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(14);
+-- The restore test runs this on a copy of a live group too: its free days aren't this test's. Rolls back.
+delete from public.free_days;
 
 select set_config('wmt.test_now', '2026-12-29 22:40+00', true);  -- 11:40pm on the 29th in Lagos: the move
 insert into auth.users (id, email)

@@ -1,4 +1,4 @@
-import type { AdminMember } from './adminMembers';
+import { memberOption, type AdminMember } from './adminMembers';
 
 /** Letters to change, add or take away to turn one name into the other, ignoring capitals and spaces at the ends. */
 export function nameDistance(a: string, b: string): number {
@@ -33,6 +33,13 @@ const joined = (iso: string | null | undefined) => {
  * it, otherwise the month they joined.
  */
 export const tellApart = (m: AdminMember): string | null => m.email ?? (joined(m.joined_at) ? `joined ${joined(m.joined_at)}` : null);
+
+/** c599: a member in a list to choose from, with what tells apart every name that has a near match, not only identical ones. */
+export function memberChoice(m: AdminMember, all: AdminMember[]): string {
+  const label = memberOption(m, all);
+  const apart = tellApart(m);
+  return apart && similarNames(m, all).length > 0 && !label.endsWith(apart) ? `${label} · ${apart}` : label;
+}
 
 /** Under the name on the sheet (the name line already has the family): Admin if they are one, and what tells them apart. */
 export function memberDetails(m: AdminMember): string {

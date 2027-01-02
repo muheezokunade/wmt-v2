@@ -4,6 +4,11 @@ name: Pretend day
 on:
   workflow_dispatch:
     inputs:
+      file:
+        description: Which pretend run (NEW-YEAR-FEES runs until 10 February; then this choice goes)
+        type: choice
+        options: [day, new-year-fees half 1 (30 Dec to 12 Jan), new-year-fees half 2 (to 10 Feb)]
+        default: day
       no_skips:
         description: Check every kind, even one whose feature isn't in this release (to prove it finds faults)
         type: boolean
@@ -14,7 +19,7 @@ jobs:
   day:
     name: Pretend day
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,4 +32,6 @@ jobs:
       - name: The day
         env:
           PRETEND_NO_SKIPS: ${{ inputs.no_skips && '1' || '0' }}
+          PRETEND_FILE: ${{ startsWith(inputs.file, 'new-year-fees') && 'new-year-fees' || 'day' }}
+          PRETEND_HALF: ${{ contains(inputs.file, 'half 2') && '2' || '1' }}
         run: bash scripts/pretend-day/run.sh | tee -a "$GITHUB_STEP_SUMMARY"

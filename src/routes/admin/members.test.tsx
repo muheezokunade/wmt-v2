@@ -165,7 +165,9 @@ describe('Admin members (A-02)', () => {
     await user.click(move);
     await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('h', 'f2', 'Closer time zone', false));
 
-    await user.selectOptions(within(detail).getByLabelText('Change buddy'), 'z');
+    await user.type(within(detail).getByLabelText('Change buddy'), 'zai');
+    await user.click(within(detail).getByRole('button', { name: /^Zainab/ }));
+    expect(within(detail).getByRole('group', { name: 'New buddy' }).textContent).toContain('Zainab');
     await user.click(within(detail).getByRole('button', { name: 'Pair' }));
     await waitFor(() => expect(families.setBuddyPair).toHaveBeenCalledWith('f1', 'h', 'z', 'buddy', []));
 
@@ -178,10 +180,13 @@ describe('Admin members (A-02)', () => {
     renderApp('/admin/members', asAdmin);
     await user.click(await screen.findByRole('button', { name: /Halimah/ }));
     const detail = screen.getByRole('region', { name: 'Halimah' });
-    const mentor = within(detail).getByLabelText('Mentor') as HTMLSelectElement;
-    await user.selectOptions(mentor, mentor.options[1]!.value);
-    await user.click(within(detail).getByRole('button', { name: 'Start a support plan' }));
-    await waitFor(() => expect(adminMembers.startSupportPlan).toHaveBeenCalledWith(TEST_SPACE.id, 'h', mentor.options[1]!.value));
+    const start = () => within(detail).getByRole('button', { name: 'Start a support plan' }) as HTMLButtonElement;
+    expect(start().disabled).toBe(false); // a plan can start with no mentor
+    await user.type(within(detail).getByLabelText('Mentor'), 'zai');
+    expect(start().disabled).toBe(true); // typed and not chosen: not "no mentor" by mistake
+    await user.click(within(detail).getByRole('button', { name: /^Zainab/ }));
+    await user.click(start());
+    await waitFor(() => expect(adminMembers.startSupportPlan).toHaveBeenCalledWith(TEST_SPACE.id, 'h', 'z'));
   });
 
   it('shows an active support plan and ends it (D-06)', async () => {
@@ -227,7 +232,7 @@ describe('MEMBERS-FILTERS: New, Paused, Nothing to tick, and the owner\'s number
 
   beforeEach(() => vi.mocked(adminMembers.useAdminMembers).mockReturnValue({ data: LIST, isPending: false, isError: false } as never));
 
-  it('New: joined in the last 14 days, active only', async () => {
+  it('New: signed up here in the last 30 days, active only; Existing: everyone else who is active', async () => {
     const user = userEvent.setup();
     renderApp('/admin/members', asAdmin);
     await user.click(await screen.findByRole('button', { name: 'New 2' }));
@@ -235,6 +240,27 @@ describe('MEMBERS-FILTERS: New, Paused, Nothing to tick, and the owner\'s number
     expect(row('Setting')).toBeTruthy();
     expect(row('Xavier')).toBeNull();
     expect(row('Ticked')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Existing 5' }));
+    expect(row('Ticked')).toBeTruthy();
+    expect(row('Rahma')).toBeTruthy();
+    expect(row('Nafisa')).toBeNull();
+    expect(row('Setting')).toBeNull();
+    expect(row('Xavier')).toBeNull();
+  });
+
+  // OLD-AND-NEW (Muheez, 1 January): the members moved from the old app were all under New.
+  it('someone moved from the old app is never new, by filter or by status', () => {
+    const now = Date.parse('2027-01-01T13:00:00+01:00');
+    const at = (joined_at: string) => ({ ...base, joined_at });
+    const moved = at('2026-12-26T08:54:00+01:00');
+    const signedUp = at('2026-12-26T09:19:00+01:00');
+    expect([adminMembers.isNew(moved, now), adminMembers.isExisting(moved, now), adminMembers.statusChip(moved, now).label]).toEqual([false, true, 'On track']);
+    expect([adminMembers.isNew(signedUp, now), adminMembers.isExisting(signedUp, now), adminMembers.statusChip(signedUp, now).label]).toEqual([true, false, 'New']);
+    // After their first month a new member is an existing one.
+    const later = Date.parse(signedUp.joined_at) + 30 * DAY;
+    expect([adminMembers.isNew(signedUp, later - 1), adminMembers.isNew(signedUp, later), adminMembers.isExisting(signedUp, later)]).toEqual([true, false, true]);
+    // Inactive is neither.
+    expect([adminMembers.isNew({ ...signedUp, status: 'inactive' }, now), adminMembers.isExisting({ ...moved, status: 'inactive' }, now)]).toEqual([false, false]);
   });
 
   it('Paused: with the last day', async () => {
@@ -263,7 +289,7 @@ describe('MEMBERS-FILTERS: New, Paused, Nothing to tick, and the owner\'s number
     renderApp('/admin/members', asAdmin);
     const group = await screen.findByRole('group', { name: 'Show' });
     expect(within(group).getAllByRole('button').map((b) => (b.textContent ?? '').replace(/\s*[\d\u2007]+$/, ''))).toEqual(
-      ['Active', 'New', 'Paused', 'Nothing to tick', 'Inactive', 'At risk', 'Blocked', 'Quiet', 'On trial', 'No buddy', 'Not set up']);
+      ['Active', 'New', 'Existing', 'Paused', 'Nothing to tick', 'Inactive', 'At risk', 'Blocked', 'Quiet', 'On trial', 'No buddy', 'Not set up']);
   });
 
   it('the owner: the number under each name as a WhatsApp link, "No number" otherwise; the list asks for numbers', async () => {

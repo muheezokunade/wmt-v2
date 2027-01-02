@@ -27,12 +27,13 @@ insert into public.memberships (space_id, user_id, created_at) select pg_temp.u(
 update public.memberships set role = 'admin' where user_id = pg_temp.u('ec');
 delete from private.rules_first where space_id = pg_temp.u('a1');
 
--- January's goals; the job carries them into February.
-insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
+-- January's goals, saved on 2 January; the job carries them into February. (Saved at the real now(), they'd be left alone by the
+-- carry-on on a real 31 January evening: it waits for anything saved in its last 10 minutes.)
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit, created_at)
 select pg_temp.u('b' || to_hex(n)), pg_temp.u('a1'), pg_temp.u('e' || to_hex(n)), '2027-01-01', 'faith',
-       case n when 4 then 'Faith (moved from old app)' else 'Closer to the Quran' end, 60, 'pages' from generate_series(1, 11) n;
-insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, at_time, must, amount, effective_from)
-select pg_temp.u('a1'), pg_temp.u('e' || to_hex(n)), pg_temp.u('b' || to_hex(n)), t, 'daily', 'at_time', '06:00', t = 'Recite', 2, '2027-01-02'
+       case n when 4 then 'Faith (moved from old app)' else 'Closer to the Quran' end, 60, 'pages', '2027-01-02 09:00+00' from generate_series(1, 11) n;
+insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, at_time, must, amount, effective_from, created_at)
+select pg_temp.u('a1'), pg_temp.u('e' || to_hex(n)), pg_temp.u('b' || to_hex(n)), t, 'daily', 'at_time', '06:00', t = 'Recite', 2, '2027-01-02', '2027-01-02 09:00+00'
   from generate_series(1, 11) n, unnest('{Recite,Listen,Dhikr,Read,Walk,Write}'::text[]) t where n in (1, 5) or t in ('Recite', 'Listen');
 
 select pg_temp.at('2027-01-31 20:30+01');

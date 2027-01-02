@@ -17,7 +17,9 @@ import {
   type FamilyMember,
 } from '../../lib/families';
 import { AddMemberSheet, PairSheet } from './FamilySheets';
-import { memberOption, pairBuddies, useAdminMembers, type AdminMember } from '../../lib/adminMembers';
+import { toFind } from '../../lib/findMembers';
+import { pairBuddies, useAdminMembers, type AdminMember } from '../../lib/adminMembers';
+import { MemberFinder } from './MemberFinder';
 import { PlaceMembers } from './PlaceMembers';
 import s from './Admin.module.css';
 
@@ -243,7 +245,8 @@ function SoloMembers({ solo, everyone, busy, onPair }: {
         const other = me?.buddy_id ? everyone.find((x) => x.user_id === me.buddy_id) : undefined;
         const where = other ? (other.solo ? 'solo' : other.family_name ? familyTitle(other.family_name) : '') : '';
         const options = everyone.filter((x) => x.user_id !== m.userId && x.membership_status === 'active' && x.gender && x.gender === m.gender
-          && x.user_id !== me?.buddy_id && (x.family_id !== null || x.solo));
+          && x.user_id !== me?.buddy_id && (x.family_id !== null || x.solo))
+          .map((x) => toFind(x, everyone, x.buddy_name ? ` (buddy: ${x.buddy_name})` : ' (no buddy)'));
         return (
           <Fragment key={m.userId}>
             <Row title={adminName(m)}
@@ -253,11 +256,11 @@ function SoloMembers({ solo, everyone, busy, onPair }: {
                 {me?.buddy_id ? 'Change buddy' : 'Pair'}
               </button>} />
             {pairing === m.userId && (
-              <div className={s.inline} style={{ margin: '8px 0 12px' }}>
-                <select className={s.select} aria-label={`Buddy for ${adminName(m)}`} value={with_} onChange={(e) => setWith(e.target.value)}>
-                  <option value="">{options.length ? `Choose a ${m.gender}` : `No other ${m.gender ?? 'member'}`}</option>
-                  {options.map((x) => <option key={x.user_id} value={x.user_id}>{memberOption(x, everyone)}{x.buddy_name ? ` (buddy: ${x.buddy_name})` : ' (no buddy)'}</option>)}
-                </select>
+              <div className={s.findBuddy}>
+                {options.length > 0 ? (
+                  <MemberFinder id="solo-buddy" label={`Find a buddy for ${adminName(m)}`} chosenLabel={`Buddy for ${adminName(m)}`} people={options} browse
+                    chosen={options.find((x) => x.id === with_)} onChoose={setWith} />
+                ) : <p className={s.muted}>No other {m.gender ?? 'member'}</p>}
                 <Button variant="secondary" disabled={busy || !with_} onClick={() => {
                   const other2 = everyone.find((x) => x.user_id === with_);
                   void onPair(m.userId, with_, [me?.buddy_id, other2?.buddy_id].filter((x): x is string => Boolean(x)))

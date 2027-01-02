@@ -1,6 +1,6 @@
 -- FIRST-CLOSES (Reviewer, #830 27 Dec 20:26): the body shared by prayers-apart-first-closes.sql (totals, safe to post) and
 -- prayers-apart-first-closes.private.sql (also lists each wrong day by member id). It only selects, into temp tables; the
--- two scripts run it in a read-only transaction and roll it back. (The CHANGEOVER pretend run includes it too, before
+-- two scripts run it in a transaction and roll it back. (The CHANGEOVER pretend run includes it too, before
 -- its own rollback, which is how it is tested.)
 --
 -- Every day closed in WMT from the start date is worked out again here and compared with what the 11pm close stored.

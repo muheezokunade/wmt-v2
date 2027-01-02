@@ -9,7 +9,7 @@ import { storeRoutes } from './storeRoutes';
 const website = () => import('../routes/website/Website');
 
 const growTitle: RouteTitle = ({ section }) =>
-  `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
+  `${{ quran: "Qur'an", learn: 'Learn', money: 'Money', ...(import.meta.env.VITE_ADHKAAR === 'true' ? { adhkaar: 'Adhkaar' } : {}) }[section ?? ''] ?? 'Grow'} · Grow`;
 
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
@@ -24,6 +24,8 @@ const pages: RouteObject[] = [
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
   // EVENTS: every event is data (Admin › Events); Goal-Setting Night is the first.
   { path: '/events/:key', lazy: () => import('../routes/website/EventPage').then(({ EventPage }) => ({ Component: EventPage })) },
+  // EVENT-RECORDING: a few questions, then the recording, with the way to join under it.
+  { path: '/events/:key/recording', lazy: () => import('../routes/website/RecordingPage').then(({ RecordingPage }) => ({ Component: RecordingPage })) },
   { path: '/goal-setting-night', element: <Navigate to="/events/goal-setting-night-2027" replace /> },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
@@ -124,12 +126,17 @@ const pages: RouteObject[] = [
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { handle: { title: 'Memorise · Grow' }, path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
       { handle: { title: "Focus · Qur'an · Grow" }, path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
+      // FOCUS-NIGHT (behind VITE_FOCUS_NIGHT): tonight's recitation, one ayah at a time, and Friday's Al-Kahf.
+      { handle: { title: "Tonight · Qur'an · Grow" }, path: '/grow/quran/tonight/:reading?', lazy: () => import('../routes/quran/FocusNight') },
+      { handle: { title: "Friday · Qur'an · Grow" }, path: '/grow/quran/friday', lazy: () => import('../routes/quran/FocusNight') },
       // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
       { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
       { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },
       { handle: { title: "Qur'an reader · Grow" }, path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
       { handle: { title: "Revision bank · Grow" }, path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { handle: { title: "Recitation check · Grow" }, path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
+      ...(import.meta.env.VITE_ADHKAAR === 'true'
+        ? [{ handle: { title: 'Adhkaar · Grow' }, path: '/grow/adhkaar/:set/:one?', lazy: () => import('../routes/adhkaar/AdhkaarScreen') }] : []), // ADHKAAR
       { handle: { title: 'Add a course · Learn · Grow' }, path: '/grow/learn/add', lazy: () => import('../routes/learn/AddCourse') },
       { handle: { title: "Course · Learn · Grow" }, path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
       { handle: { title: "Donations · Money · Grow" }, path: '/grow/money/donations', lazy: () => import('../routes/donations/History') },
@@ -138,7 +145,7 @@ const pages: RouteObject[] = [
       { handle: { title: "You" }, path: '/you', lazy: () => import('../routes/tabs/You') },
       // G-10: settings, data download and account deletion (07 C18).
       { handle: { title: "Settings" }, path: '/you/settings', lazy: () => import('../routes/you/Settings') },
-      // HOWTO-VIDEOS: the eight how-to videos (public/howto/).
+      // HOWTO-VIDEOS: the how-to videos (public/howto/).
       { handle: { title: "How-to videos" }, path: '/you/how-to', lazy: () => import('../routes/you/HowTo') },
       // G-05: rewards for earned coins (behind the coin_shop flag).
       // INVITE-1: Invite a friend.
