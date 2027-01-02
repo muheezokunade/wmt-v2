@@ -130,10 +130,11 @@
 .input {
   width: 100%;
   box-sizing: border-box;
-  height: 50px;
+  height: 52px;
   padding: 0 16px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-button);
+  /* PUBLIC-SHADES: a filled shade, rounded, with no line until it has focus (the ring below) or an error. */
+  border: var(--pub-field-line) solid transparent;
+  border-radius: var(--pub-field-radius);
   background: var(--glass);
   color: #ffffff;
   font: inherit;
@@ -158,9 +159,9 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 48px;
+  min-height: var(--pub-button-h);
   border: none;
-  border-radius: var(--radius-button);
+  border-radius: var(--pub-radius);
   background: #ffffff;
   color: var(--ink);
   font: inherit;
@@ -209,8 +210,8 @@
 }
 .error {
   margin: 14px 0 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-button);
+  padding: 10px 14px;
+  border-radius: var(--pub-field-radius);
   background: rgba(255, 255, 255, 0.92);
   color: var(--danger);
   font-size: var(--fs-meta);
@@ -229,8 +230,8 @@
   box-sizing: border-box;
   height: 64px;
   padding: 0 0 0 0.35em;          /* balances the trailing letter-spacing so the digits sit centred */
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-button);
+  border: var(--pub-field-line) solid transparent;
+  border-radius: var(--pub-field-radius);
   background: var(--glass);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
@@ -248,10 +249,12 @@
   color: rgba(255, 255, 255, 0.55);
 }
 .codeInput:focus {
-  border-color: #ffffff;
   outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
+/* An error shows the field's line, in the danger colour. */
+.input[aria-invalid='true'],
+.codeInput[aria-invalid='true'] { border-color: var(--danger-on-photo, #ffb4a8); }
 .codeTip {
   margin: 8px 0 0;
   color: rgba(255, 255, 255, 0.85);
@@ -320,6 +323,7 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .photo {
   background-image: var(--look-sky);
+  background-color: var(--look-base);   /* under the look's own ink if the picture doesn't come (a weak line) */
   background-position: center 78%;
 }
 /* The whole screen is the sky here, so it keeps its colour; the foot fades into the page for the last line. */
@@ -340,7 +344,6 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .glassButton {
   background: var(--look-secondary);
   color: var(--look-secondary-ink);
-  box-shadow: inset 0 0 0 1px var(--look-secondary-border);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .error {
   background: var(--surface);
@@ -349,19 +352,20 @@
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .codeInput::placeholder { color: var(--ink-muted); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .codeInput:focus {
-  border-color: var(--ink);
   outline-color: var(--ink);
 }
+:global(html[data-look="dawn"]) :is(.input, .codeInput)[aria-invalid='true'] { border-color: var(--danger); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .or::before,
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .or::after { background: var(--ink-faint); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .codeInput, .glassButton, .error) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(var(--look-glass-blur)); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .error {
   background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
-  box-shadow: inset 0 0 0 1px var(--look-card-border);
 }
 /* The official on-light logo (dark wordmark) on the morning sky; the file is the brand's own. */
 :global(html[data-look="dawn"]) .header img { content: url('../../assets/brand/wmt-coloured-on-light.svg'); }
 
+/* PUBLIC-SHADES (Reviewer 14:53): at Dusk the glass field almost matched the sky; a lighter fill shows where to type. */
+:global(html[data-look="dusk"]) :is(.input, .codeInput) { background: rgba(255,255,255,.11); }
 /* Over Dusk's bright horizon (a laptop puts it behind this button) the clear button needs the glass fill. */
 :global(html[data-look="dusk"]) .glassButton { background: var(--look-glass); }
 

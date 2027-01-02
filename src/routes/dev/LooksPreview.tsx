@@ -13,6 +13,8 @@ import { missedDonationsKey, type DonationData } from '../../lib/missedDonations
 import { missItemsKey, type MissItem } from '../../lib/missed';
 import { moveKey, moveOpenKey } from '../../lib/move';
 import type { Money } from '../../lib/money';
+import { prayersApartKey } from '../../lib/prayersApartDay';
+import { sleptOffKey, type SleptOffState } from '../../lib/sleptOff';
 import { familyConsentKey, onboardingKey, spaceRulesKey, type Onboarding, type SpaceRules } from '../../lib/onboarding';
 import { coachAnswersKey, type CoachAnswerReport } from '../../lib/coachAnswers';
 import { problemsKey, type ProblemReport } from '../../lib/problems';
@@ -23,6 +25,7 @@ import { AccountDeleting, LoadFailed, NotConfigured, NotThisSpace } from '../aut
 import { NoSpace } from '../auth/NoSpace';
 import { AuthScreen } from '../auth/AuthScreen';
 import { SortOut } from '../admin/Payments';
+import { WithCoach } from './CoachPreview';
 import { MoveMe } from '../you/MoveMe';
 import { ReportProblem } from '../you/ReportProblem';
 import you from '../you/You.module.css';
@@ -77,7 +80,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   qc.setQueryData(['inbox-unread', USER.id], 0);
   if (state === 'loading' || state === 'error') return;
 
-  qc.setQueryData(spaceRulesKey(SPACE_ID), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
+  qc.setQueryData(spaceRulesKey(SPACE_ID), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true, prayersMust: false } satisfies SpaceRules);
   qc.setQueryData(['rules-accepted', SPACE_ID, USER.id], new Date().toISOString()); // RULES-FIRST
   qc.setQueryData(onboardingKey(SPACE_ID, USER.id), {
     step: 1, focus: empty ? [] : ['deen', 'health'], blockers: [], completed_at: null, from_old_app: params.has('old'),
@@ -98,6 +101,11 @@ function seed(qc: QueryClient, params: URLSearchParams) {
       plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [],
     });
   }
+  // SOLAH-WORDS: ?apart, "I slept off" is on and the prayers stand apart.
+  if (new URLSearchParams(window.location.search).has('apart')) {
+    qc.setQueryData(prayersApartKey(SPACE_ID), '2026-01-01');
+    qc.setQueryData(sleptOffKey(SPACE_ID), { enabled: true, month: '2026-01-01', available: true, used: null } satisfies SleptOffState);
+  }
   qc.setQueryData(graceKey(SPACE_ID), {
     leave: { this_month: empty ? 0 : 2, next_month: 1 },
     bookedLeave: empty || params.has('paused') ? [] : [{ day: date(4) }],
@@ -111,7 +119,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   } satisfies Grace);
   qc.setQueryData(spaceRulesKey(SPACE_ID), {
     standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,
-    pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true,
+    pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true, prayersMust: false,
   } satisfies SpaceRules);
 
   // ?coins: enough coins to pay for a missed day's donation.
@@ -302,6 +310,7 @@ export function Component() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={{ id: SPACE_ID, slug: 'wmt', name: 'We Move Tomorrow', role }}>
+          <WithCoach client={client} user={USER.id} bar>
           <Suspense fallback={null}>
             <Routes>
               <Route path="auth/:state" element={<AuthStates />} />
@@ -309,6 +318,7 @@ export function Component() {
               <Route path="*" element={<div style={{ maxWidth: 900, margin: '0 auto' }}><Screens /></div>} />
             </Routes>
           </Suspense>
+          </WithCoach>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

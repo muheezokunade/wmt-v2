@@ -17,7 +17,8 @@ export type MissedDay = {
   own: boolean;
   member: Person;
 };
-export type UndoneDay = { day: string; reason: string; followed: boolean; undone_at: string; by: string | null; member: Person };
+/** `reason` is null for a day the app put right itself: an admin always gives one. */
+export type UndoneDay = { day: string; reason: string | null; followed: boolean; undone_at: string; by: string | null; member: Person };
 /** SYNC-LATER part B: ticks that reached us after their day's lock, by member and day (90 days). */
 export type LateTicks = { day: string; ticks: number; made_from: string; made_to: string; arrived: string; status: 'counts' | 'missed' | null; member: Person };
 export type MissedDays = { missed: MissedDay[]; undone: UndoneDay[]; late?: LateTicks[] };

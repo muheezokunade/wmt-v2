@@ -12,6 +12,17 @@
   background: #101a2a;
   color: white;
 }
+/* PUBLIC-SHADES: the dark public pages' shades (shape in tokens.css, --pub-*). Shades, not outlines. */
+.site,
+.join {
+  --pub-second: #ffffff24;           /* the second button */
+  --pub-second-over-art: #0f1a2cd9;  /* the second button over a photo */
+  --pub-field: #ffffff1f;            /* a filled field */
+  --pub-field-focus: #ffffff2b;
+  --pub-pill: #ffffff1f;             /* a choice pill */
+  --pub-pill-on: #ffffff3d;          /* a chosen pill */
+  --pub-card: #ffffff14;             /* a card or notice on the page */
+}
 .nav {
   display: flex;
   gap: 1rem;
@@ -150,7 +161,7 @@
   min-height: 44px;
   margin-left: auto;
   padding: 0 14px;
-  border-radius: var(--radius-button);
+  border-radius: var(--pub-nav-radius);
   background: white;
   /* Like .button (#634): the website is always dark, but --ink is white in Dusk, so a fixed dark ink. */
   color: #171a20 !important;
@@ -163,10 +174,10 @@
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  min-height: 46px;
+  min-height: var(--pub-button-h);
   padding: 0.65rem 1rem;
   border: 0;
-  border-radius: var(--radius-button);
+  border-radius: var(--pub-radius);
   font: inherit;
   font-weight: 700;
   text-align: center;
@@ -178,10 +189,12 @@
   color: #171a20;
 }
 .ghost {
-  background: #111a2dd9;
+  background: var(--pub-second);
   color: white;
-  border: 1px solid #ffffff70;
 }
+/* On the home page's bright photos the soft shade is darker, so the words stay clear (Reviewer, #830 29 Dec 14:53: only
+   there; the event page's photos are dark, so its second buttons keep the soft shade, as Contact's). */
+.home .art ~ .actions .ghost { background: var(--pub-second-over-art); }
 /* GOOGLE-FIRST: the first and biggest button once a place is saved. */
 .google { gap: 0.75rem; min-height: 64px; font-size: 1.0625rem; cursor: pointer; }
 .google:disabled { opacity: 0.6; cursor: progress; }
@@ -253,16 +266,17 @@
 .form input:not([type='checkbox']) {
   width: 100%;
   min-height: 48px;
-  padding: 0.65rem;
-  border: 1px solid #ffffff90;
-  border-radius: var(--radius-button);
+  padding: 0.65rem 0.85rem;
+  border: var(--pub-field-line) solid transparent;
+  border-radius: var(--pub-field-radius);
   font: inherit;
   /* UI audit finding 4: 'font: inherit' outranked base.css and made Join's fields 15px, so iPhone
      Safari zoomed on focus. At least 16px, growing with the member's text size. */
   font-size: max(1rem, 16px);
   color: white;
-  background: #16213bbd;
+  background: var(--pub-field);
 }
+.form input:not([type='checkbox']):focus { background: var(--pub-field-focus); }
 .field,
 .choices {
   display: grid;
@@ -284,17 +298,18 @@
   min-height: 44px;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid #ffffff90;
+  padding: 0.3rem 0.75rem;
   border-radius: 100px;
+  background: var(--pub-pill);
 }
+.optionList label:has(input:checked) { background: var(--pub-pill-on); }
 .center {
   text-align: center;
 }
 .notice {
-  padding: 0.7rem;
+  padding: 0.7rem 0.85rem;
   background: #0a132a;
-  border-radius: var(--radius-button);
+  border-radius: var(--pub-field-radius);
 }
 .site :focus-visible,
 .join :focus-visible {
@@ -381,12 +396,12 @@
 }
 .menuRows { display: flex; flex-direction: column; margin-top: 8px; }
 .menuSheet .menuRows a {
-  display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; min-height: 56px;
   color: var(--ink); text-decoration: none; font-size: 1.25rem; font-weight: 700;
 }
 .menuSheet .menuJoin {
-  margin-top: auto; display: flex; align-items: center; justify-content: center; min-height: 48px;
-  border-radius: 4px; background: var(--ink); color: var(--surface); text-decoration: none; font-weight: 700;
+  margin-top: auto; display: flex; align-items: center; justify-content: center; min-height: var(--pub-button-h);
+  border-radius: var(--pub-radius); background: var(--ink); color: var(--surface); text-decoration: none; font-weight: 700;
 }
 .site :focus-visible .menuSheet, .menuSheet :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -396,6 +411,8 @@
 .feeNote { margin: -4px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: #ffffffb3; }
 .join { --danger-on-dark: #ffb4a8; }
 .join [aria-invalid='true'] { border-color: var(--danger-on-dark); }
+.join [aria-invalid='true']:focus { border-color: var(--danger-on-dark); }
+.form input:not([type='checkbox'])[aria-invalid='true'] { border-color: var(--danger-on-dark, #ffb4a8); }
 .join p[id$='-error'] { color: var(--danger-on-dark); }
 
 /* Finding 44: How it works, one section per idea with its photo; the Join button as on home. */
@@ -404,7 +421,7 @@
 .infoSection { margin-top: 2.75rem; }
 .info .infoSection h2 { margin: 0 0 0.75rem; font-size: 1.5rem; scroll-margin-top: 1rem; }
 .infoSection p { margin: 0; max-width: 60ch; }
-.infoPhoto, .band { display: block; width: 100%; height: 220px; object-fit: cover; object-position: center 72%; border-radius: 4px; background: #19283c; }
+.infoPhoto, .band { display: block; width: 100%; height: 220px; object-fit: cover; object-position: center 72%; border-radius: var(--pub-radius); background: #19283c; }
 .infoPhoto { margin-bottom: 0.85rem; }
 .infoPhoto[data-photo='day'] { object-position: center 60%; }
 .band { margin-top: 1.75rem; }
@@ -415,7 +432,7 @@
   border-radius: 50%; background: #ffc904; color: #171a20; font-weight: 700;
 }
 .info .price { margin: 2.75rem 0 0; font-weight: 600; }
-.info .button, .info .ghost { display: flex; width: 100%; box-sizing: border-box; min-height: 48px; }
+.info .button, .info .ghost { display: flex; width: 100%; box-sizing: border-box; }
 .info > .button, .info article .button { margin-top: 2.5rem; }
 .info > .price + .button { margin-top: 0.85rem; }
 @media (min-width: 720px) {
@@ -501,12 +518,6 @@
 .day li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; line-height: 1.35; color: #ffffffa6; }
 .day .ticked { color: white; }
 .day small { flex: none; font-size: 0.875rem; color: #a9b8cb; }
-/* The home page's buttons are rounded like the app's cards, and the second one is a soft shade, not an outline.
-   Only the home page: the event pages use .actions too, beside square fields. */
-.home .actions .button, .home .actions .ghost { min-height: 52px; border-radius: 18px; }
-.home .actions .ghost { border: 0; background: #ffffff24; }
-.home .art ~ .actions .ghost { background: #0f1a2cd9; }
-.home .joinNav { border-radius: 14px; }
 @media (max-width: 719px) {
   .belts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
@@ -536,9 +547,11 @@
 .check { display: grid; gap: 0.5rem; max-width: 22.5rem; margin-top: 1.75rem; }
 .check label { font-weight: 600; }
 .check input {
-  box-sizing: border-box; width: 100%; min-height: 48px; padding: 0.65rem 0.85rem; border: 1px solid #ffffff90; border-radius: var(--radius-button);
-  background: #16213b; color: white; font: inherit; font-size: max(1rem, 16px); text-transform: uppercase;
+  box-sizing: border-box; width: 100%; min-height: 48px; padding: 0.65rem 0.85rem; border: var(--pub-field-line) solid transparent;
+  border-radius: var(--pub-field-radius); background: var(--pub-field); color: white; font: inherit; font-size: max(1rem, 16px);
+  text-transform: uppercase;
 }
+.check input:focus { background: var(--pub-field-focus); }
 .stack { display: grid; gap: 0.75rem; margin-top: 1.75rem; }
 /* FIRST-MINUTES: on a short phone (360 by 640) the spaces close up, so Join's button is on the screen as the page opens. */
 @media (max-width: 719px) and (max-height: 700px) {

@@ -10,6 +10,15 @@ import { dayKey } from './dayKey';
  */
 export const PRAYERS_APART_FROM = '2027-01-01';
 
+/**
+ * SOLAH-WORDS (Muheez, via the Reviewer, 2 January 2027): a prayer left unticked no longer makes the day missed. It is the
+ * database's space_settings.prayers_compulsory for WMT: the signed-in screens read that (usePrayersCompulsory), and the
+ * public pages, which can't, go by this. If the setting is switched back on, change this with it, and the old words return.
+ */
+export const PRAYERS_COMPULSORY: boolean = false;
+/** The day Terms last changed: when the words of SOLAH-WORDS went out. */
+export const SOLAH_WORDS_FROM = '2027-01-02';
+
 /** The calendar day in WMT's own time zone (Lagos): the public pages go by it. */
 export function wmtDay(now: Date = new Date()): string {
   return dayKey(now, 'Africa/Lagos');   // DAY-KEY (#1028): never how a locale writes a date
@@ -47,8 +56,8 @@ export const withRulesDay = (to: string, search: string): string => {
 };
 
 /** "Every day counts" on the website's home and after an event (two lines; the event page joins them). */
-export const everyDayLine = (now: Date = new Date(), from: string | null = PRAYERS_APART_FROM): string => (prayersApartNow(now, from)
-  ? 'Your five prayers, and small tasks around them.\nTick all five, and 80% of your tasks, by 11pm.'
+export const everyDayLine = (now: Date = new Date(), from: string | null = PRAYERS_APART_FROM, compulsory = PRAYERS_COMPULSORY): string => (prayersApartNow(now, from)
+  ? `Your five prayers, and small tasks around them.\n${compulsory ? 'Tick all five, and 80% of your tasks, by 11pm.' : 'Tick off 80% of your tasks by 11pm.'}`
   : 'Small tasks around your five prayers.\nTick off 80% by 11pm.');
 
 /** How it works and Our rules, from the start date (members asked). Excused days are seen only by the sister herself. */

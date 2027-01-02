@@ -88,8 +88,8 @@ export function Component() {
         <div className={s.card}>
           <p className={s.cardText} style={{ margin: 0 }}>
             {d.prayers
-              // PRAYERS-APART: that day the prayers stood apart: her own actions in the %, and all five to count.
-              ? `${d.prayers.own_done} of ${d.prayers.own_total} of your own done · ${d.pct}%. ${counts ? 'The day counts.' : `All five prayers, ${d.standard_pct}% of your own and every MUST make it count.`}`
+              // PRAYERS-APART: that day the prayers stood apart: her own actions in the %, and, while they're compulsory, all five to count.
+              ? `${d.prayers.own_done} of ${d.prayers.own_total} of your own done · ${d.pct}%. ${counts ? 'The day counts.' : `${d.prayers.compulsory ? 'All five prayers, ' : ''}${d.standard_pct}% of your own and every MUST make it count.`}`
               : total === 0
               ? 'There were no actions that day.'
               : `${done} of ${total} done · ${d.pct}%. ${counts ? 'The day counts.' : `${d.standard_pct}% and every MUST make it count.`}`}

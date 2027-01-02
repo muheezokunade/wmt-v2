@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { Sheet } from './ui';
+import { Sheet } from './ui/Sheet';
 import { howTo, howToFiles, lengthLabel, type HowToId } from '../lib/howto';
 import { useHowToVideo } from './useHowToVideo';
 import s from './HowTo.module.css';

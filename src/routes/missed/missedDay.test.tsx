@@ -39,7 +39,7 @@ describe('MISSED-DAY-PAGE: why, in words', () => {
   it('under the %, nothing ticked, something overdue, or nothing it can say', () => {
     expect(whyLine(page({ reason: 'under', pct: 60 }))).toBe('A day needs 80%, and this one closed at 60%.');
     expect(whyLine(page({ reason: 'under', pct: 75, standard_pct: 70 }))).toBe('This day closed at 75%, under what a day needed then.');
-    expect(whyLine(page({ done: 0, pct: 0 }))).toBe('Nothing was ticked before 11:00pm.');
+    expect(whyLine(page({ done: 0, pct: 0 }))).toBe('No actions were ticked before 11:00pm.');
     const overdue: MissedDayPage['overdue'] = [{ kind: 'reflection_note', day: '2027-03-07', to: null }, { kind: 'buddy_note', day: '2027-03-08', to: 'Yusuf' }];
     expect(whyLine(page({ reason: 'overdue', overdue: overdue.slice(0, 1) }))).toBe('Your voice note for Sun 7 Mar was overdue when ticking closed, so the day didn’t count.');
     expect(whyLine(page({ reason: 'overdue', overdue }))).toBe('Your voice note for Sun 7 Mar and your voice note to Yusuf for Mon 8 Mar were overdue when ticking closed, so the day didn’t count.');
@@ -89,9 +89,9 @@ describe('MISSED-DAY-PAGE: my own day', () => {
   it('nothing ticked; a day undone or pardoned since; nothing owed any more', async () => {
     const { queryClient } = openMine(page({ status: 'pardoned', undone: true, owed: null, done: 0, pct: 0, tasks: [task('Read the Quran', 'left', { must: true })] }));
     // Said once: no empty "Done" under it.
-    expect(await screen.findByText('Nothing was ticked before 11:00pm.')).toBeTruthy();
+    expect(await screen.findByText('No actions were ticked before 11:00pm.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^Done/ })).toBeNull();
-    expect(screen.getByText('An admin undid this since, so it no longer counts as missed.')).toBeTruthy();
+    expect(screen.getByText('This was put right since, so it no longer counts as missed.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Send voice note' })).toBeNull();
     act(() => void queryClient.setQueryData(missedDayKey(TEST_SPACE.id, DAY, null), page({ status: 'pardoned', undone: false })));
     expect(await screen.findByText('It was pardoned since, so it no longer counts as missed.')).toBeTruthy();
@@ -270,5 +270,46 @@ describe('MISSED-DAY-PAGE: one source only', () => {
       expect(code, file).not.toMatch(/\.from\(/);
       expect([...code.matchAll(/\.rpc\('([^']+)'/g)].map((m) => m[1]), file).toEqual(file.endsWith('missedDay.ts') ? ['missed_day_page'] : []);
     }
+  });
+});
+
+// ADMIN-WORDS (Reviewer, #830 29 Dec 18:34): from the prayers' start date, a day under the standard can have every prayer
+// ticked and none of her own actions. "Nothing was ticked" would sit above "Prayers · 5 of 5": untrue, and it hurts.
+describe('ADMIN-WORDS: all five prayers, none of her three actions', () => {
+  const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+  const fivePrayersNoActions = (own: boolean): MissedDayPage => page({
+    own, reason: 'under', done: 0, total: 3, pct: 0,
+    ...(own ? { prayers: { due: 5, done: 5, left: [], compulsory: true } } : {}),
+    tasks: [
+      ...(own ? PRAYERS.map((p) => task(p, 'done', { builtin: p })) : []),
+      task('Dhikr', 'left'), task('Walk', 'left'), task('Python', 'left'),
+    ],
+  });
+
+  it('her own page says no actions were ticked, above her five prayers', async () => {
+    openMine(fivePrayersNoActions(true));
+    expect(await screen.findByText('No actions were ticked before 11:00pm.')).toBeTruthy();
+    expect(screen.getByText('Prayers · 5 of 5')).toBeTruthy();
+    expect(screen.queryByText(/Nothing was ticked/)).toBeNull();
+  });
+
+  it('her prayers are in the day’s order, Fajr to Isha, the ones left first', async () => {
+    const shuffled = (own: boolean): MissedDayPage => ({ ...fivePrayersNoActions(own), tasks: [
+      task('Asr', 'done', { builtin: 'asr' }), task('Fajr', 'done', { builtin: 'fajr' }), task('Isha', 'left', { builtin: 'isha' }),
+      task('Dhuhr', 'done', { builtin: 'dhuhr' }), task('Maghrib', 'left', { builtin: 'maghrib' }), task('Dhikr', 'left'),
+    ], prayers: { due: 5, done: 3, left: ['maghrib', 'isha'], compulsory: true } });
+    openMine(shuffled(true));
+    expect(await screen.findByText(/^Prayers ·/)).toBeTruthy();
+    const list = screen.getByText(/^Prayers ·/).closest('section')!.querySelectorAll('li');
+    expect([...list].map((li) => /Fajr|Dhuhr|Asr|Maghrib|Isha/.exec(li.textContent ?? '')?.[0])).toEqual(['Maghrib', 'Isha', 'Fajr', 'Dhuhr', 'Asr']);
+  });
+
+  it('an admin’s page says the same, and shows no prayer', async () => {
+    const theirs = renderApp('/admin/missed-days/day', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    theirs.queryClient.setQueryData(missedDayKey(TEST_SPACE.id, DAY, 'm1'), fivePrayersNoActions(false));
+    await act(() => theirs.router.navigate('/admin/missed-days/day', { state: { member: 'm1', name: 'Halimah', day: DAY } }));
+    expect(await screen.findByText('No actions were ticked before 11:00pm.')).toBeTruthy();
+    expect(screen.queryByText(/Prayers ·/)).toBeNull();
+    expect(screen.queryByText(/Nothing was ticked/)).toBeNull();
   });
 });

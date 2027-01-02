@@ -1,20 +1,21 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { Button, LoadError, Row, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
+import { Button, LoadError, Row, ScreenSkeleton, SegmentedControl, SubHeader, TextButton } from '../../components/ui';
 import { BackIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
 import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { clearable, groupQueue, isOwnItem, itemState, namesOnce, unsettled, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
+import { clearable, groupQueue, isOwnItem, itemState, namesOnce, settledLists, toConfirm, toDo, unsettled, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
-import { naira } from '../../lib/missed';
 import { formatDateTimeIn } from '../../lib/time';
 import { lateThisWeek } from '../../lib/lateTicks';
 import { ClearOwedSheet } from './ClearOwedSheet';
 import { MissItemDetail, SeeDay } from './MissItemDetail';
 import { useMissedDays } from '../../lib/undoMissed';
-import { KIND, scored, shortDay, WHY } from './missedWords';
+import { missedHeading, shortDay, whatOwed } from './missedWords';
+import { SettledList } from './SettledList';
+import { blockedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Admin.module.css';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -24,17 +25,19 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * day opened, with its deadline in the member's own time. Play the voice note or open the proof,
  * then Confirm or Ask again (with a note). Both go to the audit log (D-05's review_miss_item).
  */
+/** MISSED-TABS (Muheez, 2 Jan): what's done has tabs of its own, so every number on To do is something still to do. */
+type Tab = 'todo' | 'confirmed' | 'cleared';
 type Filter = 'to_confirm' | 'all' | 'reflection_note' | 'buddy_note' | 'donation' | 'overdue';
 
 // #27, 12 Dec (Reviewer): grouped by member and missed day, most urgent first, 20 groups a page.
 const PAGE = 20;
 
 /**
- * MISSED-DAY-PAGE: an admin goes through several people one after the other, so Back brings the same list back: the filter,
+ * MISSED-DAY-PAGE: an admin goes through several people one after the other, so Back brings the same list back: the tab, the filter,
  * how much of it was shown, how far down they were, and focus on the "See what happened" they opened. Kept in memory, never
  * in the address, and only for Back: opened afresh, the list starts afresh.
  */
-type Place = { space: string; chosen: Filter | null; pages: number; listAt: number; opened?: { from: string; at: number } | undefined };
+type Place = { space: string; tab: Tab; chosen: Filter | null; pages: number; listAt: number; opened?: { from: string; at: number } | undefined };
 let kept: Place | null = null;
 
 const clock = (at: string, tz: string) => formatDateTimeIn(new Date(at), tz);
@@ -44,8 +47,6 @@ const mmss = (sec: number | null) => (sec === null ? '' : `${Math.floor(sec / 60
 function badge(item: QueueItem, now: number): { text: string; tone: string | undefined } {
   const st = itemState(item, now);
   if (st === 'overdue') return { text: 'Overdue', tone: s.chipBad };
-  if (st === 'bailed') return { text: 'Paid with coins', tone: s.chipQuiet };
-  if (st === 'confirmed') return { text: 'Confirmed', tone: s.chipGood };
   if (st === 'to_confirm') {
     return item.submitted_at && Date.parse(item.submitted_at) > Date.parse(item.due_at) ? { text: 'Late', tone: s.chipWarn } : { text: 'On time', tone: s.chipGood };
   }
@@ -55,8 +56,6 @@ function badge(item: QueueItem, now: number): { text: string; tone: string | und
 /** The facts under an item. Each stays whole when the line wraps. */
 function facts(item: QueueItem): string[] {
   const sent = `sent ${clock(item.submitted_at ?? item.due_at, item.owner.time_zone)}`;
-  if (item.status === 'bailed_out') return [`Cleared with ${item.kind === 'donation' ? 50 : 100} coins`, 'nothing to confirm'];
-  if (item.status === 'confirmed') return ['Confirmed'];
   if (item.status === 'open') return [item.note ? `Asked again: ${item.note}` : item.kind === 'donation' ? 'No proof yet' : 'Not recorded yet'];
   if (item.kind === 'donation') return ['Proof uploaded', sent];
   if (item.submitted_via === 'whatsapp') return ['Sent on WhatsApp: check the group', sent];
@@ -71,6 +70,9 @@ export function Component() {
   const queue = useMissedQueue(space.id);
   // WHY-MISSED: the reason, from the admins' own list of missed days (31 days). Without it a row reads as before.
   const missedRead = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin');
+  // ADMIN-WORDS: the Members screen's own list (Admin home reads the same), so "can't tick" is the number Members shows.
+  const membersRead = useAdminMembers(space.id, space.role === 'owner' || space.role === 'admin');
+  const blocked = membersRead.data ? blockedCount(membersRead.data) : null;
   const missedDays = missedRead.data?.missed;
   // SYNC-LATER part B: ticks that reached us after their day's lock (by the phone's own clock), newest first.
   const late = missedRead.data?.late ?? [];
@@ -78,6 +80,7 @@ export function Component() {
   const whyOf = (i: QueueItem) => reasons.get(`${i.member_id}:${i.day}`) ?? null;
   const arrived = useNavigationType();
   const [back] = useState(() => (arrived === 'POP' && kept?.space === space.id ? kept : null));
+  const [tab, setTab] = useState<Tab>(back?.tab ?? 'todo');
   const [chosen, setChosen] = useState<Filter | null>(back?.chosen ?? null);
   const [pages, setPages] = useState(back?.pages ?? 1);
   const [notice, setNotice] = useState<string | null>(null);
@@ -101,16 +104,21 @@ export function Component() {
   const detail = useRef<HTMLElement>(null);
   const now = Date.now();
 
-  const items = useMemo(() => queue.data?.items ?? [], [queue.data]);
-  const filter: Filter = chosen ?? (items.some((i) => i.status === 'submitted') ? 'to_confirm' : 'all');
-  const shown = items.filter((i) =>
-    filter === 'all' ? true : filter === 'to_confirm' ? i.status === 'submitted' : filter === 'overdue' ? itemState(i, now) === 'overdue' : i.kind === filter,
-  );
+  const everything = useMemo(() => queue.data?.items ?? [], [queue.data]);
+  const items = useMemo(() => everything.filter(toDo), [everything]);
+  const settled = useMemo(() => settledLists(everything, missedRead.data?.undone ?? []), [everything, missedRead.data]);
+  const fits = (i: QueueItem, f: Filter) =>
+    f === 'all' ? true : f === 'to_confirm' ? toConfirm(i, userId) : f === 'overdue' ? itemState(i, now) === 'overdue' : i.kind === f;
+  const many = (f: Filter) => items.filter((i) => fits(i, f)).length;
+  // A filter that has run out isn't offered, so the list goes back to what waits for Confirm, or to all of it.
+  const offered = (f: Filter) => f === 'to_confirm' || f === 'all' || many(f) > 0;
+  const filter: Filter = chosen && offered(chosen) ? chosen : many('to_confirm') > 0 ? 'to_confirm' : 'all';
+  const shown = items.filter((i) => fits(i, filter));
   const groups = groupQueue(shown, now);
   const visible = groups.slice(0, pages * PAGE);
   const waiting = (i: QueueItem) => i.status === 'submitted';
-  const chosenItem = items.find((i) => i.id === selected && waiting(i));
-  const current = chosenItem ?? visible.flatMap((g) => g.items).find(waiting) ?? null;
+  const chosenItem = tab === 'todo' ? items.find((i) => i.id === selected && waiting(i)) : undefined;
+  const current = tab === 'todo' ? (chosenItem ?? visible.flatMap((g) => g.items).find(waiting) ?? null) : null;
   const openId = chosenItem?.id;
 
   function open(id: string) {
@@ -130,7 +138,7 @@ export function Component() {
     if (openId) detail.current?.scrollIntoView?.({ block: 'start' });
     else if (place.current) window.scrollTo(0, place.current);
   }, [openId]);
-  useEffect(() => { kept = { space: space.id, chosen, pages, listAt: place.current }; }, [space.id, chosen, pages]);
+  useEffect(() => { kept = { space: space.id, tab, chosen, pages, listAt: place.current }; }, [space.id, tab, chosen, pages]);
   // After the effect above, and once the rows are there: the queue may have to be read again.
   const returned = useRef(false);
   const ready = Boolean(queue.data);
@@ -142,7 +150,7 @@ export function Component() {
   }, [ready, back]);
   const see = (from: string) => ({
     back: back?.opened?.from === from,
-    onOpen: () => { kept = { space: space.id, chosen, pages, listAt: place.current, opened: { from, at: window.scrollY } }; },
+    onOpen: () => { kept = { space: space.id, tab, chosen, pages, listAt: place.current, opened: { from, at: window.scrollY } }; },
   });
 
   if (space.role !== 'owner' && space.role !== 'admin') {
@@ -166,20 +174,15 @@ export function Component() {
     );
   }
 
-  const toConfirm = items.filter((i) => i.status === 'submitted');
-  const overdue = items.filter((i) => itemState(i, now) === 'overdue');
-  const bailed = items.filter((i) => i.status === 'bailed_out');
-  const count = (k: QueueItem['kind']) => toConfirm.filter((i) => i.kind === k).length;
-
-  const coins = [plural(bailed.filter((i) => i.kind !== 'donation').length, 'voice note'), plural(bailed.filter((i) => i.kind === 'donation').length, 'donation')];
-
-  const FILTERS: Array<[Filter, string]> = [
-    ['to_confirm', `To confirm ${toConfirm.length}`],
-    ['overdue', `Overdue ${overdue.length}`],
-    ['all', `All ${items.length}`],
-    ['reflection_note', `Voice notes ${items.filter((i) => i.kind === 'reflection_note').length}`],
-    ['buddy_note', `Buddy notes ${items.filter((i) => i.kind === 'buddy_note').length}`],
-    ['donation', `Donations ${items.filter((i) => i.kind === 'donation').length}`],
+  const count = (k: QueueItem['kind']) => items.filter((i) => toConfirm(i, userId) && i.kind === k).length;
+  const NAMES: Array<[Filter, string]> = [['to_confirm', 'To confirm'], ['overdue', 'Overdue'], ['all', 'All'],
+    ['reflection_note', 'Voice notes'], ['buddy_note', 'Buddy notes'], ['donation', 'Donations']];
+  // No number until it's known: days undone are read apart, and "Cleared 2" mustn't turn into "Cleared 5" on a slow line.
+  const tabName = (name: string, n: number, known: boolean) => (known ? `${name} ${n}` : name);
+  const TABS: Array<{ id: Tab; name: string }> = [
+    { id: 'todo', name: tabName('To do', items.length, ready) },
+    { id: 'confirmed', name: tabName('Confirmed', settled.confirmed.length, ready) },
+    { id: 'cleared', name: tabName('Cleared', settled.cleared.length, ready && Boolean(missedRead.data)) },
   ];
 
   return (
@@ -187,18 +190,19 @@ export function Component() {
       <SubHeader title="Missed days" subline="What members owe for missed days. Deadlines are in each member's own time."
         onBack={() => void (openId && narrow() ? navigate(-1) : navigate('/you'))} />
       <div ref={column} className={`${s.body} ${s.wide} ${s.pages}`} data-open={openId ? '' : undefined}>
-        <div className={s.tiles}>
+        <div className={`${s.tiles} ${s.tilesThree}`}>
           <div className={s.tile}>
             <div className={s.tileLabel}>TO CONFIRM</div>
-            <div className={s.tileNum}>{toConfirm.length}</div>
+            <div className={s.tileNum}>{many('to_confirm')}</div>
             <div className={s.tileLine}>
               {plural(count('reflection_note'), 'voice note')} · {plural(count('buddy_note'), 'buddy note')} · {plural(count('donation'), 'donation')}
             </div>
           </div>
+          {/* ADMIN-WORDS: how many people can't tick (the Members screen's own "Blocked"), then the things overdue. */}
           <div className={s.tile}>
-            <div className={s.tileLabel}>OVERDUE</div>
-            <div className={s.tileNum}>{overdue.length}</div>
-            <div className={s.tileLine}>ticking blocked for these members</div>
+            <div className={s.tileLabel}>CAN’T TICK</div>
+            <div className={s.tileNum}>{blocked ?? '—'}</div>
+            <div className={s.tileLine}>{blocked === 1 ? 'member' : 'members'} · {plural(many('overdue'), 'thing')} overdue</div>
           </div>
           <div className={s.tile}>
             <div className={s.tileLabel}>BLOCKED 3 DAYS RUNNING</div>
@@ -207,11 +211,6 @@ export function Component() {
               {namesOnce((queue.data?.blocked3 ?? []).map((b) => b.first_name)) || 'Nobody'}
               {(queue.data?.blocked3.length ?? 0) > 0 ? ' · contact them today' : ''}
             </div>
-          </div>
-          <div className={s.tile}>
-            <div className={s.tileLabel}>PAID WITH COINS THIS WEEK</div>
-            <div className={s.tileNum}>{bailed.length}</div>
-            <div className={s.tileLine}>{bailed.length ? coins.filter((c) => !c.startsWith('0 ')).join(' · ') : 'Nobody'}</div>
           </div>
         </div>
 
@@ -223,13 +222,19 @@ export function Component() {
         </div></div>
 
 
-        <div className={s.filters} role="group" aria-label="Show">
-          {FILTERS.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={filter === id} className={`${s.filter} ${filter === id ? s.filterOn : ''}`} onClick={() => { setChosen(id); setPages(1); }}>
-              {label}
-            </button>
-          ))}
+        <div className={s.tabsRow}>
+          <SegmentedControl label="Which missed days" value={tab} options={TABS} onChange={(next) => { setTab(next); setPages(1); setNotice(null); }} />
         </div>
+
+        {tab === 'todo' && (
+          <div className={s.filters} role="group" aria-label="Show">
+            {NAMES.filter(([id]) => offered(id)).map(([id, name]) => (
+              <button key={id} type="button" aria-pressed={filter === id} className={`${s.filter} ${filter === id ? s.filterOn : ''}`} onClick={() => { setChosen(id); setPages(1); }}>
+                {name} {many(id)}
+              </button>
+            ))}
+          </div>
+        )}
 
         {notice && (
           <p ref={said} tabIndex={-1} className={s.summary} role="status">
@@ -237,14 +242,23 @@ export function Component() {
           </p>
         )}
 
-        <div className={s.split}>
+        {tab === 'confirmed' && <SettledList lines={settled.confirmed} pages={pages} onMore={() => setPages((n) => n + 1)} empty="Nothing confirmed in the last 30 days." />}
+        {tab === 'cleared' && (
+          <SettledList lines={settled.cleared} pages={pages} onMore={() => setPages((n) => n + 1)} empty={missedRead.data ? 'Nothing cleared in the last 30 days.' : null}
+            broken={missedRead.isError ? () => void missedRead.refetch() : undefined} />
+        )}
+
+        {tab === 'todo' && <div className={s.split}>
           <div className={s.lookList}>
             {queue.isLoading && <ScreenSkeleton label="Loading the queue" hero={false} rows={6} />}
-            {!queue.isLoading && shown.length === 0 && <p className={s.empty}>Nothing here. Every missed day is dealt with.</p>}
+            {!queue.isLoading && shown.length === 0 && <p className={s.empty}>{items.length === 0 ? 'Nothing to do. Every missed day is dealt with.' : 'Nothing to confirm.'}</p>}
             {visible.map((g) => {
               // CLEAR-OWED: all of that day's, whichever filter is on.
               const owed = clearable(items, g.items[0]!.member_id, g.day, userId);
               const why = whyOf(g.items[0]!);
+              // Partly done: how much of the day is left. Only what an admin or coins settled counts as done (settledLists).
+              const left = unsettled(items, g.items[0]!.member_id, g.day).length;
+              const done = [...settled.confirmed, ...settled.cleared].filter((l) => l.item?.member_id === g.items[0]!.member_id && l.day === g.day).length;
               return (<section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
                 <h2 className={s.groupHead}>
                   <span className={s.ini} aria-hidden="true">
@@ -253,7 +267,7 @@ export function Component() {
                   <span className={s.itemBody}>
                     <span className={s.itemName}>{g.name}</span>
                     <span className={s.itemLine} style={{ display: 'block' }}>
-                      Missed {shortDay(g.day)}{scored(g.pct)}{why ? `: ${WHY[why]}` : ''} · {plural(g.items.length, 'item').replace(' ', '\u00a0')}
+                      {missedHeading(g.day, g.pct, why)} · {(done > 0 ? `${left} of ${left + done} left` : plural(g.items.length, 'item')).replaceAll(' ', '\u00a0')}
                     </span>
                   </span>
                 </h2>
@@ -269,7 +283,7 @@ export function Component() {
                     <>
                       <span className={s.itemBody}>
                         <span className={s.itemName}>
-                          {i.kind === 'buddy_note' ? `Buddy voice note from ${i.owner.first_name ?? 'their buddy'}` : i.kind === 'donation' ? `Donation ${naira(i.amount_kobo ?? 0)}` : KIND[i.kind]}
+                          {whatOwed(i)}
                         </span>
                         <span className={`${s.itemLine} ${s.dotted}`}>
                           {facts(i).map((f) => <Fragment key={f}><span>{f}</span>{' '}</Fragment>)}
@@ -303,7 +317,7 @@ export function Component() {
               </StillTaps>
             </section>
           )}
-        </div>
+        </div>}
       </div>
       {clearing && (
         <ClearOwedSheet name={clearing.name} items={clearing.items} own={clearing.own} onClose={() => setClearing(null)}

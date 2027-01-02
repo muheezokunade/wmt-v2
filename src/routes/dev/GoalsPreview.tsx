@@ -9,6 +9,7 @@ import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { goalProgressKey, goalsKey, goalsWithActions, monthEnd, monthStart, nextMonthStart, type Goal, type TaskRow } from '../../lib/goals';
 import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
 import { coachKey, type CoachState } from '../../lib/coach';
+import { WithCoach } from './CoachPreview';
 import { profileKey } from '../../lib/you';
 import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionRequests';
 import { firstDayKey, monthRecapKey, type MonthRecap } from '../../lib/monthReview';
@@ -24,7 +25,7 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
  * starter goals with five days ticked, and /dev/goals/review/YYYY-MM-01 is that month's review.
  * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
- * COACH: ?coach shows "Plan with me" as if the coach were open.
+ * COACH: ?coach shows "Plan with me" as if the coach were open; ?coach=<a state of /dev/coach> has the coach itself, and its button.
  * GOAL-SAVED: ?ahead=2 has two goals saved for next month; ?none has none this month.
  * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
@@ -180,9 +181,11 @@ export function GoalsPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
-          </div>
+          <WithCoach client={client} user={USER.id} bar>
+            <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+              <Outlet />
+            </div>
+          </WithCoach>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

@@ -1,5 +1,16 @@
 /* ADHKAAR: the approved look (reviewer-adhkaar 8cd86bbc, 30 Dec 2026). */
 .page { width: 100%; max-width: 560px; margin: 0 auto; }
+/* ADHKAAR-SEARCH: over the sky, so its box has its own ground. */
+.search { position: relative; color: var(--ink-muted); }
+.search > svg { position: absolute; inset-inline-start: 16px; inset-block: 0; margin-block: auto; pointer-events: none; }
+.search input { box-sizing: border-box; width: 100%; min-height: 50px; padding: 12px 52px 12px 46px; border: 0; border-radius: 18px; background: #fffdf9; box-shadow: var(--look-card-shadow, none); font: inherit; font-size: 1rem; color: var(--ink); appearance: none; }
+.search input::placeholder { color: var(--ink-muted); opacity: 1; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search input:focus-visible { outline: 2px solid var(--look-accent-text, var(--accent)); outline-offset: 2px; }
+.search button { position: absolute; inset-inline-end: 3px; inset-block: 0; margin-block: auto; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; cursor: pointer; }
+.found { margin: 0; font-size: var(--fs-small); color: var(--ink-muted); }
+/* Always there, as a screen reader may not say the first words of one that has just appeared. */
+.found:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 .hero { margin: 0; }
 .hero > section { padding-inline: 32px; }
 .lead { display: grid; gap: 10px; width: 100%; }
@@ -10,8 +21,8 @@
 .panel > * { border-bottom: 0; }
 .list > * { min-height: 56px; padding-block: 6px; }
 .icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #eef4f0; color: var(--look-accent-text, var(--accent)); }
-:global(html:not([data-look='dawn'], [data-look='dusk'])) .panel { background: var(--surface-soft, #f7f7f5); }
-:global(html[data-look='dusk']) .panel { background: color-mix(in srgb, var(--ink) 9%, var(--look-base)); }
+:global(html:not([data-look='dawn'], [data-look='dusk'])) :is(.panel, .search input, .tap) { background: var(--surface-soft, #f7f7f5); }
+:global(html[data-look='dusk']) :is(.panel, .search input, .tap) { background: color-mix(in srgb, var(--ink) 9%, var(--look-base)); }
 :global(html[data-look='dusk']) .icon { background: var(--chip); }
 
 .read { display: flex; flex-direction: column; min-height: 100dvh; max-width: 560px; margin: 0 auto; }
@@ -44,6 +55,16 @@
 .count span { font-size: var(--fs-small); color: var(--ink-muted); }
 .side { min-width: 72px; min-height: 48px; border: 0; background: none; font: inherit; font-size: var(--fs-body); font-weight: 600; color: var(--ink-muted); cursor: pointer; }
 
+/* ADHKAAR-COUNTER: one big circle, under the thumb. */
+.tally { flex: 1; display: grid; align-content: center; justify-items: center; gap: 28px; padding: 24px var(--page-x) calc(40px + env(safe-area-inset-bottom)); text-align: center; }
+.tally p { margin: 0; color: var(--ink-muted); }
+.tap {
+  display: grid; place-content: center; width: min(260px, 100%); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: #fffdf9; box-shadow: inset 0 0 0 6px var(--look-accent-text, var(--accent)), var(--look-card-shadow, 0 0 #0000);
+  font: inherit; font-size: min(5rem, 92px); font-weight: 300; line-height: 1; font-variant-numeric: lining-nums tabular-nums; color: var(--ink); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.tap[data-long] { font-size: min(3.75rem, 68px); }
+.tap:active { transform: scale(.97); }
+
 .done { display: grid; align-content: center; gap: 16px; min-height: 80dvh; max-width: 560px; margin: 0 auto; padding: 24px var(--page-x); text-align: center; }
 .done h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
 .done p { margin: 0 0 8px; color: var(--ink-muted); }
@@ -51,5 +72,5 @@
 
 /* A short phone: the words keep more of the screen. */
 @media (max-height: 700px) { .count { width: 104px; height: 104px; } .foot { padding-block: 12px calc(12px + env(safe-area-inset-bottom)); } }
-@media (forced-colors: active) { .count { border: 3px solid ButtonText; } }
-@media (prefers-reduced-motion: reduce) { .count:active { transform: none; } }
+@media (forced-colors: active) { .count, .tap { border: 3px solid ButtonText; } }
+@media (prefers-reduced-motion: reduce) { .count:active, .tap:active { transform: none; } }

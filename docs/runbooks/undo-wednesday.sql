@@ -44,6 +44,10 @@
 --   SOLAH. 20270222997597 (SOLAH-PERFECT), if it is in, is undone first, by its own undo
 --      (scripts/oneoff/2027-01-solah-perfect-undo.sql): #987's undo finds its texts by word and refuses while that is in,
 --      which would leave step 1 done and step 2 not. This page stops if it finds it.
+--   ADMIN. 20270222997632 (ADMIN-DAY-WORDS), if it is in, is undone first, before 20270222997590, by its own undo
+--      (scripts/oneoff/2027-01-admin-day-words-undo.sql): 997590's undo refuses while it is in. This page stops if it finds it.
+--   BOARD. 20270222997635 (LEADERBOARD), if it is in, is undone first, by its own undo (scripts/oneoff/2027-01-leaderboard-undo.sql):
+--      it reads private.day_prayers and private.prayers_apart_on, which #987's undo takes away. This page stops if it finds it.
 --
 -- HOW IT RUNS
 --   Each undo is its own transaction, as its file is written: if one stops, everything before it stays undone and nothing
@@ -124,6 +128,8 @@ select (pg_get_functiondef('public.my_share_cards(uuid)'::regprocedure) like '%'
        position('coalesce((select s.prayers_apart_from from public.space_settings s where s.space_id = p_space and s.prayers_apart_from <= v_day)'
                 in pg_get_functiondef('public.family_space(uuid)'::regprocedure)) > 0 as in_997620,
        coalesce((select pg_get_functiondef(p.oid) like '%SOLAH-PERFECT%' from pg_proc p where p.oid = to_regprocedure('private.prayers_apart_judge(uuid, uuid, date, boolean)')), false) as in_997597,
+       to_regprocedure('private.admin_miss(public.day_results)') is not null as in_997632,
+       to_regprocedure('public.leaderboard(uuid, text, text, date, integer)') is not null as in_997635,
        to_regclass('supabase_migrations.schema_migrations') is not null as has_list \gset
 \if :has_list
   select exists (select 1 from supabase_migrations.schema_migrations where version = '20270222997900') as in_997900 \gset
@@ -138,6 +144,12 @@ select 'UNDO-WEDNESDAY ' || :'way' || ' · ' || to_char(now() at time zone 'Afri
 \endif
 \if :in_997597
   do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997597 (SOLAH-PERFECT) is in. Undo it first, by its own undo (scripts/oneoff/2027-01-solah-perfect-undo.sql). Nothing was changed.'; end $$;
+\endif
+\if :in_997632
+  do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997632 (ADMIN-DAY-WORDS) is in. Undo it first, by its own undo (scripts/oneoff/2027-01-admin-day-words-undo.sql). Nothing was changed.'; end $$;
+\endif
+\if :in_997635
+  do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997635 (LEADERBOARD) is in. Undo it first, by its own undo (scripts/oneoff/2027-01-leaderboard-undo.sql). Nothing was changed.'; end $$;
 \endif
 \if :in_997590
   do $$ begin raise exception 'UNDO-WEDNESDAY: 20270222997590 (ADMIN-FORM) is in. Undo it first, by its own undo (scripts/oneoff/2027-01-admin-form-undo.sql). Nothing was changed.'; end $$;

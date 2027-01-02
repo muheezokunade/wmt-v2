@@ -12,9 +12,10 @@ const cap = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
  * as "Asr, 4:19pm, not ticked" (on a Friday the tile says "Jumu'ah" and is read as "Jumu'ah or Dhuhr"). On excused days
  * they're "Remember Allaah", with no count. With all five ticked the group folds to one line, like the done row.
  */
-export function PrayersRow({ tasks, remember, inactive, onTick }: {
+export function PrayersRow({ tasks, remember, compulsory, inactive, onTick }: {
   tasks: PrayerRowTask[];
   remember: boolean;
+  compulsory: boolean;
   inactive: boolean;
   onTick: (id: string, done: boolean) => void;
 }) {
@@ -76,7 +77,7 @@ export function PrayersRow({ tasks, remember, inactive, onTick }: {
       <div className={s.head}>
         <span className={s.title}>
           <span className={s.name}>{label}</span>
-          {!remember && <span className={s.sub}>{done} of {tasks.length} · all five, every day</span>}
+          {!remember && <span className={s.sub}>{done} of {tasks.length} · {compulsory ? 'all five, every day' : 'tick after you pray'}</span>}
         </span>
         {!remember && (
           <svg className={s.ring} width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">

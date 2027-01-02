@@ -65,9 +65,9 @@ select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)
   'PAR-6: an admin''s missed-day page: a compulsory action was left undone');
 select ok((select not (p ?| array['prayers', 'pct', 'done', 'total', 'tasks']) from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
   'PAR-7: with no %, no counts, no list and no prayer');
-select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(2)) - 'first_name' - 'time_zone' - 'lock_at'),
+select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(2)) - 'first_name' - 'time_zone' - 'lock_at' - 'musts'),
           (select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) - 'first_name' - 'time_zone' - 'lock_at'),
-  'PAR-8: and an own MUST left reads the same');
+  'PAR-8: and an own MUST left reads the same, but for its name (ADMIN-DAY-WORDS, 20270222997632)');
 select is((select (p ->> 'reason') || ' ' || (p ->> 'pct') || ' ' || jsonb_array_length(p -> 'tasks')
              from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(3)) p), 'under 60 5',
   'PAR-9: under 80%: its %, and her own actions, never the prayers');
