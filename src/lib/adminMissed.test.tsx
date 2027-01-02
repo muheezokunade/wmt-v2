@@ -101,7 +101,7 @@ describe('MISSED-TABS: only what is to do, and what an admin or coins settled in
 
   it('puts each in one tab at most, and never lists what the system put aside', () => {
     const items = ROWS.map((r) => ({ ...r, owner: { first_name: 'A', time_zone: 'Africa/Lagos' }, member: { first_name: 'A' } })) as unknown as QueueItem[];
-    const undone = (id: string, reason: string | null, days = 1) => ({ day: day(1), reason: reason as string, followed: false, undone_at: ago(days), by: null, member: { id, first_name: 'A' } });
+    const undone = (id: string, reason: string | null, days = 1) => ({ day: day(1), reason, followed: false, undone_at: ago(days), by: null, member: { id, first_name: 'A' } });
     const { confirmed, cleared } = settledLists(items, [undone('u', 'A mistake on our side.'), undone('system', null), undone('u-old', 'A mistake on our side.', 30.5)]);
     expect(ids(confirmed)).toEqual(['confirmed']);
     expect(cleared.map((l) => [l.key, l.how])).toEqual([[`u:${day(1)}`, 'undone'], ['cleared-sent', 'cleared'], ['cleared', 'cleared'], ['coins', 'coins']]);

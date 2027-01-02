@@ -119,7 +119,7 @@ export function Component() {
                 <div className={s.sectionHead}><h2>Undone lately</h2></div>
                 <div className={s.lookGroup}>{undone.map((d) => (
                   <Row key={`${d.member.id}:${d.day}`} title={`${d.member.first_name ?? 'A member'} · ${shortDay(d.day)}`}
-                    subline={`${d.followed ? 'Followed from another day · ' : ''}“${d.reason}” · ${d.by ?? 'an admin'}`} />
+                    subline={d.reason ? `${d.followed ? 'Followed from another day · ' : ''}“${d.reason}” · ${d.by ?? 'an admin'}` : 'Put right by the app'} />
                 ))}</div>
               </>
             )}
