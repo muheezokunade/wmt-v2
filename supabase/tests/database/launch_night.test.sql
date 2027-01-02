@@ -6,6 +6,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(25);
+-- The restore test runs this on a copy of a live group too: the names people there have are free for this test. Rolls back.
+update public.profiles set first_name = null where first_name is not null;
 
 -- WMT, as on production: a paid monthly plan with a 10-day trial, the 2027 season closed, one owner.
 insert into public.spaces (slug, name) values ('wmt', 'We Move Tomorrow') on conflict (slug) do nothing;

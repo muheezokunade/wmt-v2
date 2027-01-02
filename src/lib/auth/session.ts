@@ -192,6 +192,7 @@ export async function signOut(): Promise<void> {
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
   if (leaving) forgetPlace(leaving);   // PRAYER-STILL: a shared phone never uses the last person's place
+  if (leaving && import.meta.env.VITE_ADHKAAR === 'true') window.localStorage.removeItem('wmt.adhkaar.' + leaving);   // ADHKAAR: private to them
   forgetVoiceNotes();
   setStaySignedIn(true);
 }
@@ -222,6 +223,7 @@ export async function signOutEverywhere(): Promise<void> {
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
   if (leaving) forgetPlace(leaving);   // PRAYER-STILL: a shared phone never uses the last person's place
+  if (leaving && import.meta.env.VITE_ADHKAAR === 'true') window.localStorage.removeItem('wmt.adhkaar.' + leaving);   // ADHKAAR: private to them
   forgetVoiceNotes();
   setStaySignedIn(true);
 }

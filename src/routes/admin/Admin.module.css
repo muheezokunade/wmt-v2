@@ -260,6 +260,9 @@
 .form > label { margin-top: 8px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
 .form > :last-child { margin-top: 12px; }
 .form .hint { margin: 0; }
+/* FIND-MEMBER: the box for a solo member's buddy, under their row. */
+.findBuddy { display: grid; gap: 8px; margin: 0 0 16px; }
+.findBuddy > button { justify-self: start; }
 .hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 
 /* DEACTIVATE: the end of a member's panel, and what its sheets say. */

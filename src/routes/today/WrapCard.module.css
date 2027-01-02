@@ -1,0 +1,10 @@
+/* Always an evening sky, in every look, so it stands out from the day's own cards. */
+.card {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; min-height: 92px; margin: 16px 0;
+  padding: 18px 20px; border-radius: 18px; color: #fff; text-decoration: none;
+  background: linear-gradient(100deg, rgb(17 16 44 / 88%) 20%, rgb(17 16 44 / 38%)), url('/img/sign-in-2x.webp') center 62% / cover #17153a;
+}
+.title { display: block; font-size: 1.1875rem; line-height: 1.5rem; font-weight: 750; color: #ffdc95; }
+.sub { display: block; margin-top: 2px; font-size: var(--fs-meta); line-height: 1.25rem; }
+.card svg { flex: none; }
+.card:focus-visible { outline: 3px solid #ffcf5c; outline-offset: 2px; }

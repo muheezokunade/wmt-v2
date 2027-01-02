@@ -4,6 +4,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select no_plan();
+-- The switch may be on in a restored copy. Only there is "made switched off" skipped: a fresh database has no people, and still checks it.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'payment_email';
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('e3300000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select 'e3300000-0000-4000-8000-0000000000a0'::uuid $$;
@@ -44,6 +46,10 @@ create function pg_temp.says(p text) returns jsonb language sql as $$
   select private.payment_email_facts(x.id) from public.payments x where x.user_id = pg_temp.u(p) and x.status in ('success', 'reversed') order by x.created_at desc, x.reference desc limit 1 $$;
 create function pg_temp.flag(p_on boolean) returns void language sql as $$ update public.platform_flags set enabled = p_on where key = 'payment_email' $$;
 create temp table claimed (n int, v jsonb);
+-- Only this test's rows count: no other payment is due an email, and the outbox starts empty.
+update public.payments set paid_at = '2026-12-01', verified_at = '2026-12-01' where coalesce(paid_at, verified_at) >= (select send_from from private.payment_email_state);
+delete from private.payment_emails;
+update private.payment_email_state set hold_until = null;
 
 select pg_temp.at('2026-12-01 09:00+00');
 create temp table people as select x from unnest(array['01','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40']) x;
@@ -75,7 +81,9 @@ select is((select array_agg(column_name::text order by ordinal_position) from in
   'the outbox holds ids, times and a state: no name, address, amount or date of a membership');
 
 -- Off, and the start time ------------------------------------------------------------------------------------------------------
-select is((select enabled from public.platform_flags where key = 'payment_email'), false, 'it starts off');
+select case when current_setting('wmt.live_on') = 'true' then skip('payment_email: payment_email has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'payment_email'), false, 'it starts off') end;
+update public.platform_flags set enabled = false where key = 'payment_email';
 select is((select send_from from private.payment_email_state), '2026-12-30 23:00+00'::timestamptz, 'and counts from midnight in Lagos as 31 December begins');
 -- 11 pays a minute before it, 12 on the minute, 36 later that day by the owner's hand, for 3 months; 35 was paid in the old app.
 select pg_temp.at('2026-12-30 22:59+00');

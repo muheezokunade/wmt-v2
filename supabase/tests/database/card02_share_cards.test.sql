@@ -3,6 +3,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(52);
+-- The restore test runs this on a copy of a live group too, where the switch may be on. Only then is "made switched off" skipped: a fresh database still
+-- checks it, because it has no people. Rolls back.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'more_share_cards';
 
 -- A: Aisha Bello (me), Bilqis, Cada (in my family, no consent), Dina (other family). O owns Space 1. Z is only in Space 2.
 insert into auth.users (id, email) select ('ca020000-0000-4000-8000-0000000000' || n)::uuid, 'card02-' || n || '@example.test'
@@ -28,7 +31,9 @@ grant execute on all functions in schema pg_temp to authenticated;
 create function pg_temp.at(t text) returns void language sql as $$ select set_config('wmt.test_now', t, true) $$;
 
 -- Off by default ------------------------------------------------------------------------------------------
-select is((select enabled from public.platform_flags where key = 'more_share_cards'), false, 'The cards start switched off');
+select case when current_setting('wmt.live_on') = 'true' then skip('card02_share_cards: more_share_cards has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'more_share_cards'), false, 'The cards start switched off') end;
+update public.platform_flags set enabled = false where key = 'more_share_cards';
 select pg_temp.at('2026-12-17T12:00:00Z'); -- a Thursday
 select pg_temp.act_as('0a');
 set local role authenticated;

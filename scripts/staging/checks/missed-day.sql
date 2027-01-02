@@ -21,7 +21,9 @@ values
 -- and a deadline already elapsed. No test-clock override or global job is used.
 select least((now() at time zone 'Africa/Lagos')::date-2,
   (date_trunc('month',(now() at time zone 'Africa/Lagos')::date-2)+interval '25 days')::date) as missed \gset
-select (:'missed'::date+1) as next_day,
+select
+  -- The day still open at this moment (days lock at 23:00): only its ticks are blocked. Late ticks for locked days get in.
+  ((now()+interval '1 hour') at time zone 'Africa/Lagos')::date as open_day,
   ((:'missed'::date+1)+time '09:00') at time zone 'Africa/Lagos' as notes_due,
   ((:'missed'::date+time '23:00') at time zone 'Africa/Lagos')+interval '72 hours' as donation_due,
   ((:'missed'::date+1)+time '08:00') at time zone 'Africa/Lagos' as before_due,
@@ -82,8 +84,8 @@ select pg_temp.check_ok((select count(*)=3 from public.miss_items where space_id
 
 select pg_temp.act_as('e1') is null as ignored \gset
 -- AUD-01: overdue is judged when the tick arrives, so a tap stamped before the deadline but sent after it is blocked.
-select pg_temp.expect_error(format('select public.set_task_done(%L,%L,true,gen_random_uuid(),%L)','d0500000-0000-4000-8000-0000000000c1',:'next_day',:'before_due'),'ticking_blocked');
-select pg_temp.expect_error(format('select public.set_task_done(%L,%L,true,gen_random_uuid(),%L)','d0500000-0000-4000-8000-0000000000c2',:'next_day',:'after_due'),'ticking_blocked');
+select pg_temp.expect_error(format('select public.set_task_done(%L,%L,true,gen_random_uuid(),%L)','d0500000-0000-4000-8000-0000000000c1',:'open_day',:'before_due'),'ticking_blocked');
+select pg_temp.expect_error(format('select public.set_task_done(%L,%L,true,gen_random_uuid(),%L)','d0500000-0000-4000-8000-0000000000c2',:'open_day',:'after_due'),'ticking_blocked');
 select pg_temp.check_ok(public.bail_out_miss_item(:'reflection')=100,'reflection bailout costs 100 coins');
 select pg_temp.expect_error(format('select public.bail_out_miss_item(%L)',:'reflection'),'not_open');
 select pg_temp.check_ok(public.bail_out_miss_item(:'donation')=50,'donation bailout costs 50 coins');

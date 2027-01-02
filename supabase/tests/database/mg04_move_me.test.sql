@@ -6,6 +6,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(22);
+-- The switch may be on in a restored copy. Only there is "off by default" skipped: a fresh database has no people, and still checks it.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'move_me';
 
 select set_config('wmt.test_now', '2027-01-25 09:00+00', true) is null;
 -- Two v2 accounts (signed up with their old-app emails) and one with no old account.
@@ -61,7 +63,9 @@ select is((select count(*)::int from pg_class c where c.relname in ('move_reques
   'MG-04 auth: requests and the read-only flag are read-only to members (row security)');
 
 -- ---- The flag: off by default, so the tap is refused until Muheez starts moves.
-select is(public.feature_enabled('move_me', pg_temp.wmt()), false, 'MG-04: move_me is off by default');
+select case when current_setting('wmt.live_on') = 'true' then skip('mg04_move_me: move_me has been switched on since it was made', 1) else
+  is(public.feature_enabled('move_me', pg_temp.wmt()), false, 'MG-04: move_me is off by default') end;
+update public.platform_flags set enabled = false where key = 'move_me';
 select pg_temp.as_user('f1840400-0000-4000-8000-0000000000a1');
 select throws_ok(format('select public.request_move(%L)', pg_temp.wmt()), 'P0001', 'not_open', 'MG-04: while it''s off, a tap is refused (not_open)');
 reset role;

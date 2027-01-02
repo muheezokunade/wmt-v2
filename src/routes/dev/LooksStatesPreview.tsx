@@ -9,6 +9,8 @@ import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from
 import { monthRecapKey, type MonthRecap } from '../../lib/monthReview';
 import { defaultReaderSettings, type readerContent } from '../../lib/quranReader';
 import type { Wrapped } from '../../lib/wrapped';
+import { onboardingKey } from '../../lib/onboardingState';
+import { wrapExtrasKey, type WrapExtras } from '../../lib/yearWrap';
 import { profileKey } from '../../lib/you';
 import { DetailView } from '../feed/Pages';
 import { MushafReader } from '../quran/Reader';
@@ -44,8 +46,9 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   const long = params.has('long');
   qc.setQueryData(profileKey(USER.id), {
     id: USER.id, first_name: LONG_NAME, gender: 'sister', time_zone: 'Africa/Lagos',
-    family_visibility_at: iso(900), deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
+    family_visibility_at: iso(900), deletion_requested_at: null, created_at: params.has('new') ? '2026-12-30T09:00:00Z' : '2026-01-01T09:00:00Z',
   });
+  qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: iso(900), from_old_app: false });
   qc.setQueryData(['inbox-unread', USER.id], 3);
 
   const recap: MonthRecap = {
@@ -60,10 +63,15 @@ function seed(qc: QueryClient, params: URLSearchParams) {
       ? { worked: 'Fajr with my father every morning.', fell_short: 'I walked less once the rain started.', change: 'Walk straight after Asr, before dinner.', saved_at: iso(5) } : null,
   };
   qc.setQueryData(monthRecapKey(SPACE.id, USER.id, '2026-11-01'), recap);
-  qc.setQueryData(['wrapped', SPACE.id, USER.id, 2026], {
-    year: 2026, days_on_track: long ? 1204 : 280, days_counted: long ? 1461 : 330, perfect_days: 64, best_streak: 41, xp: 12_480,
-    belts: long ? ['yellow', 'orange', 'green', 'blue', 'purple'] : ['yellow', 'orange'], goals_set: 38, goals_hit: 29,
-  } satisfies Wrapped);
+  // ?new: someone who joined as the year was ending, with no days yet.
+  const fresh = params.has('new');
+  qc.setQueryData(['wrapped', SPACE.id, USER.id, 2026], (fresh
+    ? { year: 2026, days_on_track: 0, days_counted: 0, perfect_days: 0, best_streak: 0, xp: 0, belts: [], goals_set: 3, goals_hit: 0 }
+    : { year: 2026, days_on_track: long ? 1204 : 280, days_counted: long ? 1461 : 330, perfect_days: 64, best_streak: 41, xp: 12_480,
+      belts: long ? ['yellow', 'green', 'blue', 'brown', 'black'] : ['yellow', 'green'], goals_set: 38, goals_hit: 29 }) satisfies Wrapped);
+  qc.setQueryData(wrapExtrasKey(SPACE.id, USER.id, 2026), (fresh ? { ticks: 0, top: null, months: Array.from({ length: 12 }, () => 0), comebacks: 0 }
+    : { ticks: long ? 12_480 : 1984, top: { title: long ? LONG_WORD : 'Read two pages of Qur’an', times: 212 },
+      months: [19, 22, 17, 24, 26, 21, 25, 28, 23, 26, 25, 24], comebacks: 14 }) satisfies WrapExtras);
 
   const now = new Date();
   const month = monthStart(now);
