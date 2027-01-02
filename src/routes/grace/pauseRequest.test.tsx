@@ -81,18 +81,18 @@ describe('Request a pause (PAUSE-REQUEST)', () => {
     await waitFor(() => expect(pauses.requestPause).toHaveBeenCalledWith(expect.objectContaining({ allActions: false, taskIds: ['a1'] })));
   });
 
-  it('PAUSE-PRAYERS-UI-1: once every action is chosen, the five prayers are paused too; with only some, they still count', async () => {
+  it('PAUSE-PRAYERS-UI-1: once every action is chosen, the five prayers are paused too; with only some, they stay on the list', async () => {
     const user = userEvent.setup();
     openPause();
     expect(await screen.findByText(pauses.PRAYERS_TOO)).toBeTruthy();          // All my actions
     await user.click(screen.getByRole('radio', { name: 'Some actions' }));
-    expect(screen.queryByText(pauses.PRAYERS_TOO) ?? screen.queryByText(pauses.PRAYERS_COUNT)).toBeNull();   // nothing chosen yet
+    expect(screen.queryByText(pauses.PRAYERS_TOO) ?? screen.queryByText(pauses.prayersStay(false, 'Your'))).toBeNull();   // nothing chosen yet
     const group = within(screen.getByRole('group', { name: 'Closer to the Quran' }));
     await user.click(group.getByRole('button', { name: 'Read 2 pages (MUST)' }));
-    expect(screen.getByText(pauses.PRAYERS_COUNT)).toBeTruthy();
+    expect(screen.getByText(pauses.prayersStay(false, 'Your'))).toBeTruthy();
     await user.click(group.getByRole('button', { name: 'Listen to a lecture' }));
     expect(screen.getByText(pauses.PRAYERS_TOO)).toBeTruthy();
-    expect(screen.queryByText(pauses.PRAYERS_COUNT)).toBeNull();
+    expect(screen.queryByText(pauses.prayersStay(false, 'Your'))).toBeNull();
   });
 
   it('PAUSE-REQUEST-UI-3: shows each request with its status and the admin\'s note, and cancels one that waits', async () => {
@@ -489,11 +489,11 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
       { ...waiting, id: 'r3', member: { id: 'u4', first_name: 'Maryam', time_zone: 'Africa/Lagos' } },
     ]);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
-    expect(within(await screen.findByRole('region', { name: 'Aisha: pause request' })).getByText(pauses.PRAYERS_COUNT)).toBeTruthy();
+    expect(within(await screen.findByRole('region', { name: 'Aisha: pause request' })).getByText(pauses.prayersStay(false, 'Their'))).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Hafsa: pause request' })).getByText(pauses.PRAYERS_TOO_ADMIN)).toBeTruthy();
     // An older server sends no answer: the card says nothing rather than guess.
     const older = within(screen.getByRole('region', { name: 'Maryam: pause request' }));
-    expect(older.queryByText(pauses.PRAYERS_TOO_ADMIN) ?? older.queryByText(pauses.PRAYERS_COUNT)).toBeNull();
+    expect(older.queryByText(pauses.PRAYERS_TOO_ADMIN) ?? older.queryByText(pauses.prayersStay(false, 'Their'))).toBeNull();
   });
 
   it('PAUSE-PRAYERS-UI-3: an admin\'s own pause says the app won\'t count their prayers either', async () => {

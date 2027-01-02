@@ -54,3 +54,21 @@ describe('FIRST-PRAYER-DAY: no actions of her own, the prayers not yet compulsor
     expect(screen.getByText('5 prayers left')).toBeTruthy();
   });
 });
+
+// SOLAH-WORDS (Muheez, via the Reviewer, 2 January): space_settings.prayers_compulsory off, on any day.
+describe('SOLAH-WORDS: a prayer left unticked doesn’t count against the day', () => {
+  it('her actions done and four prayers open: on track, and nothing says a prayer misses the day or is left', async () => {
+    const view = renderApp('/today');
+    const d = day(1, true);
+    d.tasks.forEach((t) => { if (!t.builtin) t.done = true; });
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), d);
+    expect(await screen.findByText('On track', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText('1 of 5 · tick after you pray')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/all five|prayers? left|to go|the day is missed/i);
+  });
+  it('with the setting on, the old words are back', async () => {
+    const view = renderApp('/today');
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), day(1, true, true));
+    expect(await screen.findByText('1 of 5 · all five, every day', {}, { timeout: 3000 })).toBeTruthy();
+  });
+});

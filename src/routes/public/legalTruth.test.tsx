@@ -62,7 +62,7 @@ describe('PRIVACY-TRUTH: Terms', () => {
   it('explains I slept off: once a calendar month, above 80% clears, exactly 80% still owes (Reviewer, 22 Dec)', () => {
     expect(terms).toContain('I slept off: once a calendar month you can reopen one missed day');
     // PRAYERS-APART: from its start date the page says what "above 80%" means then (Terms.tsx, `apart`).
-    const above = prayersApartFor('') ? ' (all its due prayers ticked, and above 80% of your own tasks)' : '';
+    const above = prayersApartFor('') ? ' (of your own tasks)' : '';
     expect(terms).toContain(`If you get the day above 80%${above}, anything still owed for it is cleared`);
     expect(terms).toContain("At exactly 80% the day counts as met, but what's owed for it is still owed");
     expect(terms).not.toMatch(/reaches 80%/);

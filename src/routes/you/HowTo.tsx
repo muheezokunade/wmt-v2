@@ -3,7 +3,7 @@ import { HowToSheet } from '../../components/HowTo';
 import { useHowToVideo } from '../../components/useHowToVideo';
 import { useSpace } from '../../app/space';
 import { HOWTO_SECTIONS, howToFiles, howTosFor, lengthInWords, type HowTo } from '../../lib/howto';
-import { apartOn, howToApartLine, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { apartOn, howToApartLine, usePrayersApartFrom, usePrayersCompulsory } from '../../lib/prayersApartDay';
 import { isoDate } from '../../lib/goals';
 import s from './HowTo.module.css';
 
@@ -19,6 +19,7 @@ export function Component() {
   const videos = howTosFor(isAdmin);
   // SAYS-OTHERWISE 11 to 14 (Reviewer, c697): the videos keep their voice; from the start date, one line says what changed.
   const apartFrom = usePrayersApartFrom(space.id).data;
+  const compulsory = usePrayersCompulsory(space.id);
   const apart = apartFrom && apartOn(apartFrom, isoDate(new Date())) ? apartFrom : null;
   // P-42: the admin videos under their own heading, last, and only for admins.
   const admins = videos.filter((v) => v.admins);
@@ -47,7 +48,7 @@ export function Component() {
       <SubHeader title="How-to videos" subline="Signing in, Today, goals and more" backTo="/you" />
       <div className={s.body}>
         <p className={s.lead}>Short videos with subtitles, so you can watch without sound.</p>
-        {apart && <p className={s.lead}>{howToApartLine(apart)}</p>}
+        {apart && <p className={s.lead}>{howToApartLine(apart, compulsory)}</p>}
         {HOWTO_SECTIONS.map((section, i) => (
           <section key={section} aria-labelledby={`howto-${i}`}>
             <h2 id={`howto-${i}`} className={s.h2}>{section}</h2>

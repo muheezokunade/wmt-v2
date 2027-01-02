@@ -204,7 +204,8 @@ function withPrayersApart(d: MyDay): MyDay {
   const excused = Boolean(d.excused);
   const left = excused ? [] : prayers.filter((t) => !t.done).map((t) => t.builtin as string);
   const block = { due: excused ? 0 : prayers.length, done: excused ? 0 : prayers.filter((t) => t.done).length, left,
-    compulsory: !excused && !d.prayers_first && prayers.length > 0, own_total: own.length, own_done: own.filter((t) => t.done).length };
+    // SOLAH-WORDS: WMT's setting is off; ?must is a group with it on.
+    compulsory: params.has('must') && !excused && !d.prayers_first && prayers.length > 0, own_total: own.length, own_done: own.filter((t) => t.done).length };
   // As the server sends it, for yesterday's app: an unticked compulsory prayer is a MUST (today's app ignores it).
   const tasks = d.tasks.map((t) => (t.builtin && block.compulsory && !t.done ? { ...t, must: true } : t));
   return { ...d, tasks, prayers: block };
@@ -369,6 +370,8 @@ export function TodayPreview() {
         { id: 'r4', title: '90-minute deep work', must: true, builtin: null, done: false },
         { id: 'r5', title: 'Evening muhasabah', must: false, builtin: null, done: false },
       ],
+      // SOLAH-WORDS: ?apart, the prayers stood apart that day.
+      ...(params.has('apart') ? { prayers: { due: 5, done: 3, left: ['asr', 'isha'], compulsory: params.has('must'), own_total: 5, own_done: 2 } } : {}),
     } satisfies SleptOffDay);
     seedMissedDay(qc, SPACE.id, params); // MISSED-DAY-PAGE
     // M-28: any other day at /dev/today/slept-off/<day> isn't open, as the server says for a closed day.

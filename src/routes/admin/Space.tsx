@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { apartOn, usePrayersApartFrom, usePrayersCompulsory } from '../../lib/prayersApartDay';
 import { isoDate } from '../../lib/goals';
 import { Button, FieldError, HoldButton, ScreenSkeleton, Sheet, SubHeader, TextButton, Toggle } from '../../components/ui';
 import { closeGroup, closeMessage, closedByOwnerKey } from '../../lib/closeGroup';
@@ -50,6 +50,7 @@ export function Component() {
 function Page({ space, data }: { space: string; data: OwnerSettings }) {
   // SAYS-OTHERWISE 10: from the prayers' start date the standard is of a member's own actions.
   const apart = apartOn(usePrayersApartFrom(space).data, isoDate(new Date()));
+  const compulsory = usePrayersCompulsory(space);
   const id = useId();
   const queryClient = useQueryClient();
   const [was, setWas] = useState(() => draftOf(data));
@@ -110,7 +111,7 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
           <section className={p.card} aria-labelledby={`${id}-day`}>
             <h2 id={`${id}-day`}>The day</h2>
             <p className={s.muted}>Changes count from today, for everyone.</p>
-            <Pills label={apart ? "A day counts at this much of a member’s own actions, with all five prayers" : "A day counts when this much is done"} value={now.daily_standard_pct} options={withNow(STANDARDS, was.daily_standard_pct).map((n) => [n, `${n}%`])} onPick={(v) => set({ daily_standard_pct: v })} />
+            <Pills label={apart ? `A day counts at this much of a member’s own actions${compulsory ? ', with all five prayers' : ''}` : "A day counts when this much is done"} value={now.daily_standard_pct} options={withNow(STANDARDS, was.daily_standard_pct).map((n) => [n, `${n}%`])} onPick={(v) => set({ daily_standard_pct: v })} />
             <Pills label="The day closes at" value={now.lock_time} options={[...LOCK_TIMES, ...(LOCK_TIMES.some(([t]) => t === was.lock_time) ? [] : [[was.lock_time, was.lock_time] as const])]} onPick={(v) => set({ lock_time: v })} />
             <Pills label="Leave days each month" value={now.leave_credits_per_month} options={withNow([0, 1, 2], was.leave_credits_per_month).map((n) => [n, String(n)])} onPick={(v) => set({ leave_credits_per_month: v })} />
           </section>

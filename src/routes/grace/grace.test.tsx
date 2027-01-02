@@ -33,7 +33,7 @@ const GRACE: grace.Grace = {
 
 const RULES: SpaceRules = {
   standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,
-  pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true,
+  pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true, prayersMust: true,
 };
 
 function open(path: string, changed: Partial<grace.Grace> = {}, rules = RULES) {

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { PRAYERS_COMPULSORY } from './prayersApart';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /**
@@ -29,8 +30,11 @@ export function prayersLeftWords(keys: readonly string[], day: string): string {
 /** Whether the rule applies to a day, by that day's date. */
 export const apartOn = (from: string | null | undefined, day: string): boolean => Boolean(from && day >= from);
 
-/** "Every prayer is a must from 1 January." before the date, "Every prayer is a must." from it. */
-export function everyPrayerLine(from: string, today: string): string {
+/** SOLAH-WORDS (Muheez, 2 January): what ticking a prayer is for, while leaving one doesn't make the day missed. */
+export const PRAYERS_FOR_YOU = 'Tick each prayer after you pray it. Ticking is there for you: it isn’t part of your 80%, and leaving one unticked doesn’t make the day missed.';
+/** "Every prayer is a must from 1 January." before the date, "Every prayer is a must." from it, while they're compulsory. */
+export function everyPrayerLine(from: string, today: string, compulsory: boolean): string {
+  if (!compulsory) return PRAYERS_FOR_YOU;
   if (today >= from) return 'Every prayer is a must.';
   const on = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
   return `Every prayer is a must from ${on}.`;
@@ -53,9 +57,10 @@ export function prayersAndActions(prayers: number, actions: number): string {
 }
 
 /** SAYS-OTHERWISE, the How-to page from the start date: the videos were made before the prayers stood apart. */
-export function howToApartLine(from: string): string {
+export function howToApartLine(from: string, compulsory: boolean): string {
   const on = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
-  return `Since ${on}, your five prayers stand on their own: tick all five, and your 80% is your own actions. These videos were made before that.`;
+  return compulsory ? `Since ${on}, your five prayers stand on their own: tick all five, and your 80% is your own actions. These videos were made before that.`
+    : `Since ${on}, your five prayers stand on their own: tick each one after you pray it. Your 80% is your own actions, and leaving a prayer unticked doesn’t make the day missed. These videos were made before that.`;
 }
 
 export const prayersApartKey = (spaceId: string) => ['prayers-apart-from', spaceId] as const;
@@ -72,6 +77,20 @@ export function usePrayersApartFrom(spaceId: string) {
       return (data as { prayers_apart_from: string | null } | null)?.prayers_apart_from ?? null;
     },
   });
+}
+
+/** SOLAH-WORDS: whether a prayer left unticked makes the day missed (space_settings.prayers_compulsory). Until it's read, or if it
+ *  can't be, the public pages' own answer. */
+export function usePrayersCompulsory(spaceId: string): boolean {
+  return useQuery({
+    queryKey: ['prayers-compulsory', spaceId],
+    staleTime: 10 * 60_000,
+    enabled: isSupabaseConfigured && /^[0-9a-f-]{36}$/i.test(spaceId),
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase().from('space_settings').select('prayers_compulsory').eq('space_id', spaceId).maybeSingle();
+      return error ? PRAYERS_COMPULSORY : ((data as { prayers_compulsory: boolean | null } | null)?.prayers_compulsory ?? PRAYERS_COMPULSORY);
+    },
+  }).data ?? PRAYERS_COMPULSORY;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { PublicPage } from './PublicPage';
 import s from './PublicPage.module.css';
-import { PRAYERS_APART_FROM, prayersApartFor, withRulesDay } from '../../lib/prayersApart';
+import { PRAYERS_APART_FROM, PRAYERS_COMPULSORY, SOLAH_WORDS_FROM, prayersApartFor, withRulesDay } from '../../lib/prayersApart';
 
 // Carried over from the live terms (wemovetomorrow.com/terms, effective 6 July 2026) with the v2
 // changes added: 18 and over (DEC-26), family visibility (DEC-15), trial and renewal (DEC-20),
@@ -13,7 +13,7 @@ export function Component() {
   // Opened from Welcome, by the day their rules version is recorded for (?day, as private.covenant_version).
   const { search } = useLocation();
   const apart = prayersApartFor(search);
-  const updated = apart ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${PRAYERS_APART_FROM}T12:00:00Z`)) : '31 December 2026';
+  const updated = apart ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${PRAYERS_COMPULSORY ? PRAYERS_APART_FROM : SOLAH_WORDS_FROM}T12:00:00Z`)) : '31 December 2026';
   return (
     <PublicPage
       documentTitle="Terms"
@@ -36,7 +36,14 @@ export function Component() {
       </p>
       <ul>
         <li>Your days start counting the day after you accept the rules. If you were already a WMT member before 2027, your days count as before.</li>
-        {apart ? (
+        {apart && !PRAYERS_COMPULSORY ? (
+          <li>
+            A day counts when, by its closing time (11pm for WMT, in your own time zone), you have completed your group&apos;s
+            daily standard (80% for WMT) of your own tasks. Missing a task you marked as MUST makes it a missed day. You tick
+            your five daily prayers too, after you pray each one. They aren&apos;t part of that standard, and leaving one
+            unticked doesn&apos;t make the day missed.
+          </li>
+        ) : apart ? (
           <li>
             A day counts when, by its closing time (11pm for WMT, in your own time zone), you have ticked all five daily prayers
             that are due that day and completed your group&apos;s daily standard (80% for WMT) of your own tasks. The prayers
@@ -55,7 +62,7 @@ export function Component() {
         <li>While anything is overdue, you can't tick tasks.</li>
         <li>
           I slept off: once a calendar month you can reopen one missed day and tick it as if it were before 11pm. If you get the
-          day above 80%{apart ? ' (all its due prayers ticked, and above 80% of your own tasks)' : ''}, anything still owed for it is cleared and any coins you paid to clear it come back. At exactly 80% the
+          day above 80%{apart ? (PRAYERS_COMPULSORY ? ' (all its due prayers ticked, and above 80% of your own tasks)' : ' (of your own tasks)') : ''}, anything still owed for it is cleared and any coins you paid to clear it come back. At exactly 80% the
           day counts as met, but what&apos;s owed for it is still owed. Your buddy is told, and an unused one doesn&apos;t carry
           over to the next month.
         </li>

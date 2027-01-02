@@ -1030,6 +1030,7 @@ export function Component() {
                 <PrayersRow
                   tasks={prayerTasks.map((t) => ({ id: t.id, key: t.builtin as string, title: nameOf(t, remember).title, spoken: t.title, when: taskWhen(t, prayers), done: t.done }))}
                   remember={remember}
+                  compulsory={apart.compulsory}
                   inactive={locked || blocked}
                   onTick={(id, isDone) => {
                     const last = justTicked.current;
@@ -1122,7 +1123,7 @@ export function Component() {
                     <HelpButton about="the five prayers">
                       They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed{apart ? '.' : ';'}
                       {apart?.compulsory ? ' They don’t count towards the 80%, but leave one unticked and the day is missed.'
-                        : apart ? ' They don’t count towards the 80%.' : ' they count toward your day like any action. To make one MUST, use Settings.'}
+                        : apart ? ' They don’t count towards the 80%, and leaving one unticked doesn’t make the day missed.' : ' they count toward your day like any action. To make one MUST, use Settings.'}
                       {sister ? ` ${SISTER_LINE}` : ''}
                       {/* P-07: the word on the list, explained where the list is. */}
                       {tasks.some((t) => t.must) && ' Missing an action marked MUST means the day counts as missed.'}

@@ -13,7 +13,7 @@ import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notifi
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
-import { everyPrayerLine, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { everyPrayerLine, usePrayersApartFrom, usePrayersCompulsory } from '../../lib/prayersApartDay';
 import { downloadFailure, downloadMyData } from '../../lib/downloadMyData';
 import { isNameTaken, NAME_TAKEN, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
@@ -52,6 +52,7 @@ export function Component() {
   const salahMust = useSalahMust(space.id, userId);
   // PRAYERS-APART: once a start date is set, every prayer is a must and the switch has nothing left to do.
   const apartFrom = usePrayersApartFrom(space.id);
+  const compulsory = usePrayersCompulsory(space.id);
   const quranLanguage = useQuranLanguage(space.id, userId ?? undefined);
   const cards = useMyShareCards(space.id, userId);
   const topicsOff = useTopicsOff(userId);
@@ -350,7 +351,7 @@ export function Component() {
           {apartFrom.data && salahMust.data && Object.keys(salahMust.data).length > 0 && (
             <section className={s.section} aria-labelledby="salah-h">
               <h3 id="salah-h">Your five prayers</h3>
-              <p className={s.help}>{everyPrayerLine(apartFrom.data, new Date().toISOString().slice(0, 10))}</p>
+              <p className={s.help}>{everyPrayerLine(apartFrom.data, new Date().toISOString().slice(0, 10), compulsory)}</p>
             </section>
           )}
           {!apartFrom.data && salahMust.data && Object.keys(salahMust.data).length > 0 && (
