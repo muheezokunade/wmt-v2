@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(82);
+select plan(83);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$ select ('a0c00000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 insert into auth.users (id, email) select pg_temp.u(n), 'anon-comments-' || n || '@example.test' from generate_series(1, 7) n;
@@ -244,6 +244,16 @@ reset role; update public.notifications set push_status = 'sent' where user_id =
 select pg_temp.be(1); select pg_temp.say(68, 94, 'Somebody', false);
 select pg_temp.be(4);
 select lives_ok($$ select pg_temp.say(68, 92, 'By mistake', true) $$, 'two notifications starting in one second: it can still lose its name');
+
+-- The post's author has left: the name still comes off what they'd find if they came back.
+reset role;
+select pg_temp.be(6); select pg_temp.say(68, 95, 'Reader, by mistake', false);
+reset role; update public.memberships set status = 'removed' where space_id = pg_temp.u(90) and user_id = pg_temp.u(5);
+select pg_temp.be(6); select pg_temp.say(68, 93, 'Reader', true); select pg_temp.say(68, 95, 'Reader, by mistake', true);
+reset role;
+select is((select count(*)::integer from public.notifications n join private.reply_notification_people w on w.notification_id = n.id where n.dedupe_key like 'reply:' || pg_temp.u(68) || ':%' and w.user_id = pg_temp.u(6)), 0,
+  'the author has left: a name still comes off');
+update public.memberships set status = 'active' where space_id = pg_temp.u(90) and user_id = pg_temp.u(5);
 
 -- Two worlds (Claude 9's check): the same things happen in both, and only who wrote the nameless comment differs, 4 or 6. What
 -- the post's author, the owner, an admin, a moderator and another member can read must be the same, letter for letter.

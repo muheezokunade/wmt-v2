@@ -48,6 +48,8 @@ create unique index reply_notification_people_reply on private.reply_notificatio
 
 -- A comment that went by name is now without one: the post's author's notifications become what they'd be if it had been from
 -- the start. It leaves the named one it was in, which is then about who is left, and it gets the nameless one.
+-- Known and left: the hour that notification was open for still began with the comment taken back, so a later one by name can
+-- get its own instead of joining. That can show that something was taken back, never whose it was.
 create function private.untell_named(p public.community_posts, p_reply uuid, p_user uuid)
 returns void
 language plpgsql
@@ -61,10 +63,6 @@ declare
   v_name text;
   v_from timestamptz;
 begin
-  if p.kind not in ('rant', 'dua') or p.repost_of is not null or p.hidden_at is not null or p.author_id = p_user
-     or not exists (select 1 from public.memberships m where m.space_id = p.space_id and m.user_id = p.author_id and m.status = 'active') then
-    return;
-  end if;
   delete from private.reply_notification_people w where w.reply_id = p_reply returning w.notification_id, w.counted into v_note, v_counted;
   if v_note is not null and not exists (select 1 from private.reply_notification_people w where w.notification_id = v_note) then
     delete from public.notifications n where n.id = v_note;
@@ -95,7 +93,11 @@ begin
                         where o.space_id = n.space_id and o.user_id = n.user_id
                           and o.dedupe_key = 'reply:' || p.id || ':' || to_char(v_from at time zone 'UTC', 'YYYYMMDDHH24MISS'));
   end if;
-  perform private.tell_nameless(p);
+  -- The trigger's own rules for who is told. The name has come off above whatever they say.
+  if p.kind in ('rant', 'dua') and p.repost_of is null and p.hidden_at is null and p.author_id <> p_user
+     and exists (select 1 from public.memberships m where m.space_id = p.space_id and m.user_id = p.author_id and m.status = 'active') then
+    perform private.tell_nameless(p);
+  end if;
 end $$;
 revoke all on function private.untell_named(public.community_posts, uuid, uuid) from public, anon, authenticated;
 
@@ -110,6 +112,9 @@ declare
   p public.community_posts := private.require_community_post(p_post);
   v_user uuid := private.current_user_id();
 begin
+  -- One at a time for one comment: sent again without a name while the first, by name, is still being saved, it waits and then
+  -- finds it. Without this the name would stay. (It needs two connections, so the database tests can't show it.)
+  perform pg_advisory_xact_lock(hashtextextended('reply:' || p_id, 0));
   -- The same comment sent again adds nothing. If it's without a name this time (the first went by name and its answer was
   -- lost), the name comes off, and its writer leaves the notification it made. It never goes back on.
   if coalesce(p_anonymous, false) then
