@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 // ADHKAAR-OWNER (Muheez, 2 Jan 2027): on in the live app for WMT's owner alone. For everybody else the app is as it was.
@@ -70,4 +70,42 @@ it('no longer named: the tab goes, even on a phone that had it', async () => {
   window.localStorage.setItem(`wmt.adhkaar.${TEST_USER.id}`, '{}');
   const { router } = renderApp('/grow/adhkaar', as('member'));
   await waitFor(() => expect(router.state.location.pathname).toBe('/grow/quran'));
+});
+
+it('ADHKAAR-SEARCH: a word finds a du’a in the list, and back is at what was found. The address never has the word', async () => {
+  const { router } = renderApp('/grow/adhkaar/everyday', as('owner'));
+  const box = await screen.findByRole('searchbox', { name: 'Search the du’as' });
+  expect(screen.getByRole('button', { name: 'Travel Supplication' })).toBeTruthy();
+  fireEvent.change(box, { target: { value: 'toilet' } });
+  expect(screen.getByRole('status').textContent).toBe('2 found');
+  expect(screen.queryByRole('button', { name: 'Travel Supplication' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Supplication Leaving the Bathroom' }));
+  expect(await screen.findByRole('heading', { name: 'Supplication Leaving the Bathroom' })).toBeTruthy();
+  expect(router.state.location.pathname + router.state.location.search).toBe('/grow/adhkaar/everyday/one');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect((await screen.findByRole('searchbox') as HTMLInputElement).value).toBe('toilet');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzqx' } });
+  expect(screen.getByRole('status').textContent).toBe('Nothing found. Try one word, like “sleep” or “rain”.');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(screen.getByRole('button', { name: 'Travel Supplication' })).toBeTruthy();
+});
+
+it('ADHKAAR-COUNTER: counts any dhikr, keeps the number, and starts again', async () => {
+  const { router, unmount } = renderApp('/grow/adhkaar/everyday', as('owner'));
+  fireEvent.click(await screen.findByRole('button', { name: /^Counter/ }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/grow/adhkaar/everyday/counter'));
+  const tap = () => fireEvent.click(screen.getByRole('button', { name: /said\. Tap/ }));
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull();
+  tap(); tap(); tap();
+  expect(screen.getByRole('button', { name: /^3 said/ })).toBeTruthy();
+  unmount();
+  const again = renderApp('/grow/adhkaar/everyday', as('owner'));
+  expect((await screen.findByRole('button', { name: /^Counter/ })).textContent).toContain('You’re at 3');
+  again.unmount();
+  renderApp('/grow/adhkaar/everyday/counter', as('owner'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start again' }));
+  expect(screen.getByRole('button', { name: /^0 said/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Put back 3' }));
+  tap();
+  expect(screen.getByRole('button', { name: /^4 said/ })).toBeTruthy();
 });

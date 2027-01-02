@@ -84,10 +84,11 @@ export function Finished({ set, said, total, onSkipped, onBack }: { set: Adhkaar
   );
 }
 
-type Props = { user: string; set: AdhkaarSet; only?: string; base?: string; now?: () => Date; live?: boolean; load?: typeof readerContent };
+/** `find`: what was typed to get to this one; back goes to what it found. */
+type Props = { user: string; set: AdhkaarSet; only?: string; find?: string | undefined; base?: string; now?: () => Date; live?: boolean; load?: typeof readerContent };
 
 /** Saying one: the words, and a big button that counts each tap and goes on by itself at the last one. */
-export function Say({ user, set, only, base = '/grow/adhkaar', now = () => new Date(), live, load }: Props) {
+export function Say({ user, set, only, find, base = '/grow/adhkaar', now = () => new Date(), live, load }: Props) {
   const go = useNavigate();
   const { pathname, state } = useLocation();
   const all = entriesOf(set, live);
@@ -117,7 +118,7 @@ export function Say({ user, set, only, base = '/grow/adhkaar', now = () => new D
   }, [index, finished]);
 
   const entry = entries[index];
-  const list = `${base}${only ? '/everyday' : ''}`;
+  const leave = () => go(`${base}${only ? '/everyday' : ''}`, find ? { state: { find } } : undefined);
   if (!entry) return <SubHeader title={SET_NAME[set]} backTo={base} />;
   const keep = (to: Place) => {
     const next: Place = isDone(entries, to) ? { ...to, done: true } : to;
@@ -127,7 +128,7 @@ export function Say({ user, set, only, base = '/grow/adhkaar', now = () => new D
   const end = (ended: boolean) => { setFinished(ended); go(pathname, { replace: true, state: ended ? { ended } : null }); };
   const open = (to: number, from: Place) => {
     moved.current = Date.now();
-    if (only) { go(list); return; }
+    if (only) { leave(); return; }
     if (to >= entries.length) { keep({ ...from, at: null, touched: now().getTime() }); end(true); return; }
     keep({ ...from, at: entries[to]!.id, touched: now().getTime() });
     setIndex(to);
@@ -147,7 +148,7 @@ export function Say({ user, set, only, base = '/grow/adhkaar', now = () => new D
   }
   return (
     <div className={s.read} ref={root}>
-      <SubHeader title={SET_NAME[set]} backTo={list} />
+      <SubHeader title={SET_NAME[set]} onBack={leave} />
       {!only && (
         <div className={s.where}>
           <span>{index + 1} of {entries.length}</span>

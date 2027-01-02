@@ -284,8 +284,8 @@ describe('Grow, Adhkaar', () => {
     if (!checked) expect(container.textContent).toBe('The adhkaar aren’t here yet.');
     expect(container.textContent).not.toContain('19');
   });
-  it('lists everyday du’as by title', () => {
-    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <Everyday base="/x" live={false} /> }])} />);
-    expect(screen.getAllByRole('button')).toHaveLength(38);
+  it('lists everyday du’as by title, under the counter', () => {
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <Everyday user="amina" base="/x" live={false} /> }])} />);
+    expect(screen.getAllByRole('button')).toHaveLength(39);
   });
 });

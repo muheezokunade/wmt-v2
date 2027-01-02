@@ -6,26 +6,28 @@ import { useAdhkaarOpen } from '../../lib/adhkaarPeople';
 import { useAuth } from '../../lib/auth';
 import { savedUserId } from '../../lib/auth/storage';
 import { Adhkaar, Everyday } from './Adhkaar';
+import { Counter } from './Counter';
 import { Say } from './Say';
 
 const BASE = '/grow/adhkaar';
 
-function AdhkaarScreen({ user, set, one }: { user: string; set: string | undefined; one: boolean }) {
-  const dua = (useLocation().state as { dua?: string } | null)?.dua;
+function AdhkaarScreen({ user, set, one }: { user: string; set: string | undefined; one: string | undefined }) {
+  const { dua, find } = (useLocation().state as { dua?: string; find?: string } | null) ?? {};
   if (!isSet(set)) return <Navigate to={BASE} replace />;
   if (set !== 'everyday') return <Say key={set} user={user} set={set} />;
-  if (one && dua) return <Say key={dua} user={user} set={set} only={dua} />;
-  return <><SubHeader title={SET_NAME.everyday} backTo={BASE} /><Everyday base={BASE} /></>;
+  if (one === 'counter') return <Counter user={user} base={BASE} />;
+  if (one && dua) return <Say key={dua} user={user} set={set} only={dua} find={find} />;
+  return <><SubHeader title={SET_NAME.everyday} backTo={BASE} /><Everyday user={user} base={BASE} /></>;
 }
 
-/** /grow/adhkaar/:set, and /grow/adhkaar/everyday/one for the du'a that was tapped. */
+/** /grow/adhkaar/:set, and /grow/adhkaar/everyday/one for the du'a that was tapped, and /grow/adhkaar/everyday/counter. */
 export function Component() {
   const user = useAuth().user?.id;
   const { set, one } = useParams();
   const open = useAdhkaarOpen(useSpace());
   if (open === null) return <div aria-busy="true" />;
   if (!open) return <Navigate to="/grow/quran" replace />;
-  return user ? <AdhkaarScreen user={user} set={set} one={Boolean(one)} /> : null;
+  return user ? <AdhkaarScreen user={user} set={set} one={one} /> : null;
 }
 
 /**
@@ -39,7 +41,7 @@ export function AdhkaarAlone() {
   if (!user) return null;
   return (
     <main id="main">
-      {set ? <AdhkaarScreen user={user} set={set} one={Boolean(one)} /> : <><SubHeader title="Adhkaar" backTo="/today" /><Adhkaar user={user} /></>}
+      {set ? <AdhkaarScreen user={user} set={set} one={one} /> : <><SubHeader title="Adhkaar" backTo="/today" /><Adhkaar user={user} /></>}
     </main>
   );
 }
