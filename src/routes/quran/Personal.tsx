@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react';
+import { pagesWords, uncounted } from '../../lib/quranCatchUp';
 import { notLoaded } from '../../lib/loaded';
 import { Button, ButtonLink, Hero, Row, TextLink, skyEnd } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionDue, surahAtPage, useReadingWeek, weekSummary, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
@@ -114,6 +115,32 @@ function nextVerse(progress: QuranProgress, memoriseTo: string) {
   return range ? { label: `Practise verse ${verse}`, to: memorisePath(memoriseTo, range) } : null;
 }
 
+/** PAGES-READ: they read on in the Mushaf without "Done reading", so those pages never counted. One tap counts them. */
+function PagesNotCounted({ progress, place, save }: { progress: QuranProgress; place?: ReaderPlace; save: QuranWrite }) {
+  const [session] = useState(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const pages = uncounted(progress.page, place?.reader_page);
+  if (!pages || progress.today_pages + pages > 604) return null;
+  async function send(action: string, args: Record<string, unknown>) {
+    setBusy(true);
+    setFailed(false);
+    try { await save(action, args); } catch { setFailed(true); } finally { setBusy(false); }
+  }
+  const many = pages > 1;
+  return (
+    <section className={`${s.lookPanel} ${s.notCounted}`} aria-labelledby="quran-not-counted">
+      <h2 id="quran-not-counted">{pages} {many ? 'pages aren’t' : 'page isn’t'} counted yet</h2>
+      <p>You’re on page {place!.reader_page} in the Mushaf, but your khatm is at page {progress.page}. Did you read {pagesWords(progress.page, progress.page + pages - 1).toLowerCase()}?</p>
+      <Button block disabled={busy} onClick={() => void send('complete_quran_reading', {
+        p_session: session, p_day: progress.today, p_start: progress.page, p_before: progress.today_pages, p_pages: pages,
+      })}>{busy ? 'Saving…' : `Yes, count ${pages} ${many ? 'pages' : 'page'}`}</Button>
+      <Button variant="secondary" block disabled={busy} onClick={() => void send('save_quran_reader_place', { p_page: progress.page, p_ayah: null })}>No, go back to page {progress.page}</Button>
+      {failed && <p role="alert">Couldn’t save that. Check your connection and try again.</p>}
+    </section>
+  );
+}
+
 export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', memoriseTo = '/grow/quran/memorise', place, khatm, sample, logs = [], space = '', user = '', week, focus }: {
   progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; memoriseTo?: string; place?: ReaderPlace;
   /** For the next memorisation step and the last 7 days. */
@@ -154,6 +181,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           </div>
         </Hero>
       </div>
+      <PagesNotCounted progress={progress} place={place} save={save} />
       {khatm && <CardOffer text={'You finished the Qur’an on ' + longDay(khatm.finished_on) + ', alhamdulillah. May Allaah accept it.'}
         label="Share your khatm" onShare={() => share(khatmCard(khatm.days))} />}
       {sheet}

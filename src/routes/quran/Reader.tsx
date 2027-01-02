@@ -14,6 +14,7 @@ import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailab
 import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
 import { neighbourAyah, pageForAyah, readerPage } from '../../lib/quranIndex';
+import { pagesWords, uncounted } from '../../lib/quranCatchUp';
 import { saveReaderHint } from '../../lib/quranReaderHint';
 import { mushafPageQuery, recitersQuery, startReaderEarly } from './readerQueries';
 import { myDayKey } from '../../lib/today';
@@ -98,7 +99,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const initialPage = initialPlace?.page ?? start.page;
   const target = initialPlace?.ayah;
   const browsing = Boolean(initialPlace?.browse) || initialPage !== start.page;
-  const minOffset = browsing ? 1 - initialPage : 0;
+  // PAGES-READ: Previous always goes back, to page 1, whether or not this is the khatm's own page.
+  const minOffset = 1 - initialPage;
   const lastLoadedPage = useRef<number>();
   const [opened, setOpened] = useState(false);
   const openedTarget = useRef(false);
@@ -178,6 +180,13 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const following = face !== null && companion.data?.page === face ? companion.data : undefined;
   const span = following && !faceBefore ? 2 : 1;
   const shownPages = offset + span;
+  // PAGES-READ: opened at their own place, a little ahead of the khatm: Done reading counts from where the khatm stopped.
+  const catchUp = browsing && !initialPlace?.browse && uncounted(start.page, initialPage) > 0;
+  const lastShown = initialPage + shownPages - 1;
+  const counted = catchUp ? lastShown - start.page + 1 : shownPages;
+  // Back to check an earlier page: their place and their count wait where they were.
+  const lookingBack = offset < 0 && (!browsing || catchUp);
+  const canCount = !lookingBack && (!browsing || (catchUp && counted > 0 && counted <= 604 - start.today_pages));
   const awaitFacing = face !== null && !faceBefore && companion.isPending;
   // QURAN-WALK 1: offline, a page not saved yet waits. Previous turns as always; when she's browsing, Next goes on only
   // to a page already saved (on her khatm place, Next counts pages read, so it waits for this one).
@@ -195,8 +204,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       : undefined;
     openedTarget.current = true;
     if (ayah) setOpenAyah({ key: ayah.key, page, arabic: ayah.text });
-    onPlace?.(page, ayah?.key);
-  }, [onPlace, page, reading.data, target]);
+    if (!lookingBack) onPlace?.(page, ayah?.key);
+  }, [lookingBack, onPlace, page, reading.data, target]);
   const audioReading = useQuery({ ...contentQuery(page, reciter?.id), enabled: Boolean(reciter) });
   const facingAudio = useQuery({ ...contentQuery(face ?? page, reciter?.id), enabled: face !== null && Boolean(reciter) });
   const audioVerses = reciter
@@ -260,7 +269,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     const verse = page.verses.find((item) => item.key === key);
     if (!verse) return;
     setOpenAyah({ key, page: page.page, arabic: verse.text });
-    onPlace?.(page.page, key);
+    if (!lookingBack) onPlace?.(page.page, key);
   }
 
   function stop() {
@@ -278,6 +287,14 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     if (direction > 0) previousTurns.current.set(next, offset);
     if (next < verseStart) setVerseStart(next);
     setOffset(next);
+  }
+
+  function backToPlace() {
+    if (locked) return;
+    stop();
+    setRange(null);
+    setVerseStart(0);
+    setOffset(0);
   }
 
   async function updateSettings(patch: Partial<Preferences>) {
@@ -350,11 +367,11 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   async function finish() {
-    if (browsing || !reading.data || locked || offset >= maxPages) return;
+    if (!canCount || !reading.data || locked || offset >= maxPages) return;
     setSaveState('saving');
     try {
-      await onSave(start, session, shownPages);
-      onPlace?.(mushafPageAt(start.page, shownPages));
+      await onSave(start, session, counted);
+      onPlace?.(mushafPageAt(start.page, counted));
       stop();
       setSaveState('saved');
     } catch (error) {
@@ -580,15 +597,17 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       </nav>}
       <div className={s.footer} hidden={immersive}>
         {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
-        {browsing && initialPlace ? page !== start.page && <Row title={'Resume at page ' + start.page} to={initialPlace.trackedTo} />
+        {lookingBack ? <Button variant="secondary" block disabled={locked} onClick={backToPlace}>Back to page {initialPage}</Button>
+          : browsing && initialPlace && !canCount ? page !== start.page && <Row title={'Resume at page ' + start.page} to={initialPlace.trackedTo} />
           // N-71: nothing was read on a page that didn't load.
           : reading.isError && !reading.data ? null : saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
           <TextLink to={backTo}>Back</TextLink>
         </> : <>
           <Button block disabled={locked || linking || !reading.data || offset >= maxPages} onClick={() => void finish()}>
-            {saveState === 'saving' ? 'Saving…' : 'Done reading · log ' + shownPages + ' ' + (shownPages === 1 ? 'page' : 'pages')}
+            {saveState === 'saving' ? 'Saving…' : 'Done reading · log ' + counted + ' ' + (counted === 1 ? 'page' : 'pages')}
           </Button>
+          {catchUp && <p className={s.catchUp}>{pagesWords(start.page, lastShown)}, from where your khatm stopped</p>}
           {maxPages === 0 && <p role="status">You’ve already logged 604 pages today.</p>}
           {saveState === 'error' && <p role="alert">Couldn’t save your reading. Please try again.</p>}
           {saveState === 'changed' && <>
