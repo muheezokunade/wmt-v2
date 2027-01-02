@@ -25,6 +25,7 @@
 --   20270222997000_coach_reports.sql
 --   20270222997500_prayers_apart.sql
 --   20270222997595_payment_email.sql
+--   20270222997596_focus_night.sql
 
 CREATE OR REPLACE FUNCTION public.export_my_data()
  RETURNS jsonb
@@ -108,6 +109,8 @@ begin
       ('quran_revision_ayahs',  'user_id = $1'),
       ('quran_focus_sessions',  'user_id = $1'),
       ('quran_focus_notes',     'user_id = $1'),
+      ('quran_readings',        'owner_id = $1'),
+      ('quran_reading_marks',   'user_id = $1'),
       ('quran_circle_members',  'user_id = $1'),
       ('quran_attendance',      'user_id = $1'),
       ('quran_recitations',     'member_id = $1'),
