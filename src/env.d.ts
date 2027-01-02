@@ -32,7 +32,7 @@ interface ImportMetaEnv {
   readonly VITE_ADHKAAR?: string;
   /** ADHKAAR-OWNER: "true" shows it to WMT's owner alone, with every text, checked or not. */
   readonly VITE_ADHKAAR_OWNER_ONLY?: string;
-  /** GOAL-STEPS: "true" sets a goal in three steps (Goal, Actions, Plan). Off until Muheez has seen the finished screens. */
+  /** GOAL-STEPS: "true" sets a goal in three steps (Goal, Actions, Plan). On in previews and production, unless the repository variable GOAL_STEPS_OFF is true. */
   readonly VITE_GOAL_STEPS?: string;
   /** Sentry DSN for the app (F-08); a repository variable, set at build time. */
   readonly VITE_SENTRY_DSN?: string;

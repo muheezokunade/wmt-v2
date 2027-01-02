@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
+import { CoachOffer } from '../../components/CoachOffer';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { Button, LoadError, SubHeader } from '../../components/ui';
 import { setActionTime } from '../../lib/actionTime';
@@ -91,6 +92,8 @@ function NewGoal({ month, goals, before }: { month: string; goals: Goal[] | unde
   const span = counted && counted > days.first && counted <= days.end ? { ...days, first: counted } : days;
   return (
     <GoalSteps key={String(arrived)} kept={arrived ? null : kept} start={start} span={span} sister={profile?.gender === 'sister'}
+      // The same people, and at the same time, as on the one-page form (GoalEditor).
+      coach={!template && !old && from !== 'welcome' && <CoachOffer month={params.get('month')} from={from} atOnce line={s.link} />}
       onKeep={(draft) => {
         setTouched(true);
         if (!keepAs) return;

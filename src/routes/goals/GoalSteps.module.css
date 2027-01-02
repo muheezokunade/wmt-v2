@@ -141,9 +141,9 @@ button.goal { cursor: pointer; }
 .next { margin: 14px 16px 0; font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 .next strong { color: var(--ink); }
 
-.page :is(.back, .link, .kept button, .goal, .act, .soft, .day, .step button):focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-.page .input:focus-visible { outline: 3px solid var(--teal); outline-offset: 0; }
-.page :is(.part, .chip, .opt):has(:focus-visible) { outline: 3px solid var(--teal); outline-offset: 2px; }
+.page :is(.back, .link, .kept button, .goal, .act, .soft, .day, .step button):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.page .input:focus-visible { outline: 2px solid var(--teal); outline-offset: 0; }
+.page :is(.part, .chip, .opt):has(:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }
 @media (forced-colors: active) {
   .part, .chip, .opt, .day, .soft, .act, .input, .step button, .goal { border: 1px solid ButtonText; }
   :is(.part, .chip, .opt):has(:checked), .day[aria-pressed='true'] { border: 3px solid Highlight; }

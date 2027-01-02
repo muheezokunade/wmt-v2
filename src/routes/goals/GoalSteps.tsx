@@ -30,13 +30,15 @@ const STEPS = ['Goal', 'Actions', 'Plan'];
  * GOAL-STEPS: a goal in three steps, each action on its own page, and the plan with its dates before anything is saved.
  * The step is in the address, so the phone's own Back goes back one.
  */
-export function GoalSteps({ kept, start, span, sister, goal, adding = false, canAdd = true, onAnother, note, about, onDrop, onKeep, onSave, onLeave }: {
+export function GoalSteps({ kept, start, span, sister, goal, adding = false, canAdd = true, onAnother, coach, note, about, onDrop, onKeep, onSave, onLeave }: {
   /** What they had begun here before. */
   kept: StepsDraft | null; start: StepsDraft; span: Span & { today: string }; sister: boolean;
   /** A saved goal: it opens on its actions. `adding`: outside the window, when it only takes new ones. */
   goal?: Goal | undefined; adding?: boolean;
   /** "Set another goal", when that's another page than this one. */
   onAnother?: (() => void) | undefined;
+  /** One quiet line above a new goal: the coach, for those who have it. */
+  coach?: ReactNode;
   /** False on the month's last day, when no day is left to start on. */
   canAdd?: boolean;
   /** Said at the top of a saved goal's actions: when it can change, or from when. */
@@ -149,6 +151,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
           {!goal && !draft.title.trim() && !draft.actions.length && <button type="button" className={`${s.link} ${s.extra}`} onClick={() => update({ ...exampleSteps(draft.month), ...(draft.new_id ? { new_id: draft.new_id } : {}) })}>Show me an example</button>}
         </>}>
         {begun}
+        {coach}
         <label className={s.q} htmlFor="goal-title">My goal</label>
         <GrowingText id="goal-title" className={s.input} rows={1} maxLength={120} placeholder="Build and test my new product" value={draft.title}
           aria-invalid={missing?.field === '#goal-title' || undefined}

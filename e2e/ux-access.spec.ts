@@ -30,6 +30,8 @@ test('M-08: every field shows the same ring, and a sheet takes the focus', async
   await signIn(page);
   for (const [path, field] of [['/goals/new', '#goal-title'], ['/goals/new', '#goal-why'], ['/grow/money/new', 'input[type="date"]']] as const) {
     await page.goto(path);
+    // GOAL-STEPS: why it matters is asked for once they want to say it.
+    if (field === '#goal-why') await page.getByRole('button', { name: 'Add why it matters' }).click();
     await page.locator(field).focus();
     await expect(page.locator(field), `${path} ${field}`).toHaveCSS('outline-style', 'solid');
     await expect(page.locator(field)).toHaveCSS('outline-width', '2px');

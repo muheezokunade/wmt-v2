@@ -158,7 +158,7 @@ export function Component() {
               <p className={s.ended}>You’ve set it for {monthName(next)}.</p>
             ) : (
               <>
-                <p className={s.ended}>Its actions end with {monthName(thisMonth)}, so nothing carries on.</p>
+                <p className={s.ended}>Its actions end with {monthName(thisMonth)}, so it stops there. You can set it again.</p>
                 <ButtonLink variant="secondary" to={`/goals/new?month=${next}&from=plan&again=${g.id}`}>Set it again<span className={s.srOnlyText}>: {g.title}</span></ButtonLink>
               </>
             ))}
