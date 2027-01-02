@@ -19,6 +19,7 @@ page, then over plain black and plain white with its own words hidden.
 | Left menu, 1280 (`AppShell .rail`) | 14% / 6% | 17.4 / 14.5 | readable |
 | Welcome's last step (`Welcome .read`, blurred 10px) | 9% / 4% (14 / 6 at most) | 9.9 / 4.95 | readable |
 | Goal editor's bar (`Goals .saveBar`) | 6% / 3% (14 / 6 at most) | 17.4 / 15.6 | readable |
+| Adhkaar's counting bar (`Adhkaar .foot`, 2 January) | only its top 18px fades; 0% below | on the solid part | readable: Back and Skip start 40px down or more (390 by 844 and by 640), and the round button is solid itself |
 | A product's picture, from 820px (`Store .bigPicture`) | not measured | none of its own | a picture; the product's text is in the next column |
 | Scrims under the shared Sheet, the tick sheet and the belt sheet (`.backdrop`) | dim the page on purpose | none of their own | the sheets over them are solid: 0.1%, words 12.0 / 8.1 |
 
