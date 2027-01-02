@@ -1,6 +1,6 @@
 # Pull request #1126
 
-Commit `479f25a44bc11cb01f770e6c7852d6f6de4d8486`, run https://github.com/muheezokunade/wmt-v2/actions/runs/53288610765
+Commit `bc466667a06f41c07570fa1c3af9d458bc36cb5a`, run https://github.com/muheezokunade/wmt-v2/actions/runs/53295221146
 
 ## 390 px
 
@@ -292,6 +292,9 @@ Commit `479f25a44bc11cb01f770e6c7852d6f6de4d8486`, run https://github.com/muheez
 - [khatm-offer-dawn](390/khatm-offer-dawn.png)
 - [khatm-offer-dusk](390/khatm-offer-dusk.png)
 - [khatm-offer-plain](390/khatm-offer-plain.png)
+- [leaderboard-dawn](390/leaderboard-dawn.png)
+- [leaderboard-dusk](390/leaderboard-dusk.png)
+- [leaderboard-plain](390/leaderboard-plain.png)
 - [leave-booked](390/leave-booked.png)
 - [load-error-close-your-day-dawn](390/load-error-close-your-day-dawn.png)
 - [load-error-close-your-day-dusk](390/load-error-close-your-day-dusk.png)
@@ -998,6 +1001,9 @@ Commit `479f25a44bc11cb01f770e6c7852d6f6de4d8486`, run https://github.com/muheez
 - [khatm-offer-dawn](820/khatm-offer-dawn.png)
 - [khatm-offer-dusk](820/khatm-offer-dusk.png)
 - [khatm-offer-plain](820/khatm-offer-plain.png)
+- [leaderboard-dawn](820/leaderboard-dawn.png)
+- [leaderboard-dusk](820/leaderboard-dusk.png)
+- [leaderboard-plain](820/leaderboard-plain.png)
 - [load-error-close-your-day-dawn](820/load-error-close-your-day-dawn.png)
 - [load-error-close-your-day-dusk](820/load-error-close-your-day-dusk.png)
 - [load-error-close-your-day-plain](820/load-error-close-your-day-plain.png)
@@ -1627,6 +1633,9 @@ Commit `479f25a44bc11cb01f770e6c7852d6f6de4d8486`, run https://github.com/muheez
 - [laptop-menu-you-dawn](1440/laptop-menu-you-dawn.png)
 - [laptop-menu-you-dusk](1440/laptop-menu-you-dusk.png)
 - [laptop-menu-you-plain](1440/laptop-menu-you-plain.png)
+- [leaderboard-dawn](1440/leaderboard-dawn.png)
+- [leaderboard-dusk](1440/leaderboard-dusk.png)
+- [leaderboard-plain](1440/leaderboard-plain.png)
 - [load-error-close-your-day-dawn](1440/load-error-close-your-day-dawn.png)
 - [load-error-close-your-day-dusk](1440/load-error-close-your-day-dusk.png)
 - [load-error-close-your-day-plain](1440/load-error-close-your-day-plain.png)
