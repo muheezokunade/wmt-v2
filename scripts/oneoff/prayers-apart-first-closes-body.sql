@@ -100,7 +100,7 @@ select f.*, n.*, b.*, j.*, s.*
                                                when n.due > 0 and n.due_done > 0 then 'met'
                                                when n.due > 0 then 'no_tasks'
                                                when f.excused then 'perfect' else 'no_tasks' end
-                    when f.own_t = f.own_n and (n.due_done = n.due or f.first) then 'perfect'
+                    when f.own_t = f.own_n and (n.due_done = n.due or not n.compulsory) then 'perfect'   -- SOLAH-PERFECT (997597)
                     when f.own_t * 100 >= f.std * f.own_n then 'met'
                     else 'missed' end
              else   -- the old rule: everything on the list in the 80%
