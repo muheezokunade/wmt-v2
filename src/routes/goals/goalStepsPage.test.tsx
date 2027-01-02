@@ -305,6 +305,20 @@ describe('goal setting opened by the owner, mid-month', () => {
 });
 
 describe('Plan the month', () => {
+  it('with only goals that have ended, it says so, and Confirm still settles the month', async () => {
+    clock(31, 13);
+    visit('/goals/plan', { [JAN]: [PLAN] });
+    await screen.findByText('Nothing carries on into February.');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    press('Confirm February plan');
+    await waitFor(() => expect(sent('confirm_month_plan')).toMatchObject([{ p_month: FEB, p_decisions: [{ goal_id: 'g1', decision: 'drop' }] }]));
+    // On the 1st, Goals doesn't ask them to bring what can't come.
+    vi.setSystemTime(new Date(2027, 1, 1, 9, 0));
+    visit('/goals', { [JAN]: [PLAN] });
+    await screen.findByText('Last month’s goals have ended. You can set one again until noon today.');
+    expect(screen.queryByText(/You can still bring/)).toBeNull();
+  });
+
   it('a goal whose actions all ended can be set again, filled in, from the 1st', async () => {
     clock(31, 13);
     visit('/goals/plan', { [JAN]: [PLAN, { ...goalOf(JAN, [row(1, 'Walk', JAN, null, null, null)], 'Walk more'), id: 'g2' }] });

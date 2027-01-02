@@ -214,9 +214,9 @@ export function Component() {
           </div>
         )}
 
-        {win.open && !reading && list.length > ended.size && (
+        {win.open && !reading && list.length > 0 && (
           <p className={s.summary}>
-            {counts.keep} kept · {counts.change} to change · {counts.drop} dropped
+            {list.length > ended.size ? `${counts.keep} kept · ${counts.change} to change · ${counts.drop} dropped` : `Nothing carries on into ${monthName(next)}.`}
           </p>
         )}
         {error && (
