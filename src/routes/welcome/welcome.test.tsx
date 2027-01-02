@@ -294,7 +294,8 @@ describe('First 10 days (D-11)', () => {
     expect(screen.getByRole('button', { name: /Walk for 20 minutes/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Looks good' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(3));
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 7);
+    // Tomorrow in the member's own time zone, as the app has it: in Lagos the day changes an hour before UTC.
+    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }).slice(0, 7);
     expect(vi.mocked(goals.saveGoal).mock.calls[0]?.[1].month).toBe(`${tomorrow}-01`);
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
   });
@@ -762,8 +763,8 @@ describe('First 10 days (D-11)', () => {
     const next = screen.getByRole('region', { name: 'WHAT HAPPENS NEXT' });
     expect(next.textContent).toContain('Tomorrow at Fajr: your first day starts. Nothing is counted against you today.');
     expect(next.textContent).toContain('Within 24 hours: we match you with a family.');
-    await user.click(screen.getByRole('button', { name: 'Watch: your day on Today (48s)' }));
-    expect((await screen.findByRole('dialog', { name: 'Your day on Today' })).querySelector('video')?.getAttribute('src')).toBe('/howto/02-today.mp4');
+    await user.click(screen.getByRole('button', { name: 'Watch: your day on Today (47s)' }));
+    expect((await screen.findByRole('dialog', { name: 'Your day on Today' })).querySelector('video')?.getAttribute('src')).toBe('/howto/07-your-day-on-today.mp4');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Your day on Today' })).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Continue to the manifesto' }));

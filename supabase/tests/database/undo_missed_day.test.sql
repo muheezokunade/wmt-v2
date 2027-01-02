@@ -106,7 +106,7 @@ select lives_ok($$ select public.set_task_done(pg_temp.u('task-a'), '2027-03-13'
 reset role;
 select is((select string_agg(distinct title, ' | ') from public.notifications where user_id in (pg_temp.u('a'), pg_temp.u('b')) and dedupe_key like 'miss-undone:%'),
   'A missed day was undone', 'UNDO-MISS-15: they are told');
-select is((select count(*)::int from public.notifications where dedupe_key like 'miss-undone:%'), 2, 'UNDO-MISS-16: once each, however many days');
+select is((select count(*)::int from public.notifications where space_id = pg_temp.u('space') and dedupe_key like 'miss-undone:%'), 2, 'UNDO-MISS-16: once each, however many days');
 select is((select count(*)::int || ' ' || string_agg(details ->> 'reason', ' / ') from public.audit_log where action = 'missed_day.undone' and actor_id = pg_temp.u('o')),
   '5 The app was down and ticks did not save.', 'UNDO-MISS-17: every day is audit-logged, with why on the day the admin chose');
 select is(pg_temp.closes('2027-03-13', 'a'), 'a perfect', 'setup: A''s next day is a good one');

@@ -61,7 +61,7 @@ export function Component() {
   const { screen } = useParams();
   const [search] = useSearchParams();
   // ?place: a member with a saved place, so the home says "You were last on page 597" (?khatm=2 is a khatm just begun).
-  const [place, setPlace] = useState(() => new URLSearchParams(window.location.search).has('place') ? { ...emptyReaderPlace, reader_page: 597 } : emptyReaderPlace);
+  const [place, setPlace] = useState(() => new URLSearchParams(window.location.search).has('place') ? { ...emptyReaderPlace, reader_page: Number(new URLSearchParams(window.location.search).get('place')) || 597 } : emptyReaderPlace);
   const savePlace = useCallback((page: number, ayah?: string) => {
     setPlace((previous) => ({ ...previous, reader_page: page, reader_ayah: ayah ?? null }));
   }, []);
@@ -80,8 +80,9 @@ export function Component() {
     focus: 'Surah Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 4,
   });
   const save: QuranWrite = async (action, args) => {
-    if (action === 'log_quran_pages') {
-      const pages = Number(args.p_pages);
+    if (action === 'save_quran_reader_place') savePlace(Number(args.p_page));
+    if (action === 'log_quran_pages' || action === 'complete_quran_reading') {
+      const pages = Number(args.p_pages) + Number(args.p_before ?? 0);
       setProgress((previous) => ({
         ...previous, today_pages: pages, month_pages: previous.month_pages - previous.today_pages + pages,
         page: 1 + (previous.page - 1 - previous.today_pages + pages + 604) % 604,
@@ -124,7 +125,7 @@ export function Component() {
       else delete reader_bookmarks[ayah];
       return { ...previous, reader_bookmarks };
     })}
-    data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
+    data={{ progress: { ...progress, page: search.has('khatm') ? progress.page : 604 }, preferences, action: null, actions: [] }}
     backTo="/dev/quran" memoriseTo="/dev/quran/memorise" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (

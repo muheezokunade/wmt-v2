@@ -183,7 +183,7 @@ export function Component() {
       footer={
         <>
           {/* HOWTO-VIDEOS: how signing in works, for someone not signed in yet (white on the photo, as the footer's links). */}
-          <WatchHow id="01-signing-in" label="Watch: signing in (52s)" />
+          <WatchHow id="02-join-and-sign-in" label="Watch: signing in (54s)" />
         </>
       }
     >

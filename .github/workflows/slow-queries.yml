@@ -1,0 +1,70 @@
+name: Slow queries
+# AP-05 (#279): once a week, the slowest queries on staging from pg_stat_statements. Staging only, and it only reads:
+# it can't reset the counters. The log is public, so it prints our own function and table names, never a query.
+# Fails when something the app asks for takes 500 ms or more on average, or when nothing could be read. A failed run on
+# main is the alert, as for the other checks (AP-06). Pull requests run the check's own tests only.
+on:
+  schedule:
+    - cron: '53 3 * * 1' # Mondays 04:53 Lagos
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: Fail on purpose (a limit of 0 ms)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/slow-queries.yml'
+      - 'scripts/ops/slow-queries.*'
+permissions:
+  contents: read
+concurrency:
+  group: slow-queries-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  tests:
+    name: Slow queries, own tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run scripts/ops/slow-queries.test.mjs
+
+  read:
+    name: Slowest queries (staging)
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Staging only
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::This check is for staging only."; exit 1; fi
+      - name: Database address (session pooler)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Read the slowest queries
+        run: psql "$DB_URL" -XqAt -v ON_ERROR_STOP=1 -f scripts/ops/slow-queries.sql > "$RUNNER_TEMP/slow.json"
+      - name: Slow queries
+        env:
+          LIMIT: ${{ inputs.drill && '0' || '500' }}
+        shell: bash
+        run: node scripts/ops/slow-queries.mjs "$RUNNER_TEMP/slow.json" "$LIMIT" | tee -a "$GITHUB_STEP_SUMMARY"

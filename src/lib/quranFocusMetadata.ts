@@ -142,3 +142,12 @@ export function focusAyahDetails(key: string) {
     juzLeft: (nextJuz === -1 ? 6237 : juzStarts[nextJuz]!) - ordinal - 1,
   };
 }
+
+/** FOCUS-NIGHT: ayah number (1 to 6236, as the database stores it) to "surah:ayah" and its surah's name. */
+export function ayahAtOrdinal(n: number): { key: string; surah: number; verse: number; name: string; total: number } | null {
+  if (!Number.isInteger(n) || n < 1 || n > 6236) return null;
+  let surah = chapters.length;
+  while (surah > 1 && chapters[surah - 1]![1] >= n) surah -= 1;
+  const [name, start, total] = chapters[surah - 1]!;
+  return { key: `${surah}:${n - start}`, surah, verse: n - start, name, total };
+}

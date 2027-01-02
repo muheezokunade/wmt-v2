@@ -43,11 +43,18 @@ else
 fi
 echo "Saved $(grep -c . "$out/cron-jobs.sql" || true) pg_cron job(s)."
 
+# Only a note for the restore test, so a backup is never lost over it.
+applied=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "
+  select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations") || {
+  applied=''; echo '::warning::Could not read which updates this project has. The backup itself is not affected.'; }
 {
   echo "created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "project_ref=${PROJECT_REF:-unknown}"
   echo "git_sha=${GITHUB_SHA:-local}"
+  # What this commit has, and what the project had been given when it was saved. A backup taken between a merge and its
+  # release is behind, and the restore test says so (behind_by in restore-policy.sh).
   echo "migrations=$(ls supabase/migrations | sed 's/_.*//' | tr '\n' ' ')"
+  echo "applied=$applied"
   for f in roles schema data app-data auth-triggers cron-jobs; do
     [ -f "$out/$f.sql" ] && echo "${f}_bytes=$(wc -c < "$out/$f.sql" | tr -d ' ')"
   done

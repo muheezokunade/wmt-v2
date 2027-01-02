@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { LoadError } from '../../components/ui/LoadError';
 import { Button, ButtonLink } from '../../components/ui/Button';
@@ -44,12 +44,13 @@ import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused 
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
-import type { Anchor } from '../../lib/goals';
+import type { Anchor, Goal } from '../../lib/goals';
 import s from './Today.module.css';
 import howToStyle from '../../components/HowTo.module.css';
 import { PlaceActionsCard } from './PlaceActionsCard';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
+import { wrapOnToday } from '../../lib/wrapDay';
 import { useUnreadCount } from '../../lib/inbox';
 import { repeatsTitle } from '../../lib/repeatsTitle';
 
@@ -58,6 +59,8 @@ import { repeatsTitle } from '../../lib/repeatsTitle';
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// YEAR-WRAP (Muheez, 31 Dec): from 31 December to 10 January. Its room is kept while it comes.
+const WrapCard = quietLazy(() => import('./WrapCard').then((m) => m.WrapCard), () => <div style={{ height: 92, margin: '16px 0' }} />);
 // TODAY-ROOM (Reviewer, #830 27 Dec): the excused-days card (below the rows, sisters only) comes once the page has painted.
 const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.ExcusedDays));
 // And "Watch how", with its video sheet. Meanwhile a stand-in of the same size holds its place, so nothing above the rows
@@ -65,7 +68,7 @@ const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.Excuse
 const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow), ({ label, className }) => (
   <span className={className ?? howToStyle.watch} style={{ visibility: 'hidden' }} aria-hidden="true">
     <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className={howToStyle.play} />
-    {label ?? 'Watch how (48s)'}
+    {label ?? 'Watch how (47s)'}
   </span>
 ));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
@@ -147,7 +150,7 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 // OVERDUE-UX: the blocked card can have no button (the fee while payments are off).
 // HOWTO-VIDEOS: a card can offer a how-to video under its action.
 /** NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec): the missed-day film shows a note recorded in the app, so it's hidden while notes go on WhatsApp. */
-const missedFilm = (): HowToId | undefined => (RECORD_MISS_NOTES ? '04-missed-a-day' : undefined);
+const missedFilm = (): HowToId | undefined => (RECORD_MISS_NOTES ? '21-you-missed-a-day' : undefined);
 type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; see?: string | undefined; howto?: HowToId };
 
 export function Component() {
@@ -173,6 +176,16 @@ export function Component() {
     || missItems.data?.some((i) => i.status === 'open' && i.member_id === userId));
   const sleptOff = useSleptOff(space.id, userId, ownMissed);
   const onboarding = useOnboarding(space.id, userId);
+  // GOAL-SAVED: with no goals this month, on its last day: are next month's saved already? The goals code comes only then.
+  const dayNow = query.data && new Date(`${query.data.day}T12:00:00Z`);
+  dayNow?.setUTCDate(dayNow.getUTCDate() + 1);
+  const next = dayNow?.toISOString().slice(0, 10) ?? '';
+  const noneOnLastDay = Boolean(query.data && !query.data.has_goals && next.endsWith('-01'));
+  const ahead = useQuery<Goal[]>({
+    queryKey: ['goals', space.id, userId ?? '', next],
+    enabled: Boolean(later && noneOnLastDay && userId),
+    queryFn: async () => (await import('../../lib/goals')).fetchGoals(space.id, userId ?? '', next),
+  });
   // G-13: around the month's end, its review (read only in that window).
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
   const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
@@ -641,7 +654,9 @@ export function Component() {
     const m = monthName(data.plan_month);
     cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: data.plan_carried ? `See my ${m} plan` : `Plan ${m}`, to: '/goals/plan' } });
   }
-  if (!data.has_goals && !data.rules_first) {
+  if (noneOnLastDay && !data.rules_first && ahead.data?.length) {
+    cards.push({ id: 'goal', text: `Your ${monthName(ahead.data[0]!.month)} goals are saved. They start tomorrow.`, action: { label: 'See my goals', to: '/goals' } });
+  } else if (!data.has_goals && !data.rules_first) {
     cards.push({ id: 'goal', text: `You have no goals for ${monthName(data.day)} yet. Add one: its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
   }
   // D-13: a family member needs you (quiet for 2 days, no leave).
@@ -843,6 +858,7 @@ export function Component() {
   ) : prayerTimes.data?.stale ? (
     <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
   ) : null;
+  const wrap = wrapOnToday(data.day, profile.data?.created_at);
   return (
     <>
       {/* TODAY-BACK (Reviewer, 24 Dec): the old header: the logo in Dawn and Dusk, and the day's status ("4 to go"). The group
@@ -900,7 +916,7 @@ export function Component() {
               {/* They put the last steps off after accepting the rules: the card further down waits behind this box. */}
               {onboarding.data && !onboarding.data.completed_at && <ButtonLink block to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
               <Button block variant={onboarding.data && !onboarding.data.completed_at ? 'secondary' : 'primary'} onClick={showPlan}>See tomorrow&apos;s plan</Button>
-              <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
+              <WatchHow id="07-your-day-on-today" label="Watch how a day works (47s)" className={s.watch} />
             </div>
           ) : practise ? (
             <div className={s.welcome}>
@@ -926,6 +942,8 @@ export function Component() {
             </div>
           )}
         </section>
+
+        {wrap && <Suspense fallback={null}><WrapCard year={wrap} /></Suspense>}
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
         {/* SOLO: a solo member isn't waiting for a family: only the buddy card. NEWCOMERS: or while they practise. */}

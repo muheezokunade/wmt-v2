@@ -111,19 +111,26 @@ if [ -s "$dump/cron-jobs.sql" ]; then
 fi
 
 if [ -n "${ARCHIVE_TARGET:-}" ]; then
-  if [ "${FULL_DRILL:-}" = 1 ]; then
-    [ "$ARCHIVE_TARGET" = staging ]
+  if [ "${FULL_DRILL:-}" = 1 ]; then [ "$ARCHIVE_TARGET" = staging ]; fi
+  # Every table's rows, every member's coins and streaks, and every reference, against the backup itself.
+  if log_is_counts_free "$ARCHIVE_TARGET"; then
+    python3 "$repo/scripts/backup/drill.py" "$dump" --quiet
+  else
     python3 "$repo/scripts/backup/drill.py" "$dump"
   fi
   bash "$repo/scripts/backup/check-auth.sh" "$ARCHIVE_TARGET"
   echo "Seconds from download start to restored database and Auth checks: $(( $(date +%s) - DRILL_START ))"
 fi
 
-echo "Restored. Rows now in the scratch database:"
-psql "$DB_URL" -At -c "select 'spaces', count(*) from public.spaces union all
-                       select 'memberships', count(*) from public.memberships union all
-                       select 'profiles', count(*) from public.profiles union all
-                       select 'files', count(*) from public.files"
+if [ -n "${ARCHIVE_TARGET:-}" ] && log_is_counts_free "$ARCHIVE_TARGET"; then
+  echo 'Restored.'
+else
+  echo "Restored. Rows now in the scratch database:"
+  psql "$DB_URL" -At -c "select 'spaces', count(*) from public.spaces union all
+                         select 'memberships', count(*) from public.memberships union all
+                         select 'profiles', count(*) from public.profiles union all
+                         select 'files', count(*) from public.files"
+fi
 
 # Pull request dry run only: apply this branch's migrations that the backed-up project hasn't
 # run yet (APPLIED_MIGRATIONS_FILE lists the versions it has), so the PR's new tests find their
@@ -155,6 +162,18 @@ if [ -n "${ARCHIVE_TARGET:-}" ] && [ -f "$legacy" ] &&
   echo "Backporting fixture-only cancellation assertions for legacy test 44"
   patch --batch --fuzz=0 "$legacy" < "$repo/scripts/backup/legacy-cancellation.patch"
 fi
+# The tests come from the backup's own commit, which can be ahead of the updates the project had been given. The tests for
+# those updates then fail. That's said here so nobody looks for a fault in the app; the result stays what the tests say.
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  behind=$(behind_by "$dump/manifest.txt")
+  if [ -z "$behind" ]; then
+    echo "This backup doesn't say which updates it had."
+  elif [ "$behind" -gt 0 ]; then
+    echo "::warning::This backup is $behind update(s) behind its tests: it was taken before they were released. Tests of those updates fail."
+  else
+    echo 'This backup has every update its tests expect.'
+  fi
+fi
 # A staging backup carries staging's lighter job schedules (scripts/staging/light-cron.sql), which
 # fail 10_day_engine test 48 (#619, 20 Dec: the Sunday test missed this step). The restored copy is
 # complete and checked by now, so only the test phase uses the migrations' schedules. A production
@@ -163,13 +182,15 @@ if tests_need_migration_schedules "${ARCHIVE_TARGET:-}"; then
   psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -v target=staging -f "$repo/scripts/staging/light-cron-undo.sql" >/dev/null
   echo 'Applied migration schedules to the local pgTAP copy.'
 fi
-if [ "${FULL_DRILL:-}" = 1 ]; then
+if [ "${FULL_DRILL:-}" = 1 ] || { [ -n "${ARCHIVE_TARGET:-}" ] && log_is_counts_free "$ARCHIVE_TARGET"; }; then
   # TAP diagnostics can include fixture data. Keep only counts, SQL basenames and failed test numbers.
   status=0
   supabase test db >"$scratch/tap.log" 2>&1 || status=$?
   grep -E "[(]Wstat:.*Failed: [1-9]" "$scratch/tap.log" | grep -Eo "[a-zA-Z0-9_]+[.]test[.]sql" || true
   grep -E '^(Files=|Result:|[[:space:]]*Failed tests?:)' "$scratch/tap.log" || true
   grep -Eo '[a-zA-Z0-9_]+[.]test[.]sql:[0-9]+: ERROR:' "$scratch/tap.log" || true
+  # How many lines were skipped because a switch is on in this copy, and no more than that (scripts/ci/switch-skips.sh).
+  TESTS_DIR="$scratch/supabase/tests/database" bash "$repo/scripts/ci/switch-skips.sh" copy postgresql://postgres:postgres@127.0.0.1:54322/postgres || status=1
   echo "Recovery through pgTAP seconds: $(( $(date +%s) - DRILL_START ))"
   exit "$status"
 fi

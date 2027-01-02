@@ -5,6 +5,8 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(16);
+-- The restore test runs this on a copy of a live group too: the names people there have are free for this test. Rolls back.
+update public.profiles set first_name = null where first_name is not null;
 
 insert into auth.users (id, email) values
   ('d1100000-0000-4000-8000-0000000000e0', 'd11-owner@example.test'),

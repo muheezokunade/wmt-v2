@@ -13,6 +13,8 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(25);
+-- The restore test runs this on a copy of a live group too, where medals may be on: this test starts with them off. Rolls back.
+update public.platform_flags set enabled = false where key = 'medals';
 
 insert into auth.users (id, email)
 select ('7e450000-0000-4000-8000-00000000000' || n)::uuid, 'notif45-' || n || '@example.test' from generate_series(1, 4) n;
