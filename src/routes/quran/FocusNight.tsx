@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useMatch, useNavigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
@@ -20,7 +20,7 @@ import s from './FocusNight.module.css';
 
 /**
  * FOCUS-NIGHT (Focus part 1; Reviewer, #830 25 Dec 17:46 and 26 Dec 15:00; pictures f9c16c6d).
- *   /grow/quran/tonight            Tonight's recitation: done (with its time), next, later; or the setup
+ *   /grow/quran/tonight            Tonight's recitation: done (with its time), next, later; or Start, the first time
  *   /grow/quran/tonight/settings   Turn the list and Friday's Al-Kahf on or off, and the action each ticks
  *   /grow/quran/tonight/:reading   One ayah at a time, then the finish page
  *   /grow/quran/friday             Friday: Al-Kahf
@@ -49,7 +49,7 @@ export function Component() {
     return found ? <OneAyah key={found.id} data={data} reading={found} /> : <Navigate to="/grow/quran/tonight" replace />;
   }
   if (friday) return <Friday data={data} />;
-  if (data.night.length === 0 && !data.kahf) return <Settings data={data} first />;
+  if (data.night.length === 0 && !data.kahf) return <FirstNight />;
   return <Tonight data={data} />;
 }
 
@@ -102,6 +102,44 @@ function Step({ r, index, state }: { r: FocusReading; index: number; state: 'don
   );
 }
 
+/**
+ * Nothing to set up (Muheez, 2 Jan): for many it isn't one of their actions. The first Start turns tonight's list on, and
+ * Al-Kahf on Fridays, with no action linked, and opens the first one.
+ */
+function StartNight({ variant }: { variant?: 'secondary' }) {
+  const { id: space } = useSpace();
+  const user = useAuth().user?.id;
+  const navigate = useNavigate();
+  const save = useSetFocusNight(space, user);
+  const [error, setError] = useState('');
+  async function start() {
+    setError('');
+    try {
+      const data = await save.mutateAsync({ night: true, kahf: true, nightAction: null, kahfAction: null });
+      const first = nextReading(data.night);
+      navigate(first ? `/grow/quran/tonight/${first.id}` : '/grow/quran/tonight');
+    } catch {
+      setError('We couldn’t open it. Check your connection and try again.');
+    }
+  }
+  return <>
+    <Button {...(variant ? { variant } : {})} disabled={save.isPending} onClick={() => void start()}>{save.isPending ? 'Opening…' : 'Start Al-Mulk'}</Button>
+    {error && <p className={s.error} role="alert">{error}</p>}
+  </>;
+}
+
+/** Tonight opened by its address, before the first Start. */
+export function FirstNight() {
+  return <>
+    <SubHeader title="Tonight" subline="Before you sleep" backTo="/grow/quran" />
+    <main className={s.page}>
+      <Photo photo="moon" title="Before you sleep" line="Al-Mulk, As-Sajdah and the last two ayat of Al-Baqarah, one ayah at a time" />
+      <div className={s.wide}><StartNight /></div>
+      <p className={s.note}>Your khatm place stays where it is: these don&apos;t move it.</p>
+    </main>
+  </>;
+}
+
 export function Tonight({ data }: { data: Night }) {
   const next = nextReading(data.night);
   const pages = data.night.reduce((n, r) => n + r.pages, 0);
@@ -121,7 +159,7 @@ export function Tonight({ data }: { data: Night }) {
       </>}
       {data.friday && data.kahf && <ButtonLink variant="secondary" to="/grow/quran/friday">Today is Friday: Al-Kahf</ButtonLink>}
       <p className={s.note}>Your khatm place stays where it is: these don&apos;t move it.</p>
-      <TextLink to="/grow/quran/tonight/settings">Change tonight&apos;s recitation</TextLink>
+      <TextLink to="/grow/quran/tonight/settings">{data.night_action ? <>Change tonight&apos;s recitation</> : 'Tick one of your actions with it, or turn it off'}</TextLink>
     </main>
   </>;
 }
@@ -182,6 +220,17 @@ export function OneAyah({ data, reading }: { data: Night; reading: FocusReading 
     }
   }
 
+  /** As in the Mushaf: a swipe to the right goes on, to the left goes back. The last ayah is finished with its button. */
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  function swiped(event: PointerEvent) {
+    const from = swipe.current;
+    swipe.current = null;
+    if (!from) return;
+    const x = event.clientX - from.x;
+    if (Math.abs(x) < 55 || Math.abs(x) <= 1.6 * Math.abs(event.clientY - from.y)) return;
+    if (x < 0) { if (at > reading.from) setAt(at - 1); } else if (at < reading.to && verse && !mark.isPending) void next();
+  }
+
   if (finished) {
     const now = [...data.night, ...(data.kahf ? [data.kahf] : [])].find((r) => r.id === reading.id) ?? reading;
     const following = reading.kind === 'night' ? nextReading(data.night) : null;
@@ -216,7 +265,9 @@ export function OneAyah({ data, reading }: { data: Night; reading: FocusReading 
       <div className={s.bar} role="progressbar" aria-label={name} aria-valuemin={0} aria-valuemax={total} aria-valuenow={index - 1}>
         <span style={{ width: `${Math.round(((index - 1) / total) * 100)}%` }} />
       </div>
-      <section className={s.ayahBox} aria-label={`${ayah.name}, ayah ${ayah.verse}`} aria-busy={!verse}>
+      <section className={s.ayahBox} aria-label={`${ayah.name}, ayah ${ayah.verse}`} aria-busy={!verse}
+        onPointerDown={(event) => { if (event.pointerType === 'touch' && event.isPrimary) swipe.current = { x: event.clientX, y: event.clientY }; }}
+        onPointerUp={swiped} onPointerCancel={() => { swipe.current = null; }}>
         {verse && content.data
           ? <ReaderText data={{ ...content.data, verses: [verse] }} settings={{ ...settings, mode: 'verse', show_translation: true }} playing={null} />
           : notLoaded(content) ? <LoadError what="this ayah" reads={[content]} /> : <p className={s.source} role="status">Loading the ayah…</p>}
@@ -283,53 +334,56 @@ function KahfSoFar({ kahf }: { kahf: FocusReading }) {
 }
 
 /** Turn them on or off, and choose the action each ticks: one of her own, or none. */
-export function Settings({ data, first = false }: { data: Night; first?: boolean }) {
+export function Settings({ data }: { data: Night }) {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
   const navigate = useNavigate();
   const save = useSetFocusNight(space, user);
   const [error, setError] = useState('');
+  /** Nothing is on: both are offered, as Start would turn them on. */
+  const none = data.night.length === 0 && !data.kahf;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const night = form.get('night') === 'on';
+    const kahf = form.get('kahf') === 'on';
     setError('');
     try {
       await save.mutateAsync({
-        night: form.get('night') === 'on', kahf: form.get('kahf') === 'on',
+        night, kahf,
         nightAction: String(form.get('night_action') ?? '') || null, kahfAction: String(form.get('kahf_action') ?? '') || null,
       });
-      navigate('/grow/quran/tonight', { replace: true });
+      navigate(night || kahf ? '/grow/quran/tonight' : '/grow/quran', { replace: true });
     } catch {
       setError('We couldn’t save this. Check your connection and try again.');
     }
   }
   const options = data.actions.map((a) => <option key={a.series} value={a.series}>{a.title}</option>);
   return <>
-    <SubHeader title="Tonight" subline={first ? 'Before you sleep' : 'Change'} backTo="/grow/quran" />
+    <SubHeader title="Tonight" subline="Change" backTo="/grow/quran/tonight" />
     <main className={s.page}>
-      {first && <Photo photo="moon" title="Before you sleep" line="Al-Mulk, As-Sajdah and the last two ayat of Al-Baqarah, one ayah at a time" />}
       <form className={s.card} onSubmit={(event) => void submit(event)}>
         <label className={s.check}>
-          <input type="checkbox" name="night" defaultChecked={first || data.night.length > 0} />
+          <input type="checkbox" name="night" defaultChecked={none || data.night.length > 0} />
           <span><b>Tonight&apos;s recitation</b><br />Al-Mulk, As-Sajdah and the last two ayat of Al-Baqarah, every night</span>
         </label>
-        <label className={s.field}>
-          <span>Tick this action when the list is read</span>
+        {options.length > 0 && <label className={s.field}>
+          <span>Is it one of your actions? Tick it when the list is read</span>
           <select name="night_action" defaultValue={data.night_action ?? ''}>
-            <option value="">None</option>{options}
+            <option value="">No, it isn’t</option>{options}
           </select>
-        </label>
+        </label>}
         <label className={s.check}>
-          <input type="checkbox" name="kahf" defaultChecked={first || Boolean(data.kahf)} />
+          <input type="checkbox" name="kahf" defaultChecked={none || Boolean(data.kahf)} />
           <span><b>Al-Kahf on Fridays</b><br />110 ayat, read through the day</span>
         </label>
-        <label className={s.field}>
-          <span>Tick this action when Al-Kahf is read</span>
+        {options.length > 0 && <label className={s.field}>
+          <span>Is it one of your actions? Tick it when Al-Kahf is read</span>
           <select name="kahf_action" defaultValue={data.kahf_action ?? ''}>
-            <option value="">None</option>{options}
+            <option value="">No, it isn’t</option>{options}
           </select>
-        </label>
-        <p className={s.note}>To tick today&apos;s action, finish before {hourWords(data.closes_at)}.</p>
+        </label>}
+        {options.length > 0 && <p className={s.note}>To tick today&apos;s action, finish before {hourWords(data.closes_at)}.</p>}
         <p className={s.note}>Neither moves your khatm place.</p>
         <div className={s.wide}><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button></div>
         {error && <p className={s.error} role="alert">{error}</p>}
@@ -350,7 +404,7 @@ export function FocusNightOnHome({ space, user }: { space: string; user: string 
       <section className={`${q.lookPanel} ${s.homeCard}`} aria-labelledby="home-tonight">
         <div className={s.homeHead}><h2 id="home-tonight">Tonight</h2></div>
         <p className={s.meta}>Al-Mulk, As-Sajdah and the last two ayat of Al-Baqarah, one ayah at a time.</p>
-        <div className={s.go}><ButtonLink variant="secondary" to="/grow/quran/tonight">Set up tonight&apos;s recitation</ButtonLink></div>
+        <div className={s.go}><StartNight variant="secondary" /></div>
       </section>
     );
   }
