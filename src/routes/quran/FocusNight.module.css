@@ -24,7 +24,7 @@
 .photoWords h2 { margin: 0; font-size: 1.25rem; line-height: 1.5rem; }
 .photoWords p { margin: 2px 0 0; font-size: var(--fs-meta); opacity: 0.92; }
 .capsule { justify-self: start; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); font-size: 0.8125rem; font-weight: 700; }
-.ayahBox { display: grid; gap: 14px; padding: 22px 18px; border-radius: 18px; background: var(--surface); min-height: 260px; align-content: center; }
+.ayahBox { display: grid; gap: 14px; padding: 22px 18px; border-radius: 18px; background: var(--surface); min-height: 260px; align-content: center; touch-action: pan-y pinch-zoom; }
 .arabic { display: grid; gap: 14px; justify-items: end; }
 .arabic > span { display: block; height: 18px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .source { margin: 0; text-align: center; font-size: var(--fs-small, 0.8125rem); color: var(--ink-muted); }

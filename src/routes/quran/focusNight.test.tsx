@@ -1,5 +1,5 @@
 // FOCUS-NIGHT (Focus part 1): tonight's recitation and Friday's Al-Kahf over a pretend server, with the build switch on.
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mushafAyah } from '../../lib/quranFocusMetadata';
@@ -28,7 +28,12 @@ vi.mock('../../lib/quran', async (original) => {
         if (night.night.every((x) => x.read_at)) night.night_ticked = true;
         return structuredClone(night);
       }
-      if (name === 'set_focus_night') return structuredClone(night);
+      if (name === 'set_focus_night') {
+        const fresh = (x: FocusReading) => ({ ...x, upto: null, read_at: null, marked_at: null });
+        night.night = args.p_night ? (night.night.length ? night.night : sample().night.map(fresh)) : [];
+        night.kahf = args.p_kahf ? night.kahf ?? fresh(sample().kahf!) : null;
+        return structuredClone(night);
+      }
       if (name === 'my_quran_reader') return { progress: null, preferences: null, action: null, actions: [] };
       return structuredClone(night);
     },
@@ -128,16 +133,68 @@ describe('FOCUS-NIGHT: Tonight', () => {
     expect(screen.queryByRole('link', { name: /Start|Continue/ })).toBeNull();
   });
 
-  it('the first time: what it is, and which of her own actions each ticks, then Save', async () => {
+  it('the first time there is nothing to set up: Start turns both on, with no action linked, and opens the first ayah', async () => {
     const user = userEvent.setup();
-    server.night = { ...sample(), night: [], kahf: null, night_action: null };
-    renderApp('/grow/quran/tonight');
-    expect(await screen.findByText("To tick today's action, finish before 11pm.")).toBeTruthy();
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Tick this action when the list is read' }), 'series-night');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    server.night = { ...sample(), night: [], kahf: null, night_action: null, night_action_title: null };
+    const { router } = renderApp('/grow/quran/tonight');
+    await user.click(await screen.findByRole('button', { name: 'Start Al-Mulk' }));
     await waitFor(() => expect(server.calls.find((c) => c.name === 'set_focus_night')?.args).toEqual({
-      p_space: TEST_SPACE.id, p_night: true, p_kahf: true, p_night_action: 'series-night', p_kahf_action: null,
+      p_space: TEST_SPACE.id, p_night: true, p_kahf: true, p_night_action: null, p_kahf_action: null,
     }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/grow/quran/tonight/mulk'));
+    expect(await screen.findByText('Ayah 1 of 30')).toBeTruthy();
+  });
+
+  it('an action can be linked afterwards, and isn’t asked about when there are none', async () => {
+    const user = userEvent.setup();
+    server.night = { ...sample(), night_action: null, night_action_title: null };
+    const { unmount } = renderApp('/grow/quran/tonight');
+    await user.click(await screen.findByRole('link', { name: 'Tick one of your actions with it, or turn it off' }));
+    expect(await screen.findByText("To tick today's action, finish before 11pm.")).toBeTruthy();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Is it one of your actions? Tick it when the list is read' }), 'series-night');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(server.calls.find((c) => c.name === 'set_focus_night')?.args).toMatchObject({ p_night: true, p_night_action: 'series-night' }));
+    unmount();
+    server.night = { ...sample(), night_action: null, night_action_title: null, actions: [] };
+    renderApp('/grow/quran/tonight/settings');
+    expect(await screen.findByRole('checkbox', { name: /Al-Kahf on Fridays/ })).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('turned off: back to the Qur’an home, and nothing starts by itself', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/grow/quran/tonight/settings');
+    await user.click(await screen.findByRole('checkbox', { name: /Tonight's recitation/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Al-Kahf on Fridays/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/grow/quran'));
+    expect(server.calls.filter((c) => c.name === 'set_focus_night').map((c) => [c.args.p_night, c.args.p_kahf])).toEqual([[false, false]]);
+  });
+
+  it('a swipe to the right goes on and saves, to the left goes back, and neither finishes the last ayah', async () => {
+    renderApp('/grow/quran/tonight/sajdah');
+    expect(await screen.findByText('Ayah 29 of 30')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next ayah' }).hasAttribute('disabled')).toBe(false));
+    const swipe = (from: number, to: number, down = 0) => {
+      const box = screen.getByRole('region', { name: /^As-Sajda.*ayah/ });
+      fireEvent(box, Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: from, clientY: 200 }), { pointerType: 'touch', isPrimary: true }));
+      fireEvent(box, new MouseEvent('pointerup', { bubbles: true, clientX: to, clientY: 200 + down }));
+    };
+    swipe(300, 100);
+    expect(await screen.findByText('Ayah 28 of 30')).toBeTruthy();
+    expect(marks()).toEqual([]);
+    swipe(100, 300);
+    expect(await screen.findByText('Ayah 29 of 30')).toBeTruthy();
+    swipe(100, 130);
+    swipe(100, 300, 400);
+    expect(screen.getByText('Ayah 29 of 30')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next ayah' }).hasAttribute('disabled')).toBe(false));
+    swipe(100, 300);
+    expect(await screen.findByText('Ayah 30 of 30')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Finish As-Sajdah' }).hasAttribute('disabled')).toBe(false));
+    swipe(100, 300);
+    expect(screen.getByRole('button', { name: 'Finish As-Sajdah' })).toBeTruthy();
+    expect(marks()).toEqual([n(32, 28), n(32, 29)]);
   });
 });
 
