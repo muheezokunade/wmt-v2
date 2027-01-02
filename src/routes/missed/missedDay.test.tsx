@@ -91,7 +91,7 @@ describe('MISSED-DAY-PAGE: my own day', () => {
     // Said once: no empty "Done" under it.
     expect(await screen.findByText('No actions were ticked before 11:00pm.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^Done/ })).toBeNull();
-    expect(screen.getByText('An admin undid this since, so it no longer counts as missed.')).toBeTruthy();
+    expect(screen.getByText('This was put right since, so it no longer counts as missed.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Send voice note' })).toBeNull();
     act(() => void queryClient.setQueryData(missedDayKey(TEST_SPACE.id, DAY, null), page({ status: 'pardoned', undone: false })));
     expect(await screen.findByText('It was pardoned since, so it no longer counts as missed.')).toBeTruthy();

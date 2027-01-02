@@ -34,7 +34,7 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
       </div>
       <div className={s.body}>
         {why && <p className={s.why}>{why}</p>}
-        {pardoned && <p className={s.since}>{page.undone ? 'An admin undid this since, so it no longer counts as missed.' : 'It was pardoned since, so it no longer counts as missed.'}</p>}
+        {pardoned && <p className={s.since}>{page.undone ? 'This was put right since, so it no longer counts as missed.' : 'It was pardoned since, so it no longer counts as missed.'}</p>}
 
         {prayers.length > 0 && (
           <section aria-labelledby="prayers-h">
