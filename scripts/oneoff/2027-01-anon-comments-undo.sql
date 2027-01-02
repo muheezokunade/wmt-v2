@@ -16,6 +16,6 @@ begin
     raise exception 'name_needed' using errcode = '22023';
   end if;
   insert into public.community_replies (id, post_id, author_id, parent_id, body, anonymous)
-  values (p_id, p.id, private.current_user_id(), p_parent, btrim(p_body), coalesce(p_anonymous, false)) on conflict (id) do nothing;
+  values (p_id, p.id, private.current_user_id(), p_parent, btrim(p_body), p.anonymous and p.author_id = private.current_user_id()) on conflict (id) do nothing;
 end $$;
 commit;

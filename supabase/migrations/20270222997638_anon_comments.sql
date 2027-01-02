@@ -9,6 +9,96 @@
 
 alter table public.community_replies add column anonymous boolean not null default false;
 
+-- A comment without a name has a notification of its own, never joined to the named ones and with no number of people:
+-- "Aisha replied", then one more comment and no change, would say it was Aisha's.
+create function private.tell_nameless(p public.community_posts)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_now timestamptz := private.rules_now();
+begin
+  if exists (select 1 from public.notifications n
+              where n.space_id = p.space_id and n.user_id = p.author_id and n.dedupe_key like 'reply-nameless:' || p.id || ':%'
+                and (n.push_status = 'queued'
+                     or to_timestamp(split_part(n.dedupe_key, ':', 3), 'YYYYMMDDHH24MISS')::timestamp at time zone 'UTC'
+                        > v_now - interval '1 hour')) then
+    return;
+  end if;
+  perform private.queue_notification(p.space_id, p.author_id, 'system',
+                                     'Someone replied to your ' || case p.kind when 'rant' then 'rant' else 'du''a' end,
+                                     'Tap to read the reply.', '/community/post/' || p.id,
+                                     'reply-nameless:' || p.id || ':' || to_char(v_now at time zone 'UTC', 'YYYYMMDDHH24MISS'),
+                                     false, 'reply');
+end $$;
+revoke all on function private.tell_nameless(public.community_posts) from public, anon, authenticated;
+
+-- Who a named notification counts, now one row a comment, so that one comment can leave it. `counted`: it came while the
+-- title could still change; once the notification has gone out, later ones join without changing it.
+alter table private.reply_notification_people
+  drop constraint reply_notification_people_pkey,
+  add column reply_id uuid,
+  add column counted boolean not null default true,
+  add column at timestamptz,
+  add column seq bigint generated always as identity primary key;
+create index reply_notification_people_notification on private.reply_notification_people (notification_id);
+create unique index reply_notification_people_reply on private.reply_notification_people (reply_id);
+
+-- A comment that went by name is now without one: the post's author's notifications become what they'd be if it had been from
+-- the start. It leaves the named one it was in, which is then about who is left, and it gets the nameless one.
+create function private.untell_named(p public.community_posts, p_reply uuid, p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_note uuid;
+  v_counted boolean;
+  v_people integer;
+  v_name text;
+  v_from timestamptz;
+begin
+  if p.kind not in ('rant', 'dua') or p.repost_of is not null or p.hidden_at is not null or p.author_id = p_user
+     or not exists (select 1 from public.memberships m where m.space_id = p.space_id and m.user_id = p.author_id and m.status = 'active') then
+    return;
+  end if;
+  delete from private.reply_notification_people w where w.reply_id = p_reply returning w.notification_id, w.counted into v_note, v_counted;
+  if v_note is not null and not exists (select 1 from private.reply_notification_people w where w.notification_id = v_note) then
+    delete from public.notifications n where n.id = v_note;
+  elsif v_note is not null then
+    if v_counted then
+      -- It was the only one that did: whoever came next is who it's about.
+      if not exists (select 1 from private.reply_notification_people w where w.notification_id = v_note and w.counted) then
+        update private.reply_notification_people w set counted = true
+         where w.seq = (select min(x.seq) from private.reply_notification_people x where x.notification_id = v_note);
+      end if;
+      select count(distinct w.user_id) into v_people from private.reply_notification_people w where w.notification_id = v_note and w.counted;
+      select split_part(coalesce(nullif(btrim(a.first_name), ''), 'Someone'), ' ', 1) into v_name
+        from private.reply_notification_people w join public.profiles a on a.id = w.user_id
+       where w.notification_id = v_note and w.counted order by w.seq limit 1;
+      update public.notifications n
+         set title = left(v_name || case v_people when 1 then '' when 2 then ' and 1 other' else ' and ' || (v_people - 1) || ' others' end
+                          || ' replied to your ' || case p.kind when 'rant' then 'rant' else 'du''a' end, 80),
+             body = case v_people when 1 then 'Tap to read the reply.' else 'Tap to read the replies.' end
+       where n.id = v_note;
+    end if;
+    -- It starts when the first one left in it came, unless another already starts in that very second.
+    select min(w.at) into v_from from private.reply_notification_people w where w.notification_id = v_note;
+    update public.notifications n
+       set created_at = v_from, dedupe_key = 'reply:' || p.id || ':' || to_char(v_from at time zone 'UTC', 'YYYYMMDDHH24MISS')
+     where n.id = v_note and v_from is not null
+       and split_part(n.dedupe_key, ':', 3) < to_char(v_from at time zone 'UTC', 'YYYYMMDDHH24MISS')
+       and not exists (select 1 from public.notifications o
+                        where o.space_id = n.space_id and o.user_id = n.user_id
+                          and o.dedupe_key = 'reply:' || p.id || ':' || to_char(v_from at time zone 'UTC', 'YYYYMMDDHH24MISS'));
+  end if;
+  perform private.tell_nameless(p);
+end $$;
+revoke all on function private.untell_named(public.community_posts, uuid, uuid) from public, anon, authenticated;
+
 drop function public.reply_community_post(uuid, uuid, uuid, text);
 create function public.reply_community_post(p_post uuid, p_id uuid, p_parent uuid, p_body text, p_anonymous boolean default false)
 returns void
@@ -21,20 +111,18 @@ declare
   v_user uuid := private.current_user_id();
 begin
   -- The same comment sent again adds nothing. If it's without a name this time (the first went by name and its answer was
-  -- lost), the name comes off, and off the notification it made. It never goes back on.
+  -- lost), the name comes off, and its writer leaves the notification it made. It never goes back on.
   if coalesce(p_anonymous, false) then
     update public.community_replies r set anonymous = true
       where r.id = p_id and r.post_id = p.id and r.author_id = v_user and not r.anonymous;
     if found then
-      update public.notifications n set title = regexp_replace(n.title, '^\S+', 'Someone')
-        where n.space_id = p.space_id and n.user_id = p.author_id and n.dedupe_key like 'reply:' || p.id || ':%'
-          and split_part(n.title, ' ', 1) = (select split_part(btrim(a.first_name), ' ', 1) from public.profiles a where a.id = v_user)
-          and exists (select 1 from private.reply_notification_people x where x.notification_id = n.id and x.user_id = v_user);
+      perform private.untell_named(p, p_id, v_user);
       return;
     end if;
   end if;
   insert into public.community_replies (id, post_id, author_id, parent_id, body, anonymous)
-  values (p_id, p.id, v_user, p_parent, btrim(p_body), coalesce(p_anonymous, false)) on conflict (id) do nothing;
+  -- Under one's own anonymous post it never has a name, whatever the app sends.
+  values (p_id, p.id, v_user, p_parent, btrim(p_body), coalesce(p_anonymous, false) or (p.anonymous and p.author_id = v_user)) on conflict (id) do nothing;
 end $$;
 revoke execute on function public.reply_community_post(uuid, uuid, uuid, text, boolean) from public, anon;
 grant execute on function public.reply_community_post(uuid, uuid, uuid, text, boolean) to authenticated;
@@ -196,20 +284,9 @@ begin
   end if;
   v_what := case p.kind when 'rant' then 'rant' else 'du''a' end;
 
-  -- ANON-COMMENTS: a comment without a name has a notification of its own, never joined to the named ones and with no
-  -- number of people: "Aisha replied", then one more comment and no change, would say it was Aisha's.
+  -- ANON-COMMENTS: one without a name is told apart from the named ones.
   if new.anonymous then
-    if exists (select 1 from public.notifications n
-                where n.space_id = p.space_id and n.user_id = p.author_id and n.dedupe_key like 'reply-nameless:' || p.id || ':%'
-                  and (n.push_status = 'queued'
-                       or to_timestamp(split_part(n.dedupe_key, ':', 3), 'YYYYMMDDHH24MISS')::timestamp at time zone 'UTC'
-                          > v_now - interval '1 hour')) then
-      return null;
-    end if;
-    perform private.queue_notification(p.space_id, p.author_id, 'system', 'Someone replied to your ' || v_what,
-                                       'Tap to read the reply.', '/community/post/' || p.id,
-                                       'reply-nameless:' || p.id || ':' || to_char(v_now at time zone 'UTC', 'YYYYMMDDHH24MISS'),
-                                       false, 'reply');
+    perform private.tell_nameless(p);
     return null;
   end if;
 
@@ -223,11 +300,11 @@ begin
      and (v_open.push_status = 'queued'
           or to_timestamp(split_part(v_open.dedupe_key, ':', 3), 'YYYYMMDDHH24MISS')::timestamp at time zone 'UTC'
              > v_now - interval '1 hour') then
-    insert into private.reply_notification_people (notification_id, user_id) values (v_open.id, new.author_id)
-      on conflict do nothing;
+    insert into private.reply_notification_people (notification_id, user_id, reply_id, counted, at)
+      values (v_open.id, new.author_id, new.id, v_open.push_status in ('queued', 'off'), v_now);
     -- Still to go out (or never pushed): the title counts everyone so far. Once it has gone, it stays as it was.
     if v_open.push_status in ('queued', 'off') then
-      select count(*) into v_people from private.reply_notification_people where notification_id = v_open.id;
+      select count(distinct user_id) into v_people from private.reply_notification_people where notification_id = v_open.id and counted;
       update public.notifications n
          set title = left(split_part(v_open.title, ' ', 1)
                           || case when v_people = 1 then ''
@@ -248,8 +325,7 @@ begin
   select n.id into v_id from public.notifications n
    where n.space_id = p.space_id and n.user_id = p.author_id and n.dedupe_key = v_key;
   if v_id is not null then
-    insert into private.reply_notification_people (notification_id, user_id) values (v_id, new.author_id)
-      on conflict do nothing;
+    insert into private.reply_notification_people (notification_id, user_id, reply_id, at) values (v_id, new.author_id, new.id, v_now);
   end if;
   return null;
 end;

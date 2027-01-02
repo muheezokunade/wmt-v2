@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(51);
+select plan(82);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$ select ('a0c00000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 insert into auth.users (id, email) select pg_temp.u(n), 'anon-comments-' || n || '@example.test' from generate_series(1, 7) n;
@@ -122,7 +122,35 @@ select pg_temp.say(15, 25, 'Sent by name first', true);
 select is(pg_temp.told(15), 'Someone replied to your rant', 'sent again without a name, the notification loses it too');
 select pg_temp.be(6);
 select pg_temp.say(15, 26, 'Another, by name', false);
-select is(pg_temp.told(15), 'Someone and 1 other replied to your rant', 'and it stays off when others join');
+select is(pg_temp.told(15), 'Reader replied to your rant | Someone replied to your rant', 'and the next by name starts its own');
+
+-- The same path on rants of their own, where what the author is told must not depend on who it was.
+reset role;
+insert into public.community_posts (id, space_id, author_id, kind, body, anonymous)
+select pg_temp.u(n), pg_temp.u(90), pg_temp.u(5), 'rant', 'Rant ' || n, false from generate_series(16, 19) n;
+insert into public.community_preferences (space_id, user_id, author_id, muted) values (pg_temp.u(90), pg_temp.u(5), pg_temp.u(6), true);
+select pg_temp.be(6);
+select pg_temp.say(16, 71, 'From somebody muted', false);
+select is(pg_temp.told(16), 'nothing', 'by name from somebody muted: nothing');
+select pg_temp.say(16, 71, 'From somebody muted', true);
+select is(pg_temp.told(16), 'Someone replied to your rant', 'then without: it tells, as anyone''s does');
+reset role;
+delete from public.community_preferences where space_id = pg_temp.u(90) and user_id = pg_temp.u(5);
+-- Zubaydah has a comment by name there too; Reader has one; then one of hers loses its name.
+select pg_temp.be(4); select pg_temp.say(17, 72, 'By name, and it stays', false);
+select pg_temp.be(6); select pg_temp.say(17, 73, 'Reader by name', false);
+select pg_temp.be(4); select pg_temp.say(17, 74, 'By name by mistake', false); select pg_temp.say(17, 74, 'By name by mistake', true);
+select is(pg_temp.told(17), 'Someone replied to your rant | Zubaydah and 1 other replied to your rant', 'the named comments'' own notification stays as it was');
+-- Hers was the first and the only one of hers: who is left is named, and she is counted again when she comments by name.
+select pg_temp.say(18, 75, 'First, by mistake', false);
+select pg_temp.be(6); select pg_temp.say(18, 76, 'Reader by name', false);
+select pg_temp.be(4); select pg_temp.say(18, 75, 'First, by mistake', true);
+select is(pg_temp.told(18), 'Reader replied to your rant | Someone replied to your rant', 'she leaves the named one, and who is left is named');
+select pg_temp.say(18, 77, 'Now by name', false);
+select is(pg_temp.told(18), 'Reader and 1 other replied to your rant | Someone replied to your rant', 'and by name afterwards she is counted like anyone');
+-- Nobody is told of one's own.
+select pg_temp.be(5); select pg_temp.say(19, 78, 'The author', false); select pg_temp.say(19, 78, 'The author', true);
+select is(pg_temp.told(19), 'nothing', 'the author''s own, sent again without a name, tells nobody');
 select pg_temp.be(4);
 
 -- Notifications ------------------------------------------------------------------------------------------------------
@@ -181,8 +209,8 @@ reset role;
 insert into public.community_replies (id, post_id, author_id, body, anonymous)
 select pg_temp.u(n), pg_temp.u(12), pg_temp.u(4), 'Comment ' || n, n >= 50 from generate_series(40, 58) n;
 select pg_temp.be(2);
--- Her ten: 40 to 49. By name today too: 30 and 35.
-select is((public.recent_posts(pg_temp.u(90), pg_temp.u(4)) ->> 'total')::int, 12, 'its number is of what she put her name to');
+-- Her ten: 40 to 49. By name today too: 30, 35, 72 and 77.
+select is((public.recent_posts(pg_temp.u(90), pg_temp.u(4)) ->> 'total')::int, 14, 'its number is of what she put her name to');
 select public.hide_recent_posts(pg_temp.u(90), pg_temp.u(4));
 reset role;
 select is((select count(*)::int from public.community_replies where author_id = pg_temp.u(4) and not anonymous and hidden_at is null), 0, 'it hides those');
@@ -197,10 +225,77 @@ select pg_temp.be(5);
 select pg_temp.say(11, 60, 'From an older app, under my own', false);
 select pg_temp.be(6);
 select is(pg_temp.comment(11, 60) ->> 'author', 'Anonymous', 'the author of an anonymous post stays anonymous under it, whatever the app sends');
+select is(pg_temp.row_of(60), 'true From an older app, under my own', 'and it is kept as one without a name');
 select is((select count(*)::int from jsonb_array_elements(public.export_my_data() -> 'community_replies') x where x ->> 'author_id' <> pg_temp.u(6)::text), 0,
   'a member''s download has only their own comments');
 select is((select x ->> 'anonymous' from jsonb_array_elements(public.export_my_data() -> 'community_replies') x where x ->> 'id' = pg_temp.u(32)::text), 'true',
   'and says which had no name');
+
+-- The first one left came in the same second as the next notification: sending again still works.
+reset role;
+delete from public.community_preferences where space_id = pg_temp.u(90);
+insert into public.community_posts (id, space_id, author_id, kind, body, anonymous) values (pg_temp.u(68), pg_temp.u(90), pg_temp.u(5), 'rant', 'Same second', false);
+select pg_temp.at('2027-03-19 10:00+00');
+select pg_temp.be(4); select pg_temp.say(68, 92, 'By mistake', false);
+reset role; update public.notifications set push_status = 'queued' where user_id = pg_temp.u(5) and dedupe_key like 'reply:' || pg_temp.u(68) || ':%';
+select pg_temp.at('2027-03-19 11:10+00');
+select pg_temp.be(6); select pg_temp.say(68, 93, 'Reader', false);
+reset role; update public.notifications set push_status = 'sent' where user_id = pg_temp.u(5) and dedupe_key like 'reply:' || pg_temp.u(68) || ':%';
+select pg_temp.be(1); select pg_temp.say(68, 94, 'Somebody', false);
+select pg_temp.be(4);
+select lives_ok($$ select pg_temp.say(68, 92, 'By mistake', true) $$, 'two notifications starting in one second: it can still lose its name');
+
+-- Two worlds (Claude 9's check): the same things happen in both, and only who wrote the nameless comment differs, 4 or 6. What
+-- the post's author, the owner, an admin, a moderator and another member can read must be the same, letter for letter.
+-- Each world is taken back before the next, by the error that carries out what was seen.
+reset role;
+insert into auth.users (id, email) values (pg_temp.u(8), 'anon-comments-8@example.test');
+update public.profiles set first_name = 'Bystander' where id = pg_temp.u(8);
+insert into public.memberships (space_id, user_id, role) values (pg_temp.u(90), pg_temp.u(8), 'member');
+create function pg_temp.seen_by_all(p_post integer) returns text language plpgsql as $$
+declare v text := ''; n integer;
+begin
+  foreach n in array array[5, 1, 2, 3, 8] loop
+    perform pg_temp.be(n);
+    v := v || n || ': ' || public.community_post(pg_temp.u(p_post))::text || public.community_feed(pg_temp.u(90), 'all', 1, pg_temp.u(99))::text
+      || coalesce((select string_agg(concat_ws('/', x.title, x.body, x.url, x.push_status, x.dedupe_key, x.created_at, x.read_at), ' ' order by x.dedupe_key) from public.notifications x), 'none')
+      || coalesce((select string_agg(concat_ws('/', l.action, l.actor_id, l.target_id), ' ' order by l.action, l.target_id) from public.audit_log l where l.space_id = pg_temp.u(90)), 'none');
+    if n in (1, 2, 3) then v := v || public.hidden_messages(pg_temp.u(90))::text; end if;
+    if n in (1, 2) then v := v || (public.recent_posts(pg_temp.u(90), pg_temp.u(4)) - 'sets')::text || (public.recent_posts(pg_temp.u(90), pg_temp.u(6)) - 'sets')::text; end if;
+  end loop;
+  return v;
+end $$;
+create function pg_temp.world(p_case text, p_twice boolean, p_writer integer) returns text language plpgsql as $$
+declare v_parent integer;
+begin
+  reset role;
+  perform pg_temp.at('2027-03-20 10:00+00');
+  insert into public.community_posts (id, space_id, author_id, kind, body, anonymous) values (pg_temp.u(61), pg_temp.u(90), pg_temp.u(5), case when p_case = 'a du''a' then 'dua' else 'rant' end, 'The post', false);
+  if p_case = 'muted' then insert into public.community_preferences (space_id, user_id, author_id, muted) values (pg_temp.u(90), pg_temp.u(5), pg_temp.u(4), true); end if;
+  if p_case = 'many in a day' then
+    insert into public.community_replies (id, post_id, author_id, body) select pg_temp.u(n), pg_temp.u(12), pg_temp.u(4), 'One of many' from generate_series(80, 91) n;
+  end if;
+  if p_case in ('by name before', 'an hour between') then perform pg_temp.be(4); perform pg_temp.say(61, 62, 'By name', false); end if;
+  if p_case in ('others around it', 'a reply') then perform pg_temp.be(8); perform pg_temp.say(61, 63, 'Bystander here', false); v_parent := case when p_case = 'a reply' then 63 end; end if;
+  if p_twice then perform pg_temp.be(p_writer); perform pg_temp.say(61, 64, 'The nameless one', false, v_parent); end if;
+  if p_case = 'others around it' then perform pg_temp.be(8); perform pg_temp.say(61, 65, 'Bystander again', false); end if;
+  if p_case = 'an hour between' then perform pg_temp.at('2027-03-20 11:30+00'); end if;
+  perform pg_temp.be(p_writer); perform pg_temp.say(61, 64, 'The nameless one', true, v_parent);
+  if p_case in ('by name after', 'an hour between') then perform pg_temp.be(4); perform pg_temp.say(61, 66, 'By name', false); perform pg_temp.be(8); perform pg_temp.say(61, 67, 'Bystander last', false); end if;
+  if p_case = 'hidden' then perform pg_temp.be(2); perform public.moderate_message('comment', pg_temp.u(64), 'hide'); end if;
+  if p_case = 'many in a day' then perform pg_temp.be(2); perform public.hide_recent_posts(pg_temp.u(90), pg_temp.u(4)); end if;
+  if p_case = 'deleted' then perform public.delete_my_community_reply(pg_temp.u(64)); end if;
+  raise exception using errcode = 'P0099', message = pg_temp.seen_by_all(61);
+exception when sqlstate 'P0099' then return sqlerrm;
+end $$;
+grant execute on all functions in schema pg_temp to authenticated;
+create function pg_temp.same(p_case text, p_twice boolean) returns boolean language sql as $$
+  select regexp_replace(pg_temp.world(p_case, p_twice, 4), '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-(?!00000000)[0-9a-f]{12}', 'id', 'g')
+       = regexp_replace(pg_temp.world(p_case, p_twice, 6), '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-(?!00000000)[0-9a-f]{12}', 'id', 'g') $$;
+select ok(pg_temp.world('by name after', true, 4) like '%The nameless one%Zubaydah and 1 other replied%', 'two worlds: what is compared has the comment and the author''s notifications in it');
+select is(pg_temp.same(c, twice), true, 'two worlds, ' || c || case when twice then ', sent by name first' else '' end || ': nobody can tell who')
+  from unnest(array['plain', 'by name before', 'by name after', 'others around it', 'an hour between', 'a reply', 'muted', 'many in a day', 'hidden', 'deleted', 'a du''a']) c,
+       unnest(array[false, true]) twice;
 
 select * from finish();
 rollback;

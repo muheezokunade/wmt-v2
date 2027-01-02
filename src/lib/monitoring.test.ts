@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appSampleRate, isChunkErrorReport, isMonitoringOn, isNoiseReport, isRepeatReport, withoutQuery } from './monitoring';
+import { appSampleRate, cleanCrumb, isChunkErrorReport, isMonitoringOn, isNoiseReport, isRepeatReport, withoutPost, withoutQuery } from './monitoring';
 
 describe('error reporting (F-08)', () => {
   it('never reports query strings or hashes, where sign-in codes and tokens can be', () => {
@@ -93,5 +93,31 @@ describe('AUD2-11: app errors leave Sentry quota for real alarms', () => {
     const event = report('Only once', 'Error');
     expect(isRepeatReport(event, 5_000, blocked)).toBe(false);
     expect(isRepeatReport(event, 6_000, blocked)).toBe(true);
+  });
+});
+
+// ANON-COMMENTS: a report carries the member's account id. With the post they had open, or the time they commented, whoever
+// reads the report could tell whose a comment without a name is.
+describe('a report never ties a member to a comment', () => {
+  const post = '/community/post/a0c00000-0000-4000-8000-000000000010';
+  it('takes the post out of an address', () => {
+    expect(withoutPost(`https://x.test${post}`)).toBe('https://x.test/community/post');
+    expect(withoutPost(`${post}/`)).toBe('/community/post/');
+    expect(withoutPost('/community/new')).toBe('/community/new');
+    expect(withoutPost(undefined)).toBeUndefined();
+  });
+  it('leaves out sending a comment and reading the post, from any page', () => {
+    for (const call of ['reply_community_post', 'community_post'])
+      expect(cleanCrumb({ category: 'fetch', data: { url: `https://db.test/rest/v1/rpc/${call}?x=1` } }, '/today')).toBeNull();
+  });
+  it('notes nothing done on a post’s page, taps and typing too', () => {
+    for (const category of ['ui.click', 'ui.input', 'fetch', 'console']) expect(cleanCrumb({ category, data: { url: 'https://db.test/rest/v1/rpc/my_day' } }, post)).toBeNull();
+  });
+  it('a move to or from a post doesn’t say which', () => {
+    expect(cleanCrumb({ category: 'navigation', data: { from: '/community?a=1', to: post } }, post)).toEqual({ category: 'navigation', data: { from: '/community', to: '/community/post' } });
+  });
+  it('everything else stays, without its query', () => {
+    expect(cleanCrumb({ category: 'fetch', data: { url: 'https://db.test/rest/v1/rpc/my_day?day=1' } }, '/today')).toEqual({ category: 'fetch', data: { url: 'https://db.test/rest/v1/rpc/my_day' } });
+    expect(cleanCrumb({ category: 'ui.click' }, '/community')).toEqual({ category: 'ui.click' });
   });
 });

@@ -135,6 +135,24 @@ export function withoutQuery(url: string | undefined): string | undefined {
   return url?.replace(/[?#].*$/, '');
 }
 
+const POST_PAGE = /\/community\/post\/[^/?#\s]+/g;
+/**
+ * ANON-COMMENTS: a report carries the member's account id, so it must not say which post they had open, or that they
+ * commented and when. A post's address loses its id, and nothing done on a post's page is noted.
+ */
+export const withoutPost = (text: string | undefined) => text?.replace(POST_PAGE, '/community/post');
+type Crumb = { category?: string; data?: Record<string, unknown> };
+export function cleanCrumb<T extends Crumb>(crumb: T, page = window.location.pathname): T | null {
+  const url = typeof crumb.data?.url === 'string' ? crumb.data.url : '';
+  if (/\/rpc\/(reply_community_post|community_post)\b/.test(url)) return null;
+  if (page.includes('/community/post/') && crumb.category !== 'navigation') return null;
+  for (const key of ['url', 'to', 'from']) {
+    const value = crumb.data?.[key];
+    if (typeof value === 'string') crumb.data![key] = withoutPost(withoutQuery(value));
+  }
+  return crumb;
+}
+
 export function startMonitoring(): void {
   if (!dsn || loading) return;
   loading = import('./monitoringSdk').then((Sentry) => {
@@ -150,21 +168,20 @@ export function startMonitoring(): void {
         if (isNoiseReport(event, hint)) return null;
         if (event.user) event.user = event.user.id ? { id: event.user.id } : undefined;
         if (event.request) {
-          event.request.url = withoutQuery(event.request.url);
+          event.request.url = withoutPost(withoutQuery(event.request.url));
           delete event.request.cookies;
           delete event.request.data;
           delete event.request.headers;
           delete event.request.query_string;
         }
+        event.transaction = withoutPost(event.transaction);
+        if (typeof event.extra?.screen === 'string') event.extra.screen = withoutPost(event.extra.screen);
         // Last, so only a report that would really be sent counts as seen.
         if (isRepeatReport(event)) return null;
         return event;
       },
       beforeBreadcrumb(crumb) {
-        if (crumb.data && typeof crumb.data.url === 'string') crumb.data.url = withoutQuery(crumb.data.url);
-        if (crumb.data && typeof crumb.data.to === 'string') crumb.data.to = withoutQuery(crumb.data.to);
-        if (crumb.data && typeof crumb.data.from === 'string') crumb.data.from = withoutQuery(crumb.data.from);
-        return crumb;
+        return cleanCrumb(crumb);
       },
     });
     if (pendingUser !== undefined) Sentry.setUser(pendingUser ? { id: pendingUser } : null);
