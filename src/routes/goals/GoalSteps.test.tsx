@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blankSteps, exampleSteps, stepsSpan, type StepsDraft } from '../../lib/goalSteps';
@@ -121,6 +121,36 @@ describe('a goal in three steps', () => {
     await title('Set your big goal');
     expect(onKeep).toHaveBeenLastCalledWith(null);
     expect(screen.getByLabelText<HTMLTextAreaElement>('My goal').value).toBe('');
+  });
+
+  it('opened at a later step with nothing written, it stays on the goal until they go on', async () => {
+    for (const step of ['actions', 'plan', 'saved']) {
+      const { router } = open({}, [`/goals/new?step=${step}`]);
+      await waitFor(() => expect(router.state.location.search).toBe(''));
+      for (const words of ['Run', 'Run 5k every week']) {
+        fireEvent.change(screen.getByLabelText('My goal'), { target: { value: words } });
+        await title('Set your big goal');
+      }
+      cleanup();
+    }
+  });
+
+  it('starting again from the list is the first step, in the address too', async () => {
+    const kept = { ...blankSteps(JAN), title: 'Learn to cook' };
+    const { router } = open({ kept }, ['/goals/new?step=actions']);
+    await title('Break it into actions');
+    press('Start again');
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    fireEvent.change(screen.getByLabelText('My goal'), { target: { value: 'Run 5k' } });
+    await title('Set your big goal');
+  });
+
+  it('each page has its own buttons at the foot and its own Back, so a second quick tap isn’t for the next page', async () => {
+    open({ kept: { ...exampleSteps(JAN) } }, ['/goals/new?step=actions']);
+    const before = ['Next: see my plan', 'Back'].map((name) => screen.getByRole('button', { name }));
+    press('Next: see my plan');
+    await title('Here’s your plan');
+    before.forEach((button) => expect(button.isConnected).toBe(false));
   });
 
   it('removing one: what followed it follows what it followed', async () => {

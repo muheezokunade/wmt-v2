@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, FieldHelp, Sheet, Tag, Toggle } from '../../components/ui';
 import { BackIcon, ChevronIcon } from '../../components/ui/icons';
@@ -25,6 +25,8 @@ const HELP = {
 };
 type Step = 'goal' | 'actions' | 'action' | 'about' | 'plan' | 'saved';
 const STEPS = ['Goal', 'Actions', 'Plan'];
+/** How far along the phone's own history this is, by the router's count. */
+const depth = () => (window.history.state as { idx?: number } | null)?.idx ?? 0;
 
 /**
  * GOAL-STEPS: a goal in three steps, each action on its own page, and the plan with its dates before anything is saved.
@@ -50,7 +52,9 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
   /** Called with every change, and with null when there's nothing to keep. */
   onKeep: (draft: StepsDraft | null) => void;
   /** Saves it. What it throws, in words, is shown beside the button. */
-  onSave: (draft: StepsDraft) => Promise<void>; onLeave: () => void;
+  onSave: (draft: StepsDraft) => Promise<void>;
+  /** `saved`: from the page that says it's saved, which Back shouldn't return to. */
+  onLeave: (saved?: boolean) => void;
 }) {
   const [params] = useSearchParams();
   const { state } = useLocation() as { state: { stepped?: boolean } | null };
@@ -84,13 +88,20 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
   };
   const go = (to: Step, key?: string) => { setMissing(null); navigate(search(to, key), { state: { stepped: true } }); };
   const back = (to: Step) => { setMissing(null); if (state?.stepped) navigate(-1); else navigate(search(to), { replace: true }); };
-  // Saved, and then the phone's Back: this page is done with, not the plan again.
+  // Asked for a later step with no goal written yet (opened again after saving, "Start again"): the address goes back to the
+  // first one, or the page would move on by itself as soon as they'd typed enough.
+  const lost = step === 'goal' && asked !== 'goal' && !saved;
+  const goalStep = search('goal').search;
+  useEffect(() => { if (lost) navigate({ search: goalStep }, { replace: true }); }, [lost, goalStep, navigate]);
+  // Saved: this page is done with. Its steps leave the phone's history too, so Back from Goals isn't an empty goal.
+  const [opened] = useState(depth);
+  const finish = useCallback(() => { const steps = depth() - opened; if (steps > 0) navigate(-steps); else onLeave(true); }, [opened, navigate, onLeave]);
   const seen = useRef(false);
   useEffect(() => {
     if (!saved) seen.current = false;
     else if (asked === 'saved') seen.current = true;
-    else if (seen.current) onLeave();
-  }, [saved, asked, onLeave]);
+    else if (seen.current) finish();
+  }, [saved, asked, finish]);
 
   const shown = useRef(step);
   useEffect(() => {
@@ -145,7 +156,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
 
   if (step === 'goal') {
     return (
-      <Screen {...frame} at={0} title="Set your big goal" sub={`What do you want to achieve ${draft.month.slice(0, 7) === span.today.slice(0, 7) ? 'this month' : `in ${monthName(draft.month)}`}?`} onBack={goal ? () => back('actions') : onLeave}
+      <Screen {...frame} at={0} title="Set your big goal" sub={`What do you want to achieve ${draft.month.slice(0, 7) === span.today.slice(0, 7) ? 'this month' : `in ${monthName(draft.month)}`}?`} onBack={() => (goal ? back('actions') : onLeave())}
         foot={<>
           <Button block onClick={() => { const found = goalMissing(draft); if (found) setMissing(found); else if (goal) back('actions'); else go('actions'); }}>{goal ? 'Done' : 'Next: break it into actions'}</Button>
           {!goal && !draft.title.trim() && !draft.actions.length && <button type="button" className={`${s.link} ${s.extra}`} onClick={() => update({ ...exampleSteps(draft.month), ...(draft.new_id ? { new_id: draft.new_id } : {}) })}>Show me an example</button>}
@@ -188,7 +199,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
     // With nothing added yet, adding is the thing to do.
     const Add = draft.actions.length ? PlainAdd : Button;
     return (
-      <Screen {...frame} at={1} title="Break it into actions" sub={goal ? undefined : 'What will you do to get there? Some can start now, and some can wait for another to finish.'} onBack={goal ? onLeave : () => back('goal')}
+      <Screen {...frame} at={1} title="Break it into actions" sub={goal ? undefined : 'What will you do to get there? Some can start now, and some can wait for another to finish.'} onBack={() => (goal ? onLeave() : back('goal'))}
         foot={(!adding || draft.actions.some((a) => !a.id)) && (draft.actions.length ? <Button block onClick={see}>Next: see my plan</Button> : <button type="button" className={s.soft} onClick={see}>Next: see my plan</button>)}>
         {note && <p className={s.sub}>{note}</p>}
         {begun}
@@ -343,7 +354,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
     );
   }
 
-  return <Saved draft={saved ?? draft} span={span} frame={frame} onLeave={onLeave} onAgain={onAnother ?? (() => { empty(); setDraft(blankSteps(draft.month)); setSaved(null); navigate(search('goal'), { replace: true }); })} />;
+  return <Saved draft={saved ?? draft} span={span} frame={frame} onLeave={finish} onAgain={onAnother ?? (() => { empty(); setDraft(blankSteps(draft.month)); setSaved(null); navigate(search('goal'), { replace: true }); })} />;
 }
 
 const PlainAdd = ({ block, ...more }: ComponentProps<'button'> & { block?: boolean }) => <button type="button" className={block ? s.soft : undefined} {...more} />;
@@ -358,7 +369,8 @@ function Screen({ page, body, heading, bar, missing, at, title, sub, onBack, foo
   return (
     <div ref={page} className={s.page}>
       <header className={s.top}>
-        <button type="button" className={s.back} aria-label="Back" onClick={onBack}><BackIcon /></button>
+        {/* A new button on each page (`key`), so a quick second tap does nothing on the next one (lib/secondTap.ts). */}
+        <button key={title} type="button" className={s.back} aria-label="Back" onClick={onBack}><BackIcon /></button>
         {at === undefined ? name : (
           <ol className={s.steps} aria-label="Steps">
             {STEPS.map((step, i) => <li key={step} data-on={i <= at || undefined} aria-current={i === at ? 'step' : undefined}>{step}{i < at && <span className={s.hidden}>, done</span>}</li>)}
@@ -371,7 +383,7 @@ function Screen({ page, body, heading, bar, missing, at, title, sub, onBack, foo
       </div>
       <div ref={bar} className={s.foot} data-save-bar="" hidden={!foot && !missing}>
         {missing && <p className={s.missing} role="alert">{missing.say}</p>}
-        {foot}
+        <Fragment key={title}>{foot}</Fragment>
       </div>
     </div>
   );

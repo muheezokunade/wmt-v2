@@ -105,6 +105,21 @@ describe('a new goal', () => {
     expect(window.localStorage.getItem('wmt.goal-drafts.v1') ?? '{}').not.toContain('Learn to cook');
   });
 
+  it('a lost answer that did arrive: opened again it’s a new goal, and typing doesn’t bring the old one back', async () => {
+    db.rpc.mockResolvedValueOnce({ data: null, error: { message: 'TypeError: Failed to fetch', code: '' }, status: 0 });
+    visit('/goals/new');
+    await writeOne();
+    press('Next: see my plan');
+    await heading('Here’s your plan');
+    press('Save my goal');
+    await screen.findByRole('alert');
+    const id = sent('save_goal')[0]!.p.new_id as string;
+    visit('/goals/new?step=plan', { [JAN]: [{ ...PLAN, id, title: 'Learn to cook' }] });
+    await heading('Set your big goal');
+    for (const words of ['Run', 'Run 5k']) { type('My goal', words); await heading('Set your big goal'); }
+    expect(screen.getByLabelText<HTMLTextAreaElement>('My goal').value).toBe('Run 5k');
+  });
+
   it('half written, it’s still there', async () => {
     visit('/goals/new');
     await writeOne();

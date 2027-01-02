@@ -87,7 +87,8 @@ function NewGoal({ month, goals, before }: { month: string; goals: Goal[] | unde
   const [kept] = useState(() => { const before = keepAs ? keptNewGoal(keepAs, month) : null; return before && asSteps(before); });
   const [touched, setTouched] = useState(false);
   // OWN-IDS: what was kept did reach us, though its answer was lost. It's in their goals, so this page is for another one.
-  const arrived = !touched && kept?.new_id !== undefined && Boolean(goals?.some((x) => x.id === kept.new_id));
+  const [arrived, setArrived] = useState(false);
+  if (!arrived && !touched && kept?.new_id !== undefined && goals?.some((x) => x.id === kept.new_id)) setArrived(true);
   useEffect(() => { if (arrived && keepAs) dropGoalDraft(keepAs); }, [arrived, keepAs]);
 
   const days = stepsSpan(month, profile?.time_zone);
@@ -108,7 +109,7 @@ function NewGoal({ month, goals, before }: { month: string; goals: Goal[] | unde
         void queryClient.invalidateQueries({ queryKey: ['goals'] });
       }}
       onAnother={template || old ? () => navigate(`?${new URLSearchParams({ month, ...(from ? { from } : {}) }).toString()}`, { replace: true }) : undefined}
-      onLeave={() => navigate(out)} />
+      onLeave={(saved) => navigate(out, { replace: Boolean(saved) })} />
   );
 }
 
