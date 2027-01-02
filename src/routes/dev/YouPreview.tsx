@@ -1,5 +1,6 @@
 import { prayersApartKey } from '../../lib/prayersApartDay';
 import { noFeeKey } from '../../lib/noFee';
+import { leaderboardKey } from '../../lib/seasons';
 import { coachKey, type CoachState } from '../../lib/coach';
 import { WithCoach } from './CoachPreview';
 import { COACH_VERSION } from '../../lib/coachWords';
@@ -84,6 +85,7 @@ export function YouPreview() {
     // SOLO: ?solo, the member is solo (Settings says who sees her day); on Members, Sumayyah is solo with Safiya as her buddy.
     if (params.has('solo')) qc.setQueryData(myBuddyKey(SPACE.id, USER.id), { solo: true, buddy: { userId: 'so', firstName: 'Sumayyah', familyName: '', pct: 80, mustLeft: null } });
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
+    qc.setQueryData(leaderboardKey(USER.id), new URLSearchParams(window.location.search).has('name-off')); // LEADERBOARD: her name shows; ?name-off: members see a letter
     qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.
     // COACH: ?coach has agreed to the coach, so Settings shows how to stop.

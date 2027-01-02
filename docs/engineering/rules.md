@@ -29,7 +29,7 @@ These are places where the current code does something different from what 07 sa
 | D14 | C1 | The rulebook asks for 5 to 10 daily actions. | Not enforced; the launchpad offers 3 to 5. 07 already says so. | `src/constants/wmtRules.js:33`, `src/constants/growth.js:1` |
 | D15 | C1 (DEC-19) | Copy says "11pm your time". | Rulebook copy says "11pm WAT" while the code uses the member's zone. | `src/constants/wmtRules.js:33`, `src/utils/date.js:21` |
 | D16 | C8 | Halfway-point buddy reassignment (rulebook). | Not automated; only change requests and admin action. 07 already says so. | `src/constants/wmtRules.js:136`, `supabase/migrations/20260508_buddy_match.sql:82` |
-| D17 | C12 | Leaderboard: proposed opt-out. | Rulebook copy says everyone participates with no opt-outs. 07 marks the opt-out as a proposed change, so keep today's rule until decided. | `src/constants/wmtRules.js:74`, `src/constants/wmtRules.js:75` |
+| D17 | C12 | Leaderboard: proposed opt-out. | Rulebook copy says everyone participates with no opt-outs. 07 marks the opt-out as a proposed change, so keep today's rule until decided. Decided 2 January 2027: a member may hide their name; members then see a letter, given afresh in each list, and the group's owner and admins still see the name (20270222997635). | `src/constants/wmtRules.js:74`, `src/constants/wmtRules.js:75` |
 | D18 | C1 (DEC-21) | Every day on which ticking is blocked counts as a missed day. | Not found as an explicit rule. A blocked member can't tick, so the day usually closes under 80%, but a fee-blocked day with leave or a free day would not. Needs an explicit rule in the D-03 day engine. | `supabase/migrations/20260801120000_member_task_timezones.sql:171` |
 
 ## C1. The daily loop

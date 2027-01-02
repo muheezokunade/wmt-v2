@@ -83,6 +83,10 @@ export function Component() {
         You'll be part of a family of ten, unless an admin sets you as solo: a buddy and no family. Your family and your buddy can see your daily percentage and whether you&apos;re keeping up, but not your goals or actions, as the{' '}
         <Link to="/privacy">Privacy notice</Link> explains. Your buddy is always the same gender as you.
       </p>
+      <p>
+        Your group's leaderboard shows each member's name and percentage once a day has closed, with their streak and missed
+        days. You can hide your name: members then see a letter instead, and your group's owner and admins still see your name.
+      </p>
 
       <h2>Membership and payment</h2>
       <ul>
