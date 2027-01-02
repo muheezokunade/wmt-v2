@@ -63,7 +63,7 @@ export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load, alo
               {...(set !== 'everyday' && doneToday(entriesOf(set, live), placeIn(user, set, now)) ? { tag: 'done' as const } : {})} onClick={() => go(`${base}/${set}`)} />
           ))}
         </section>
-        {alone && <p className={s.source}>Only you can see Adhkaar for now. A person of knowledge hasn’t checked these texts yet.</p>}
+        {alone && <p className={s.source}>Only a few people can see Adhkaar for now, to check it. If something isn’t right, tell Muheez which one and what it should say.</p>}
       </div>
     </div>
   );

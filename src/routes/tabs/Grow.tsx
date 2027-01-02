@@ -5,7 +5,7 @@ import { Quran } from '../quran/Quran';
 import { Learn } from '../learn/Learn';
 import { MoneyWorkspace } from '../money/Money';
 import { useSpace } from '../../app/space';
-import { adhkaarOpen } from '../../lib/adhkaarOpen';
+import { useAdhkaarOpen } from '../../lib/adhkaarPeople';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
 
@@ -25,8 +25,10 @@ export function Component() {
   const myInitials = useMyInitials();
   const { section } = useParams();
   const navigate = useNavigate();
-  const adhkaar = adhkaarOpen(useSpace()) && Adhkaar !== null;
+  const open = useAdhkaarOpen(useSpace());
+  const adhkaar = open === true && Adhkaar !== null;
   const tabs = sections(adhkaar);
+  if (open === null && Adhkaar && section === 'adhkaar') return <div aria-busy="true" />; // asking whether it's theirs
   if (!tabs.some((t) => t.id === section)) return <Navigate to="/grow/quran" replace />;
   return (
     <>

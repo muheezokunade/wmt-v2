@@ -2,7 +2,7 @@ import type { MySpace } from './spaces';
 import { savedUserId } from './auth/storage';
 
 /**
- * ADHKAAR-OWNER (Muheez, 2 Jan 2027): open to WMT's owner alone, while the texts wait for a person of knowledge. Kept apart
+ * ADHKAAR-OWNER (Muheez, 2 Jan 2027): open to WMT's owner, and to the people he named (adhkaarPeople.ts), while the texts are being checked. Kept apart
  * from adhkaar.ts, so what every opening downloads doesn't bring the texts. Nothing here is a secret: the texts are the same
  * for everybody, and what a member has said never leaves the phone.
  */
