@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>WMT side quest</title>
+<meta name="claude:search" content="A phone-first design for WMT's monthly side quest, Get 100 Rejections: your own count, a button to log a rejection, your family's total, and lists of who has the most and the boldest asks.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+@font-face{font-family:Manrope;src:url(manrope.woff2) format("woff2");font-weight:200 800}
+:root{--base:#f6f1e8;--page:linear-gradient(180deg,#f6f1e8 0%,#f3ede3 50%,#f6f1e8 100%);--ink:#1c2433;--soft:rgba(28,36,51,.80);--muted:rgba(28,36,51,.66);--onsky:rgba(28,36,51,.90);--label:#8f4407;--card:rgba(255,255,255,.86);--edge:rgba(28,36,51,.07);--shadow:0 6px 22px rgba(70,55,30,.07);--field:rgba(28,36,51,.14);--btn:#1c2433;--btnink:#fff;--accent:#0c6d5b;--track:rgba(28,36,51,.10);--sheet:#fbf8f2;--round:rgba(255,255,255,.92);--glass:rgba(255,255,255,.62);
+--sky:linear-gradient(180deg,rgba(246,241,232,.55) 0%,rgba(246,241,232,.05) 40%,rgba(246,241,232,0) 80%,#f6f1e8 100%),linear-gradient(180deg,rgba(246,241,232,.34) 0%,rgba(246,241,232,.20) 66%,transparent 90%),url(img/dawn.webp);--tile:radial-gradient(circle at 50% 42%,#fff 0%,#fdf6f1 48%,#f6e5dd 100%);color-scheme:light}
+[data-look=dusk]{--base:#141118;--page:linear-gradient(180deg,#141118 0%,#1a1726 40%,#141118 100%);--ink:#fff;--soft:rgba(255,255,255,.85);--muted:rgba(255,255,255,.72);--onsky:rgba(255,255,255,.88);--label:#ffc27a;--card:rgba(255,255,255,.06);--edge:rgba(255,255,255,.12);--shadow:none;--field:rgba(255,255,255,.18);--btn:#fff;--btnink:#171a20;--accent:#7fe0cf;--track:rgba(255,255,255,.14);--sheet:#211e27;--round:rgba(20,17,24,.55);--glass:rgba(20,17,24,.42);
+--sky:linear-gradient(180deg,rgba(20,17,24,.62) 0%,rgba(20,17,24,.10) 46%,rgba(20,17,24,.45) 78%,#141118 100%),linear-gradient(180deg,rgba(20,17,24,.20) 0%,rgba(20,17,24,.34) 50%,transparent 80%),url(img/dusk.webp);--tile:radial-gradient(circle at 50% 46%,#d9a08c 0%,#a5747f 38%,#5f4a6b 76%,#3f3557 100%);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--page) fixed var(--base);color:var(--ink);font:400 16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:start}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}img{display:block;width:100%}
+h1,h2{margin:0;font-weight:700}
+.sky{position:relative;height:clamp(304px,80vw,380px);background:var(--sky) bottom -44px center/cover;text-align:center;padding:16px;margin-bottom:-28px}
+.sky h1{font-size:20px;text-align:start}
+.lab{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--label)}
+.num{font-size:64px;line-height:1.1;font-weight:300;letter-spacing:-.04em;font-variant-numeric:lining-nums}
+#coins{min-height:44px;padding:0 16px;border-radius:999px;background:var(--glass);font-size:14px;font-weight:600;margin-top:8px;color:var(--ink);backdrop-filter:blur(8px)}
+.w{max-width:960px;margin:auto;padding:0 16px 48px}
+em{font-style:normal;color:var(--muted);font-variant-numeric:lining-nums tabular-nums}#grid em{font-size:14px}
+#one{max-width:960px;margin:auto;padding:16px 16px 48px}
+#back{display:flex;align-items:center;gap:10px;min-height:44px;font-size:20px;font-weight:700;margin-bottom:8px}
+.go,.quiet{width:100%;min-height:50px;border-radius:14px;font-weight:600;text-align:center;background:var(--btn);color:var(--btnink)}
+.quiet{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--field)}.go+.quiet{margin-top:10px}
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden;margin-bottom:10px}.bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+dialog{border:0;padding:24px 20px 26px;width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;background:var(--sheet);color:var(--ink)}
+dialog::backdrop{background:rgba(20,17,24,.55)}dialog h2{font-size:22px;line-height:1.2;margin:0 0 14px}dialog p{margin:0 0 20px;color:var(--soft)}
+#look{display:flex;justify-content:center;gap:4px;padding:0 16px 28px;font-size:14px;color:var(--muted)}#look button{min-height:44px;padding:0 16px;border-radius:999px}#look [aria-pressed=true]{background:var(--card);box-shadow:inset 0 0 0 1px var(--field);color:var(--ink);font-weight:600}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:u .22s ease-out}@keyframes u{from{transform:translateY(40px);opacity:0}}}
+
+body{padding-bottom:0}.sky{margin-bottom:0;height:auto;padding-bottom:44px}.sky h1{display:flex;align-items:center;gap:10px;min-height:44px}.sky h1 svg{flex:none}
+.of{font-size:16px;font-weight:600;color:var(--onsky);margin-top:2px}.pill{min-height:44px;padding:0 16px;border-radius:999px;background:var(--glass);font-size:14px;font-weight:600;margin-top:14px;backdrop-filter:blur(8px)}
+.w{max-width:560px;display:grid;gap:28px}.fam{display:grid;gap:10px}.fam div:first-child{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}.fam .bar{margin:0}.fam em{font-size:14px;font-weight:400}
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge)}.seg button{flex:1;min-height:44px;border-radius:10px;text-align:center;font-size:14px;color:var(--muted);font-weight:600}.seg [aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+.list{list-style:none;margin:0;padding:0;display:grid}.list li{padding:14px 0;box-shadow:inset 0 -1px 0 var(--edge)}.list li:last-child{box-shadow:none}
+.row{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;min-height:32px}.row i{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums lining-nums}.row b{font-weight:600}.row strong{font-weight:600;font-variant-numeric:tabular-nums lining-nums}
+.ask{display:grid;gap:6px}.ask p{margin:0}.ask div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted)}
+.bold{min-height:44px;padding:0 14px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--field);font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}.bold[aria-pressed=true]{background:var(--btn);color:var(--btnink);box-shadow:none}
+.mine{width:100%;display:grid;gap:4px}.mine em{font-size:14px}
+label,.q{display:block;font-size:14px;font-weight:600;margin:0 0 8px}textarea,input{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--field);border-radius:14px;padding:12px 14px;min-height:50px}textarea{min-height:88px;resize:none}textarea::placeholder{color:var(--muted)}input[type=date]{appearance:none;-webkit-appearance:none}
+.opts{display:grid;gap:8px;margin-bottom:18px}.opts button{min-height:50px;padding:0 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--field);display:flex;align-items:center;gap:12px}.opts button::before{content:"";width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);flex:none}.opts [aria-checked=true]{box-shadow:inset 0 0 0 2px var(--ink);font-weight:600}.opts [aria-checked=true]::before{box-shadow:inset 0 0 0 6px var(--ink)}
+.sw{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;min-height:50px;margin-bottom:18px}.sw span{display:grid}.sw b{font-weight:600}.sw em{font-size:14px}.sw u{flex:none;width:48px;height:28px;border-radius:14px;background:var(--track);position:relative;text-decoration:none;box-shadow:inset 0 0 0 1px var(--field)}.sw u::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--ink)}.sw[aria-checked=true] u{background:var(--accent)}.sw[aria-checked=true] u::after{left:24px;background:var(--base)}
+.att{display:flex;width:100%;align-items:center;gap:14px;min-height:64px;padding:10px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--field)}.att svg{flex:none}.att span{display:grid}.att b{font-weight:600}.att em{font-size:14px}
+.f{margin-bottom:18px}.err{margin:8px 0 0!important;font-size:14px;color:var(--bad)!important}:root{--bad:#a3281f}[data-look=dusk]{--bad:#ff9d8f}
+.done{text-align:center;padding:10px 0 2px}.done .num{font-size:72px}.done h2{margin:4px 0 8px}
+dialog ol{margin:0 0 20px;padding:0;list-style:none;display:grid;gap:14px;color:var(--soft)}dialog ol b{display:block;color:var(--ink);font-weight:600}dialog{max-height:92vh;overflow:auto}
+.entry{display:grid;gap:10px;width:100%;padding:18px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge),var(--shadow)}.entry span{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.entry b{font-size:18px;font-weight:700}.entry em{font-size:14px}.entry .bar{margin:0;display:block}
+.form{display:grid;gap:18px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.top{display:flex;align-items:center;gap:10px;min-height:44px;font-size:20px;font-weight:700;margin:16px 0 8px}
+#rm,#rm+.quiet{margin-top:10px}#look{padding-top:32px}.sky{background-position:0 0,0 0,center bottom -60px;background-size:100% 100%,100% 100%,cover;background-repeat:no-repeat}@media(min-width:760px){dialog{width:440px;margin:auto;border-radius:22px}.sky{min-height:330px}}</style></head><body>
+<main id="p-quest"><div class="sky"><h1><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg>Get 100 Rejections</h1><p class="lab">17 days left</p><div class="num" id="num"></div><div class="of" id="of"></div><button type="button" class="pill" id="how-b">How it works</button></div>
+<div class="w"><button type="button" class="go" id="log-b">Log a rejection</button>
+<section class="fam" aria-label="Your family"><div><span>Falah family</span><em id="fn"></em></div><div class="bar"><i id="fb"></i></div></section>
+<section><div class="seg" id="seg" role="group" aria-label="Show"><button type="button" data-t="most">Most</button><button type="button" data-t="asks">Bold asks</button><button type="button" data-t="mine">Mine</button></div><ul class="list" id="list"></ul></section></div></main>
+<main id="p-card" hidden><div class="w" style="padding-top:24px"><h1 style="font-size:28px">Today</h1><a href="#quest" style="color:inherit;text-decoration:none"><span class="entry"><span><b>Get 100 Rejections</b><em>17 days left</em></span><span class="bar"><i id="cb"></i></span><em id="cn"></em></span></a></div></main>
+<main id="p-admin" hidden><div class="w" style="gap:20px"><h1 class="top" style="margin-bottom:0"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg>New side quest</h1><div class="form">
+<div><label for="a1">Name</label><input id="a1" value="Get 100 Rejections"></div><div><label for="a2">What counts</label><textarea id="a2" rows="3">Ask for something you really want. A no counts, and so does no reply after 7 days.</textarea></div>
+<div class="pair"><div><label for="a3">Starts</label><input id="a3" type="text" value="11 January"></div><div><label for="a4">Ends</label><input id="a4" type="text" value="31 January"></div></div>
+<div class="pair"><div><label for="a5">Each person</label><input id="a5" inputmode="numeric" value="10"></div><div><label for="a6">Each family</label><input id="a6" inputmode="numeric" value="100"></div></div><div><label for="a7">Delete the screenshots on</label><input id="a7" value="4 February"></div></div><button type="button" class="go" id="a-b">Start this side quest</button></div></main>
+<div id="look" role="group" aria-label="See it in"><button type="button" data-l="dawn">Dawn</button><button type="button" data-l="dusk">Dusk</button></div>
+<dialog id="how" aria-labelledby="ht"><h2 id="ht">How it works</h2><ol><li><b>Ask for something you really want</b>A job, a client, a discount, an introduction.</li><li><b>Log what happened</b>A no counts. So does no reply after 7 days.</li><li><b>Aim for 10</b>And 100 together with your family, by 31 January.</li></ol><button type="button" class="go" data-x>Got it</button></dialog>
+<dialog id="log" aria-labelledby="lt"><h2 id="lt">Log a rejection</h2><div class="f"><label for="what">What did you ask for?</label><textarea id="what" rows="3" maxlength="200" placeholder="A discount on my rent"></textarea><p class="err" id="e1" hidden>Write what you asked for.</p></div>
+<div class="q" id="ql">What happened?</div><div class="opts" id="opts" role="radiogroup" aria-labelledby="ql"><button type="button" role="radio" data-r="no">They said no</button><button type="button" role="radio" data-r="quiet">No reply after 7 days</button><button type="button" role="radio" data-r="yes">They said yes!</button></div>
+<div class="f"><button type="button" class="att" id="att"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-2.5 4.5 3.5"/></svg><span><b id="ab1"></b><em id="ab2"></em></span></button></div>
+<button type="button" class="sw" id="share" role="switch" aria-checked="false"><span><b>Let everyone read it</b><em>It counts either way. Leave out names.</em></span><u></u></button>
+<button type="button" class="go" id="save">Log it</button><button type="button" class="quiet" id="rm" hidden>Remove it</button><button type="button" class="quiet" data-x>Not now</button></dialog>
+<dialog id="ok" aria-labelledby="ot"><div class="done"><div class="num" id="on"></div><h2 id="ot"></h2><p id="op"></p></div><button type="button" class="go" data-x>Done</button></dialog>
+<script>{
+const $=i=>document.getElementById(i),all=q=>[...document.querySelectorAll(q)],esc=x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const R={no:'They said no',quiet:'No reply',yes:'They said yes'};
+const M=[{t:'A speaking slot at a tech event',r:'no',d:'Today',s:1},{t:'A discount on my rent',r:'no',d:'Yesterday',s:0},{t:'An introduction to a client',r:'yes',d:'12 January',s:1},{t:'A remote job in Lagos',r:'quiet',d:'12 January',s:0},{t:'A free course',r:'no',d:'11 January',s:0}];
+const P=[['Maryam',9],['Bilal',7],['Yusuf',6],['Hafsah',5]];
+const A=[{n:'Maryam',t:'Asked a CEO for 15 minutes of her time',r:'no',b:12},{n:'Bilal',t:'Applied for a job I thought was too big for me',r:'quiet',b:9},{n:'Hafsah',t:'Asked for a full scholarship',r:'yes',b:8}];
+let tab='most',at=null,res=null;const mine=()=>M.filter(x=>x.r!=='yes').length,yes=()=>M.length-mine();
+const draw=()=>{const k=mine();$('num').textContent=k;$('of').textContent='of 10 rejections'+(yes()?', and '+yes()+' yes!':'');$('fn').textContent=(33+k)+' of 100';$('fb').style.width=(33+k)+'%';$('cn').textContent=k+' of 10 rejections';$('cb').style.width=Math.min(100,k*10)+'%';
+all('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tab));
+$('list').innerHTML=tab==='most'?[...P.map(p=>[...p]),['You',k]].sort((a,b)=>b[1]-a[1]).map((p,i)=>`<li class="row"><i>${i+1}</i><b>${p[0]}</b><strong>${p[1]}</strong></li>`).join('')
+:tab==='asks'?[...A,...M.filter(x=>x.s).map(x=>({n:'You',t:x.t,r:x.r,b:x.b||0,me:1}))].map((a,i)=>`<li class="ask"><p>${esc(a.t)}</p><div><span>${a.n} · ${R[a.r]}</span>${a.me?`<span>${a.b?a.b+' bold':''}</span>`:`<button type="button" class="bold" data-b="${i}" aria-pressed="${!!a.on}">Bold! ${a.b}</button>`}</div></li>`).join('')
+:M.length?M.map((m,i)=>`<li><button type="button" class="mine" data-m="${i}"><span>${esc(m.t)}</span><em>${R[m.r]} · ${m.d} · ${m.s?'Everyone can read it':'Only you can read it'}</em></button></li>`).join(''):'<li><em>Nothing yet. What will you ask for first?</em></li>'};
+let proof=false;const shot=v=>{proof=v;$('ab1').textContent=v?'Screenshot added':'Add a screenshot, if you have one';$('ab2').textContent='Only admins see it. Deleted on 4 February.'};$('att').onclick=()=>shot(!proof);
+const pick=r=>{res=r;all('#opts button').forEach(b=>b.setAttribute('aria-checked',b.dataset.r===r))};
+const open=i=>{at=i;const m=M[i];$('lt').textContent=m?'Your ask':'Log a rejection';$('what').value=m?m.t:'';pick(m?m.r:'no');shot(!!(m&&m.p));$('share').setAttribute('aria-checked',!!(m&&m.s));$('save').textContent=m?'Save':'Log it';$('rm').hidden=!m;$('e1').hidden=true;$('log').showModal()};
+$('log-b').onclick=()=>open(null);$('how-b').onclick=()=>$('how').showModal();
+$('opts').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.r)};$('share').onclick=()=>$('share').setAttribute('aria-checked',$('share').getAttribute('aria-checked')!=='true');
+$('save').onclick=()=>{const t=$('what').value.trim();if(!t){$('e1').hidden=false;$('what').focus();return}const o={t,r:res,p:proof,d:'Today',s:$('share').getAttribute('aria-checked')==='true'};if(at!==null){o.d=M[at].d;M[at]=o;$('log').close();draw();return}M.unshift(o);$('log').close();draw();
+const k=mine();$('on').textContent=res==='yes'?'Yes!':k;$('ot').textContent=res==='yes'?'They said yes!':k===10?'You did it!':k===5?'Halfway there':k===1?'Your first one':'Another one in';$('op').textContent=res==='yes'?'You’d have missed it if you hadn’t asked.':k>=10?'Ten rejections. Keep asking.':`${10-k} more to reach 10. What will you ask for next?`;$('ok').showModal()};
+$('rm').onclick=()=>{M.splice(at,1);$('log').close();draw()};
+$('seg').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;draw()}};
+$('list').onclick=e=>{const b=e.target.closest('[data-b]'),m=e.target.closest('[data-m]');if(b){const a=A[b.dataset.b];a.on=!a.on;a.b+=a.on?1:-1;draw()}if(m)open(+m.dataset.m)};
+$('a-b').onclick=()=>{location.hash='quest'};
+const wear=l=>{document.documentElement.dataset.look=l;all('#look button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));try{localStorage.setItem('gift-look',l)}catch{}};
+let l0=null;try{l0=localStorage.getItem('gift-look')}catch{}const h=new Date().getHours();wear(l0||(h>=6&&h<18?'dawn':'dusk'));
+$('look').onclick=e=>{const b=e.target.closest('[data-l]');if(b)wear(b.dataset.l)};
+all('dialog').forEach(d=>{d.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>d.close());d.onclick=e=>{if(e.target===d)d.close()}});
+const go=()=>{const v=location.hash.slice(1);for(const k of['quest','card','admin'])$('p-'+k).hidden=k!==(['card','admin'].includes(v)?v:'quest');scrollTo(0,0)};addEventListener('hashchange',go);go();draw();
+}</script></body></html>
