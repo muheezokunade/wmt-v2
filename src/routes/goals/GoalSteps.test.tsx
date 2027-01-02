@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blankSteps, exampleSteps, stepsSpan, type StepsDraft } from '../../lib/goalSteps';
+import { blankSteps, closeAction, exampleSteps, newAction, openAction, stepsSpan, type StepsDraft } from '../../lib/goalSteps';
 import { GoalSteps } from './GoalSteps';
 
 afterEach(() => vi.restoreAllMocks());
@@ -143,6 +143,97 @@ describe('a goal in three steps', () => {
     await waitFor(() => expect(router.state.location.search).toBe(''));
     fireEvent.change(screen.getByLabelText('My goal'), { target: { value: 'Run 5k' } });
     await title('Set your big goal');
+  });
+
+  it('a half-written action is a row of its own, goes on where it was, and another being opened doesn’t wipe it', async () => {
+    const { onSave, onKeep } = open({ kept: { ...exampleSteps(JAN) } }, ['/goals/new?step=actions']);
+    const words = (value: string) => fireEvent.change(screen.getByLabelText('What will you do?'), { target: { value } });
+    const row = (name: RegExp) => screen.getByRole('button', { name });
+    const list = () => title('Break it into actions');
+    await list();
+    expect(screen.queryByText('Not finished')).toBeNull();
+    press('Add the next action');
+    await title('Next action');
+    press('Back'); // nothing written: nothing to show
+    await list();
+    expect(screen.queryByText('Not finished')).toBeNull();
+    press('Add the next action');
+    await title('Next action');
+    words('Ask three people');
+    fireEvent.click(screen.getByRole('radio', { name: 'Weekdays' }));
+    press('Back');
+    await list();
+    expect(plain(row(/Ask three people/))).toBe('5Ask three peopleNot finished');
+
+    // Another one opened, and changed, and left: both wait, and the one in the plan still reads as the plan has it.
+    fireEvent.click(row(/^Market research/));
+    await title('Change this action');
+    words('Market research, twice');
+    press('Back');
+    await list();
+    expect(screen.getAllByText('Not finished')).toHaveLength(1);
+    expect(plain(row(/^Market research/))).not.toContain('twice');
+    expect(onKeep.mock.lastCall![0]!.half).toHaveLength(1);
+
+    // And another, opened and left as it was.
+    fireEvent.click(row(/Read about business/));
+    await title('Change this action');
+    press('Back');
+    await list();
+    expect(screen.getAllByText('Not finished')).toHaveLength(1);
+
+    // The plan is what has been added, and isn't held up.
+    press('Next: see my plan');
+    await title('Here’s your plan');
+    expect(screen.queryByText(/Ask three people/)).toBeNull();
+    press('Change something');
+    await list();
+
+    fireEvent.click(row(/Ask three people/));
+    await title('Next action');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('What will you do?').value).toBe('Ask three people');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Weekdays' }).checked).toBe(true);
+    press('Add action');
+    await list();
+    expect(screen.queryByText('Not finished')).toBeNull();
+    fireEvent.click(row(/^Market research/));
+    await title('Change this action');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('What will you do?').value).toBe('Market research, twice');
+    press('Save action');
+    await list();
+    press('Next: see my plan');
+    await title('Here’s your plan');
+    press('Save my goal');
+    await title('Your goal is saved');
+    const sent = onSave.mock.lastCall![0];
+    expect(sent.actions.map((a) => a.title)).toEqual(['Market research, twice', 'Build the prototype', 'Test it with one person', 'Read about business', 'Ask three people']);
+    expect([sent.open, sent.half]).toEqual([undefined, undefined]);
+  });
+
+  it('a half-written one can be removed; with nothing else there, it’s the list', async () => {
+    const kept = { ...blankSteps(JAN), title: 'Learn to cook', open: newAction({ title: 'Buy a pan' }) };
+    open({ kept }, ['/goals/new?step=actions']);
+    await title('Break it into actions');
+    expect(screen.queryByText('Start with the first thing')).toBeNull();
+    press('Next: see my plan');
+    expect(screen.getByRole('alert').textContent).toBe('Add at least one action.');
+    fireEvent.click(screen.getByRole('button', { name: /Buy a pan/ }));
+    await title('First action');
+    press('Remove this action');
+    await title('Break it into actions');
+    expect(screen.getByText('Start with the first thing')).toBeTruthy();
+    press('Add your first action');
+    await title('First action');
+    expect(screen.queryByRole('button', { name: 'Remove this action' })).toBeNull();
+  });
+
+  it('a half-written one whose action before it has gone starts on the first day', () => {
+    const first = newAction({ title: 'One', run: 3 }), second = newAction({ title: 'Two', run: 2, after: first.key });
+    const draft = { ...blankSteps(JAN), title: 'Goal', actions: [first], open: second };
+    expect(openAction(draft, second).open!.after).toBe(first.key);
+    const gone = closeAction({ ...draft, half: [second], open: first }, first.key, []);
+    expect(gone.half).toEqual([second]);
+    expect(openAction(gone, second).open!.after).toBeNull();
   });
 
   it('each page has its own buttons at the foot and its own Back, so a second quick tap isn’t for the next page', async () => {

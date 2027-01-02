@@ -116,8 +116,36 @@ describe('a new goal', () => {
     const id = sent('save_goal')[0]!.p.new_id as string;
     visit('/goals/new?step=plan', { [JAN]: [{ ...PLAN, id, title: 'Learn to cook' }] });
     await heading('Set your big goal');
+    expect(screen.getByText('Your last goal was saved. It’s in Goals.')).toBeTruthy();
     for (const words of ['Run', 'Run 5k']) { type('My goal', words); await heading('Set your big goal'); }
     expect(screen.getByLabelText<HTMLTextAreaElement>('My goal').value).toBe('Run 5k');
+    visit('/goals/new', { [JAN]: [PLAN] });
+    await heading('Set your big goal');
+    expect(screen.queryByText('Your last goal was saved. It’s in Goals.')).toBeNull();
+  });
+
+  it('adding to a saved goal: a half-written action waits there too, and isn’t sent', async () => {
+    clock(12);
+    visit('/goals/g1/edit', { [JAN]: [PLAN] });
+    await heading('Break it into actions');
+    press('Add the next action');
+    await heading('Next action');
+    type('What will you do?', 'Half of one');
+    press('Back');
+    await heading('Break it into actions');
+    press('Add the next action');
+    await heading('Next action');
+    type('What will you do?', 'A whole one');
+    press('Add action');
+    await heading('Break it into actions');
+    visit('/goals/g1/edit', { [JAN]: [PLAN] });
+    await heading('Break it into actions');
+    expect(screen.getByRole('button', { name: /Half of one\s*Not finished/ })).toBeTruthy();
+    press('Next: see my plan');
+    await heading('Here’s your plan');
+    press('Add the action');
+    await waitFor(() => expect(sent('add_goal_actions')).toHaveLength(1));
+    expect(sent('add_goal_actions')[0]!.p_actions.map((a) => a.title)).toEqual(['A whole one']);
   });
 
   it('half written, it’s still there', async () => {

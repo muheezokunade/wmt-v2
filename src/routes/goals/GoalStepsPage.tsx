@@ -23,7 +23,7 @@ import s from './GoalSteps.module.css';
 import g from './Goals.module.css';
 
 /** What they wrote is worth keeping once it isn't the page as it opened. */
-const written = ({ title, why, target_value, target_unit, planned, actions, open }: StepsDraft) => JSON.stringify([title, why ?? '', target_value, target_unit, planned, actions, open && (open.id || open.title.trim() || open.target?.trim()) ? open : null]);
+const written = ({ title, why, target_value, target_unit, planned, actions, open, half }: StepsDraft) => JSON.stringify([title, why ?? '', target_value, target_unit, planned, actions, open && (open.id || open.title.trim() || open.target?.trim()) ? open : null, half ?? []]);
 
 /** GOAL-STEPS: a new goal (/goals/new) and a saved one (/goals/:id/edit) in three steps. GoalEditor is the page without the switch. */
 export function Component() {
@@ -95,7 +95,7 @@ function NewGoal({ month, goals, before }: { month: string; goals: Goal[] | unde
   // NEWCOMERS: nothing counts before their first day, so no action can use a day up before it.
   const span = counted && counted > days.first && counted <= days.end ? { ...days, first: counted } : days;
   return (
-    <GoalSteps key={String(arrived)} kept={arrived ? null : kept} start={start} span={span} sister={profile?.gender === 'sister'}
+    <GoalSteps key={String(arrived)} arrived={arrived} kept={arrived ? null : kept} start={start} span={span} sister={profile?.gender === 'sister'}
       // The same people, and at the same time, as on the one-page form (GoalEditor).
       coach={!template && !old && from !== 'welcome' && <CoachOffer month={params.get('month')} from={from} atOnce line={s.link} />}
       onKeep={(draft) => {
@@ -135,7 +135,7 @@ function SavedGoal({ goal, opening }: { goal: Goal; opening: GoalOpening | null 
   const [before] = useState(goal);
   const start = useMemo(() => asSteps(before), [before]);
   // ADD-ACTION: outside the window what's set is shown as it's saved, and only what's new is theirs.
-  const shown = (draft: StepsDraft): StepsDraft => (editing ? draft : { ...asSteps(goal), actions: [...asSteps(goal).actions, ...draft.actions.filter((a) => !a.id)], ...(draft.open && !draft.open.id ? { open: draft.open } : {}) });
+  const shown = (draft: StepsDraft): StepsDraft => (editing ? draft : { ...asSteps(goal), actions: [...asSteps(goal).actions, ...draft.actions.filter((a) => !a.id)], ...(draft.open && !draft.open.id ? { open: draft.open } : {}), half: draft.half?.filter((a) => !a.id) });
   const seen = kept && shown(kept);
   const starts = change.allowed ? change.starts : addFrom;
   const span = { today: isoDate(now), first: isoDate(starts ?? now), end: stepsSpan(goal.month, profile?.time_zone).end };
@@ -156,7 +156,7 @@ function SavedGoal({ goal, opening }: { goal: Goal; opening: GoalOpening | null 
       onKeep={(draft) => {
         if (!keepAs) return;
         // Only new actions show here. What they'd changed before it closed stays on the phone too, until they save or start again.
-        const now = draft && !editing && kept ? { ...kept, actions: [...kept.actions.filter((a) => a.id), ...draft.actions.filter((a) => !a.id)], open: draft.open } : draft;
+        const now = draft && !editing && kept ? { ...kept, actions: [...kept.actions.filter((a) => a.id), ...draft.actions.filter((a) => !a.id)], open: draft.open, half: [...(kept.half ?? []).filter((a) => a.id), ...(draft.half ?? []).filter((a) => !a.id)] } : draft;
         if (!now || written(now) === written(shown(start))) dropGoalDraft(keepAs); else keepGoalDraft(keepAs, now, goal);
       }}
       onSave={async (draft) => {

@@ -1,6 +1,6 @@
 import { dayKey } from './dayKey';
 import { addDays } from './excused';
-import { daysFrom, planDays, withoutAction, type Planned, type Span, type PlanDay } from './goalPlan';
+import { canFollow, daysFrom, planDays, withoutAction, type Planned, type Span, type PlanDay } from './goalPlan';
 import { WHY } from './goalWhy';
 import { supabase } from './supabase';
 import { GoalError, actionFields, goalFields, toGoalError, amountOk, clock, ANCHORS, AMOUNT_TOP, TARGET_TOP, monthEnd, monthName, shortDay, withCommas, type Action, type Goal, type GoalDraft, type GoalTemplate } from './goals';
@@ -19,6 +19,8 @@ export type StepsDraft = Omit<GoalDraft, 'actions'> & {
   actions: StepAction[];
   /** The action on its own page, not added (or not saved back) yet. */
   open?: StepAction | undefined;
+  /** Others begun and not finished, set aside when another was opened. */
+  half?: StepAction[] | undefined;
 };
 
 export const newAction = (more: Partial<StepAction> = {}): StepAction =>
@@ -79,8 +81,29 @@ export function withBegan(draft: StepsDraft, goal: Goal, first: string): StepsDr
     return gone.length ? [[a.id, { day: gone[0]!, gone: gone.length }] as const] : [];
   }));
   const mark = (a: StepAction): StepAction => ({ ...a, began: began.get(a.id) ?? null });
-  return { ...draft, actions: draft.actions.map(mark), ...(draft.open ? { open: mark(draft.open) } : {}) };
+  return { ...draft, actions: draft.actions.map(mark), ...(draft.open ? { open: mark(draft.open) } : {}), ...(draft.half ? { half: draft.half.map(mark) } : {}) };
 }
+/** What was begun on an action's own page and not added, or not saved back. One opened and left as it was isn't. */
+export function unfinished({ actions, open, half = [] }: StepsDraft): StepAction[] {
+  const asWritten = (a: StepAction) => JSON.stringify([a.title.trim(), a.target?.trim() ?? '', a.schedule, a.days, a.anchor, a.at_time, a.must, a.amount ?? 1, Boolean(a.excused), a.run, a.after]);
+  const all = open ? (half.some((a) => a.key === open.key) ? half.map((a) => (a.key === open.key ? open : a)) : [...half, open]) : half;
+  return all.filter((a) => {
+    const added = actions.find((x) => x.key === a.key);
+    return added ? asWritten(added) !== asWritten(a) : a.title.trim() || a.target?.trim();
+  });
+}
+/** Opens one where they left off, and sets aside what else they'd begun. */
+export function openAction(draft: StepsDraft, action: StepAction): StepsDraft {
+  const half = unfinished(draft);
+  const open = half.find((a) => a.key === action.key) ?? action;
+  // What it was to follow can have gone, or be unable to come first now.
+  const follows = open.after === null || canFollow(draft.actions, open.key).some((a) => a.key === open.after);
+  return { ...draft, half, open: follows ? { ...open } : { ...open, after: draft.actions.find((a) => a.key === open.key)?.after ?? null } };
+}
+/** Added, saved back or removed: that one is done with, and the rest still waits. */
+export const closeAction = (draft: StepsDraft, key: string, actions: StepAction[]): StepsDraft =>
+  ({ ...draft, half: unfinished(draft).filter((a) => a.key !== key), actions, open: undefined });
+
 /** Its days are all behind it: it stands as it is. */
 export const isDone = (a: StepAction) => Boolean(a.began && a.run !== null && a.began.gone >= a.run);
 
