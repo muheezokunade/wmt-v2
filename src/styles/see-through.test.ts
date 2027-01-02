@@ -21,6 +21,7 @@ const SEE_THROUGH: Record<string, { looks: Look[]; measured: string }> = {
   'src/app/AppShell.module.css .rail': { looks: ['dawn', 'dusk'], measured: 'left menu from 1024px: 6% and 14%; its words 14.5:1 and 17.4:1' },
   'src/routes/goals/Goals.module.css .saveBar': { looks: ['dawn', 'dusk'], measured: 'goal editor: 3% and 6% on average (6% and 14% at most); its button 15.6:1 and 17.4:1' },
   'src/routes/welcome/Welcome.module.css .read': { looks: ['dawn', 'dusk'], measured: "Welcome's last step, blurred 10px: 4% and 9% (6% and 14% at most); its words 4.95:1 and 9.9:1" },
+  'src/routes/adhkaar/Adhkaar.module.css .foot': { looks: ['dawn', 'dusk'], measured: 'the counting button\'s bar: only its top 18px fades, and solid below (2 January); Back and Skip start 40px down or more, and the button is solid itself' },
   // Beside the page in their own column (laptop widths): nothing scrolls under them, so only the page's own colour comes through.
   'src/app/AppShell.module.css .adminNav': { looks: ['dawn', 'dusk'], measured: "admin menu at 1280: 14% and 91% of the page's own colour; its words 5.1:1 and 8.5:1" },
   'src/routes/admin/Admin.module.css .split .detail': { looks: ['dawn', 'dusk'], measured: 'Members and Missed days detail at 1280: 11% and 93%; its words (enabled) 5.1:1 and 8.5:1' },
