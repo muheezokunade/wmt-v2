@@ -1,6 +1,7 @@
 import { prayersApartKey } from '../../lib/prayersApartDay';
 import { noFeeKey } from '../../lib/noFee';
 import { coachKey, type CoachState } from '../../lib/coach';
+import { WithCoach } from './CoachPreview';
 import { COACH_VERSION } from '../../lib/coachWords';
 import { salahMustKey } from '../../lib/prayer';
 import { whatsappKey } from '../../lib/whatsapp';
@@ -337,9 +338,11 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
+          <WithCoach client={client} user={USER.id} bar>
           <DevAdminFrame maxWidth={window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600}>
             <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
           </DevAdminFrame>
+          </WithCoach>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

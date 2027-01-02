@@ -93,7 +93,8 @@ export function Component() {
   // N-119: /admin/members?member=… (from Problems) opens that member. ADMIN-WAITING: ?show=unpaired (from Admin home) opens on "No buddy".
   const [params] = useSearchParams();
   // NEWCOMERS: ?show=setup (from Admin home) opens on those who haven't finished setting up.
-  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : params.get("show") === "setup" ? "setup" : "all"));
+  // ADMIN-WORDS: ?show=blocked (from Admin home and Missed days) opens on "Blocked".
+  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : params.get("show") === "setup" ? "setup" : params.get("show") === "blocked" ? "blocked" : "all"));
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);

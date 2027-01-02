@@ -73,3 +73,9 @@ export function usePrayersApartFrom(spaceId: string) {
     },
   });
 }
+
+/**
+ * FAMILY-FIRST-TICK (Reviewer, #830 29 Dec 19:42): from the prayers' start date a family member's % is their own actions only,
+ * and a prayer may be ticked, so 0% or no % reads "no actions ticked yet", never "no ticks yet". Nothing says whether a prayer was.
+ */
+export const NO_ACTIONS_YET = 'no actions ticked yet';

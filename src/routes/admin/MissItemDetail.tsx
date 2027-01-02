@@ -10,7 +10,7 @@ import { formatDateTimeIn, zoneName } from '../../lib/time';
 import { Link } from 'react-router-dom';
 import type { MemberDay } from './MemberMissedDay';
 import type { MissedReason } from '../../lib/today';
-import { KIND, scored, shortDay, WHY } from './missedWords';
+import { KIND, missedHeading, shortDay } from './missedWords';
 import s from './Admin.module.css';
 
 /** M-64: the voice note or the proof. It says when it's loading, and offers another try when it can't be read. */
@@ -86,7 +86,7 @@ export function MissItemDetail({ item, why, see, userId, onDone }: { item: Queue
       <div className={s.detailLabel}>
         {KIND[item.kind].toUpperCase()} · {(item.owner.first_name ?? 'A MEMBER').toUpperCase()}
       </div>
-      <h2 className={s.detailTitle}>Missed {shortDay(item.day)}{scored(item.pct)}{why ? `: ${WHY[why]}` : ''}</h2>
+      <h2 className={s.detailTitle}>{missedHeading(item.day, item.pct, why)}</h2>
       <SeeDay member={item.member_id} name={item.member?.first_name ?? null} day={item.day} {...see} />
       <p className={s.detailLine}>
         Due {formatDateTimeIn(new Date(item.due_at), tz)}, {zoneName(tz)}

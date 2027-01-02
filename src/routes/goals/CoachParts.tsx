@@ -1,15 +1,21 @@
-import type { ReactNode, Ref } from 'react';
+import { createContext, useContext, useState, type ReactNode, type Ref } from 'react';
+import { CoachOrb } from '../../components/CoachOrb';
+import { BackIcon, ChevronIcon } from '../../components/ui/icons';
 import type { Action } from '../../lib/goals';
 import { dayPart } from '../../lib/coachPlan';
 import s from './Coach.module.css';
 
-/** COACH, the new look (Muheez, 26 Dec): the pieces its screens share. They load only when the coach is opened. */
+/** COACH-BUTTON: the sheet or window the coach is in. */
+export const CoachFrame = createContext<{ shown: boolean; close: () => void; answered: () => void }>({ shown: true, close: () => undefined, answered: () => undefined });
+
+/** The pieces its screens share. They load only when the coach is opened. */
 const PATHS = {
   spark: <path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 16.5v4M16.5 18.5h4" />,
   out: <path d="M4 12h12M11 7l5 5-5 5M20 4v16" />,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   pen: <path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" />,
   send: <path d="M12 19V5M6 11l6-6 6 6" />,
+  about: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11.2v4.6M12 8v.2" /></>,
   goal: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></>,
   dusk: <path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M5.5 9.5l1.6 1.6M18.5 9.5l-1.6 1.6M7 21h10" />,
@@ -33,21 +39,28 @@ export const CoachIcon = ({ name }: { name: CoachIconName }) => (
 export const areaIcon = (id: string): CoachIconName => (id in PATHS ? (id as CoachIconName) : 'goal');
 export const partIcon = (action: Pick<Action, 'anchor' | 'at_time'>): CoachIconName => ({ day: 'sun', evening: 'dusk', night: 'moon', any: 'goal' } as const)[dayPart(action)];
 
-/** Words on the open sky, with the rooftops clear under them however long the words are. In Plain it's an ordinary card. */
-export function Sky({ title, children, headingRef, onChange }: {
-  title: ReactNode; children?: ReactNode; headingRef?: Ref<HTMLHeadingElement>;
-  /** The whole card opens this, and what a screen reader calls it. */
-  onChange?: { label: string; open: () => void };
+/**
+ * One screen of the coach: a header that stays, what scrolls, and a foot that stays. With `sky`, the photo stands behind the
+ * header and the first words, and the header gets its own background once they scroll under it.
+ */
+export function Page({ title, onBack, onAbout, sky, foot, footRef, footClass, children }: {
+  title: string; onBack?: () => void; onAbout?: () => void; sky?: ReactNode; foot?: ReactNode; footRef?: Ref<HTMLDivElement>; footClass?: string; children: ReactNode;
 }) {
+  const { close } = useContext(CoachFrame);
+  const [moved, setMoved] = useState(false);
   return (
-    <div className={s.skyBox}>
-      <div className={s.sky}>
-        <div className={s.words}>
-          <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h2>
-          {children}
-        </div>
-        {onChange && <button type="button" className={s.cover} aria-label={onChange.label} onClick={onChange.open} />}
+    <div className={`${s.look} ${s.page}`}>
+      <header className={s.head} data-clear={(sky && !moved) || undefined}>
+        {onBack ? <button type="button" className={s.round} aria-label="Back" onClick={onBack}><BackIcon /></button> : <CoachOrb size={36} />}
+        <div className={s.headWords}><h1>{title}</h1><p>An AI, not a person. It can be wrong.</p></div>
+        {onAbout && <button type="button" className={`${s.round} ${s.about}`} aria-label="About" onClick={onAbout}><CoachIcon name="about" /></button>}
+        <button type="button" className={`${s.round} ${s.down}`} aria-label="Close the coach" onClick={close}><ChevronIcon size={20} /></button>
+      </header>
+      <div className={s.scroll} onScroll={(e) => setMoved(e.currentTarget.scrollTop > 12)}>
+        {sky && <div className={s.sky}><div className={s.words}>{sky}</div></div>}
+        <div className={s.body}>{children}</div>
       </div>
+      {foot && <div ref={footRef} className={`${s.foot}${footClass ? ` ${footClass}` : ''}`} data-save-bar="">{foot}</div>}
     </div>
   );
 }
@@ -61,11 +74,11 @@ export function Fact({ icon, title, children }: { icon: CoachIconName; title: st
   );
 }
 
-/** What the coach says, in its bubble. */
-export function Bubble({ children }: { children: ReactNode }) {
+/** What the coach says: plain words on the page. Its face is beside them only while it's thinking. */
+export function Bubble({ children, thinking = false }: { children: ReactNode; thinking?: boolean }) {
   return (
     <div className={s.reply}>
-      <span className={s.face}><CoachIcon name="spark" /></span>
+      {thinking && <CoachOrb size={30} rising />}
       <div className={s.bubble}><span className={s.hidden}>Coach: </span>{children}</div>
     </div>
   );
