@@ -414,7 +414,7 @@ function Why({ value, onChange }: { value: string; onChange: (why: string) => vo
 function More({ action: a, planned, unit, sister, onChange }: { action: StepAction; planned: boolean; unit: string; sister: boolean; onChange: (patch: Partial<StepAction>) => void }) {
   const [open, setOpen] = useState(a.anchor !== 'any_time' || a.must || Boolean(a.excused) || (!planned && (a.amount ?? 1) !== 1));
   const first = useRef<HTMLDivElement>(null);
-  if (!open) return <button type="button" className={s.link} onClick={() => { setOpen(true); requestAnimationFrame(() => first.current?.querySelector('input')?.focus({ preventScroll: true })); }}>Add a time of day or make it a MUST</button>;
+  if (!open) return <button type="button" className={s.link} onClick={() => { setOpen(true); requestAnimationFrame(() => first.current?.querySelector('input')?.focus({ preventScroll: true })); }}>{sister ? 'Add a time of day, a MUST or excused days' : 'Add a time of day or make it a MUST'}</button>;
   return (
     <div ref={first}>
       <Radios label="What time of day?" name="when" className={s.chips} optionClass={s.chip} value={a.anchor} onChange={(anchor) => onChange({ anchor, at_time: anchor === 'at_time' ? a.at_time ?? '21:30' : null })}

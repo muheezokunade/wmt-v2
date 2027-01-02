@@ -405,6 +405,19 @@ AGREED.push(
       '1440 Missed days, to confirm', '1440 Missed days, note playing'], // states/admin.mjs
   },
 );
+AGREED.push(
+  { // GOAL-WINDOW-OWNER (Muheez, 2 January): on a laptop the owner's side menu has one more line, Goal setting, so every admin
+    // page differs by it. An admin has no such line, and 390 and 820 have no side menu. GOAL-STEPS isn't here: these servers
+    // run without VITE_GOAL_STEPS, so they show the one-page form, the same as main's. Its own test is e2e/goal-steps.spec.ts.
+    pr: 1135, states: [], pages: [],
+    admin: ['Extensions', 'Families', 'Free days', 'Free days, remove asked', 'Members', 'Members, long name open', 'Members, no match',
+      'Members, one open', 'Missed days, all', 'Missed days, donations', 'Missed days, note playing', 'Missed days, overdue',
+      'Missed days, to confirm', 'Payments, All payments', 'Payments, CSV downloaded', 'Payments, Disputes', 'Payments, Pending or failed',
+      'Payments, Possible duplicates', 'Payments, Refunds', 'Payments, a member open with refund and mark paid', 'Payments, early-exit fee',
+      'Payments, no match', 'Payments, with the nightly check', 'Problems', 'Problems, handled', 'Second step, code asked',
+    ].map((name) => `1440 ${name}`), // states/admin.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

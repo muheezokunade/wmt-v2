@@ -166,7 +166,7 @@ describe('a goal in three steps', () => {
     await title('Break it into actions');
     press(/^1?Market research/);
     await title('Change this action');
-    press('Add a time of day or make it a MUST');
+    press('Add a time of day, a MUST or excused days');
     expect(screen.getByLabelText('Each tick counts as')).toBeTruthy();
     expect(screen.getByText('Skip on excused days')).toBeTruthy();
     press('Save action');
