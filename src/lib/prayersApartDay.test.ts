@@ -56,6 +56,13 @@ describe('PRAYERS-APART: the missed-day page', () => {
   it('one line for anyone else', () => {
     expect(whyLine(page({ own: false, reason: 'compulsory', prayers: undefined }))).toBe('A compulsory action was left undone.');
   });
+  it('ADMIN-DAY-WORDS: the member’s own MUST by its name, to the owner and admins', () => {
+    const admin = (musts?: string[]) => whyLine(page({ own: false, reason: 'compulsory', prayers: undefined, musts }));
+    expect(admin(['Read the Quran'])).toBe('Left undone: Read the Quran (MUST)');
+    expect(admin(['Read the Quran', 'Gym'])).toBe('Left undone: Read the Quran (MUST) and Gym (MUST)');
+    expect(admin(['Read the Quran', 'Gym', 'Call my parents'])).toBe('Left undone: Read the Quran (MUST), Gym (MUST) and Call my parents (MUST)');
+    expect(admin([])).toBe('A compulsory action was left undone.');
+  });
 });
 
 describe('SAYS-OTHERWISE (Reviewer, #830 27 Dec 21:28): words true from the start date', () => {

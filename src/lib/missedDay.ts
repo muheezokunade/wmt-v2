@@ -41,6 +41,8 @@ export type MissedDayPage = {
   owed?: { id: string; kind: 'reflection_note' | 'donation' } | null;
   /** And this only in an admin's. */
   first_name?: string | null;
+  /** ADMIN-DAY-WORDS: the member's own MUSTs left on a day missed for a compulsory item. Absent when there's none. */
+  musts?: string[];
   /** PRAYERS-APART: the prayers apart, only in the member's own answer, from the start date. */
   prayers?: { due: number; done: number; left: string[]; compulsory: boolean } | null;
 };
@@ -102,7 +104,7 @@ export function whyLine(page: MissedDayPage): string | null {
     return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${names.length > 1 ? 'were' : 'was'} overdue when ticking closed, so the day didn’t count.`;
   }
   if (!reason) return null;
-  if (reason === 'compulsory') return COMPULSORY_LINE;
+  if (reason === 'compulsory') return page.musts?.length ? `Left undone: ${inWords(page.musts.map((t) => `${t} (MUST)`))}` : COMPULSORY_LINE;
   if (reason === 'prayer') return `${page.prayers?.left.length ? prayersLeftWords(page.prayers.left, page.day) : 'A prayer wasn’t'} ticked, so this day is missed.`;
   // ADMIN-WORDS (Reviewer, #830 29 Dec 18:34): "actions", because from the prayers' start date the prayers can all be ticked on
   // such a day ("Nothing was ticked" would sit above "Prayers · 5 of 5"). True under both rules.

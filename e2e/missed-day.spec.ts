@@ -61,7 +61,7 @@ for (const l of LOOKS) {
     await expect(see).toBeVisible();
     await sound(page);
     await see.click();
-    await expect(page.getByText(/^“Read the Quran” is a MUST/)).toBeVisible();
+    await expect(page.getByText('Left undone: Read the Quran (MUST)', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/missed-days\/day$/);
     await expect(page.getByRole('link', { name: 'Send voice note' })).toHaveCount(0);
     await expect(page.getByText(/^Set aside/)).toHaveCount(0);

@@ -66,7 +66,10 @@ export function seedMemberDays(qc: QueryClient, spaceId: string) {
     return page;
   };
   const keep = (day: string, member: string, page: MissedDayPage) => qc.setQueryData(missedDayKey(spaceId, day, member), page);
-  keep(ago(2), 't', forAdmin(ago(2), 'Tunde', MUST_LEFT, 'must'));
+  // ADMIN-DAY-WORDS: as the database answers for a MUST left since the prayers stand apart: its name, no %, counts or list.
+  const must: Partial<MissedDayPage> = { ...forAdmin(ago(2), 'Tunde', MUST_LEFT, 'compulsory'), tasks: [], musts: ['Read the Quran'] };
+  for (const gone of ['pct', 'done', 'total'] as const) delete must[gone];
+  keep(ago(2), 't', must as MissedDayPage);
   keep(ago(1), 'h', forAdmin(ago(1), 'Halimah', ['Isha', 'One Python lesson', 'Call my parents', 'Evening adhkar', 'Walk 6,000 steps', 'No phone after 10pm', 'Evening muhasabah'], 'overdue',
     [{ kind: 'reflection_note', day: ago(3), to: null }]));
 }
