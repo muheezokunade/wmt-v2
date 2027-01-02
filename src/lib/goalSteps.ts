@@ -1,6 +1,6 @@
 import { dayKey } from './dayKey';
 import { addDays } from './excused';
-import { daysFrom, planDays, type Planned, type Span, type PlanDay } from './goalPlan';
+import { daysFrom, planDays, withoutAction, type Planned, type Span, type PlanDay } from './goalPlan';
 import { WHY } from './goalWhy';
 import { supabase } from './supabase';
 import { GoalError, actionFields, goalFields, toGoalError, amountOk, clock, ANCHORS, AMOUNT_TOP, TARGET_TOP, monthEnd, monthName, shortDay, withCommas, type Action, type Goal, type GoalDraft, type GoalTemplate } from './goals';
@@ -43,6 +43,31 @@ export function readyMade({ key: _key, ...goal }: GoalTemplate, month: string): 
   void _key;
   const [first, ...more] = goal.actions;
   return { ...asSteps({ ...goal, month }), planned: !more.length && (first?.amount ?? 1) === 1 };
+}
+
+/** "Set it again" in the month's plan: the same goal, as a new one, its dates from the 1st. */
+export function setAgain(goal: Goal, month: string): StepsDraft {
+  const { title, pillar, why, target_value, target_unit, ...rest } = asSteps(goal);
+  const keys = new Map(rest.actions.map((a) => [a.key, newId()]));
+  const actions = rest.actions.map(({ title, schedule, days, anchor, at_time, must, amount, target, excused, run, after, key }) =>
+    newAction({ title, schedule, days, anchor, at_time, must, run, key: keys.get(key)!, after: after && (keys.get(after) ?? null),
+      ...(rest.planned || amount === undefined ? {} : { amount }), ...(target === undefined ? {} : { target }), ...(excused === undefined ? {} : { excused }) }));
+  return { ...blankSteps(month), title, pillar, why, planned: rest.planned, ...(rest.planned ? {} : { target_value, target_unit }), actions };
+}
+
+/**
+ * CHANGE-REQUEST: which actions would start on another day if an admin approved this change today (it counts from
+ * tomorrow). `to` null: the action goes.
+ */
+export function wouldMove(goal: Goal, series: string, to: Pick<Action, 'schedule' | 'days'> | null, tomorrow: string): Array<{ title: string; day: string | null }> {
+  const { actions } = withBegan(asSteps(goal), goal, tomorrow);
+  const span = { first: tomorrow, end: monthEnd(goal.month) };
+  const next = to ? actions.map((a) => (a.key === series ? { ...a, schedule: to.schedule, days: to.days } : a)) : withoutAction(actions, series);
+  const was = planDays(actions, span), now = planDays(next, span);
+  return next.flatMap((a) => {
+    const day = now.get(a.key)!.days[0] ?? null;
+    return a.key === series || a.began || day === (was.get(a.key)!.days[0] ?? null) ? [] : [{ title: a.title, day }];
+  });
 }
 
 /** What has begun, as it stands on the day changes can start: its first day, and how many of its days have gone. */

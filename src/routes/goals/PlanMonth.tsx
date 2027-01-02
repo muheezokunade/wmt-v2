@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMyDay } from '../../lib/today';
 import { keepPlan, keptPlan, type PlanDraft } from '../../lib/planDraft';
 import { SLOW_AFTER_MS } from '../../lib/slowReads';
-import { Button, Hero, SubHeader, LoadError } from '../../components/ui';
+import { Button, ButtonLink, Hero, SubHeader, LoadError } from '../../components/ui';
 import { CoachOffer } from '../../components/CoachOffer';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -16,6 +16,7 @@ import {
   goalWindow,
   isoDate,
   monthName,
+  nothingCarries,
   shortDay,
   tomorrowOf,
   useGoals,
@@ -92,9 +93,11 @@ export function Component() {
   const waits = (read: { isError: boolean; fetchStatus: string }) => read.isError || read.fetchStatus === 'paused';
   const stuck = notLoaded(goals) || notLoaded(nextGoals) || nextGoals.isError || (unread && (late || waits(nextGoals) || waits(day)));
   const again = { refetch: () => Promise.all([goals.refetch(), nextGoals.refetch(), copied.size ? day.refetch() : null]) };
-  const pick = (id: string): PlanDecision => plan.choice[id] ?? (confirmed && !copied.has(id) ? 'drop' : 'keep');
+  // GOAL-STEPS: a goal with nothing left to carry on can only be set again, as a new one.
+  const ended = new Set(list.filter(nothingCarries).map((g) => g.id));
+  const pick = (id: string): PlanDecision => ended.has(id) ? 'drop' : plan.choice[id] ?? (confirmed && !copied.has(id) ? 'drop' : 'keep');
   const counts = { keep: 0, change: 0, drop: 0 };
-  for (const g of list) counts[pick(g.id)] += 1;
+  for (const g of list) if (!ended.has(g.id)) counts[pick(g.id)] += 1;
   const isTomorrow = nextFirst.toDateString() === tomorrowOf(today).toDateString();
   const isToday = nextFirst.toDateString() === today.toDateString();
 
@@ -151,7 +154,15 @@ export function Component() {
               <span>{g.title}</span>
               {progress.data && <span className={s.planPct}>{goalPercent(progress.data.get(g.id) ?? 0, g.target_value)}%</span>}
             </div>
-            {win.open && !reading && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
+            {win.open && !reading && ended.has(g.id) && (nextGoals.data?.some((n) => n.title === g.title) ? (
+              <p className={s.ended}>You’ve set it for {monthName(next)}.</p>
+            ) : (
+              <>
+                <p className={s.ended}>Its actions end with {monthName(thisMonth)}, so nothing carries on.</p>
+                <ButtonLink variant="secondary" to={`/goals/new?month=${next}&from=plan&again=${g.id}`}>Set it again<span className={s.srOnlyText}>: {g.title}</span></ButtonLink>
+              </>
+            ))}
+            {win.open && !reading && !ended.has(g.id) && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
               {CHOICES.map((c) => (
                 // A11Y-TARGET: the browser's own radio buttons, so the arrow keys work and each goal is one Tab stop.
                 <label key={c.id} className={s.choiceBox}>
@@ -203,7 +214,7 @@ export function Component() {
           </div>
         )}
 
-        {win.open && !reading && list.length > 0 && (
+        {win.open && !reading && list.length > ended.size && (
           <p className={s.summary}>
             {counts.keep} kept · {counts.change} to change · {counts.drop} dropped
           </p>

@@ -133,6 +133,7 @@ function sample(): MyDay {
       ],
     },
     has_goals: true,
+    ...(params.has('upnext') ? { up_next: { id: 'p2', title: 'Build the prototype', day: new Date(Date.parse(`${day}T12:00:00Z`) + 4 * 86_400_000).toISOString().slice(0, 10) } } : {}), // GOAL-STEPS: ?upnext
     prayers_first: params.has('prayersfirst'), // FIRST-PRAYERS: ?prayersfirst, the first day the prayers count
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
     // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.

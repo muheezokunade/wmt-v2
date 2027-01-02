@@ -92,8 +92,8 @@ const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.Bel
 const fmt = (n: number) => n.toLocaleString('en-GB');
 /** "Tue 22 Dec": the one way Today writes a date. */
 // TODAY-BACK: the old way of writing a day ("Wednesday 13 January"; "Wed 13 January" beside the logo).
-const dayTitle = (day: string, weekday: 'long' | 'short' = 'long') =>
-  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const dayTitle = (day: string, weekday: 'long' | 'short' = 'long', month: 'long' | 'short' = 'long') =>
+  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** The time column: "5:00pm", "After Fajr", "Any time". A built-in prayer has none until prayer times are set. */
 const whenOf = (t: DayTask, prayers: PrayerHours | null) => {
   const when = taskWhen(t, prayers);
@@ -1096,6 +1096,8 @@ export function Component() {
                   {g.tasks.map((t) => row(t))}
                 </section>
               ))}
+              {/* GOAL-STEPS: an action that waits for another to end. */}
+              {open && !closedAs && data.up_next && <p className={s.upNext}>Up next: <b>{data.up_next.title}</b>, {dayTitle(data.up_next.day, 'short', 'short').replace(',', '')}</p>}
               {open && openBonus.length > 0 && (
                 <section aria-label="Night">
                   <h3 className={s.groupHead}>NIGHT · RAMADAN BONUS</h3>

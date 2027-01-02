@@ -62,6 +62,9 @@
 .checkOn { background: var(--ink); border-color: var(--ink); }
 .empty { padding: 16px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
 
+.upNext { margin: 0; padding: 14px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); overflow-wrap: anywhere; }
+.upNext b { font-weight: 600; color: var(--ink); }
+
 .family { display: block; padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .familyHead { display: flex; justify-content: space-between; align-items: baseline; }
 .familyName { font-size: 1rem; font-weight: 600; }

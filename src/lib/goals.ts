@@ -288,9 +288,17 @@ export function clock(time: string): string {
  * " · Starts Thu 11 Feb" until a new action's first day (Today doesn't show it before then). Not in the change
  * window: there a later version of an action that already counts would say it too.
  */
-export function startsLine(action: Pick<Action, 'starts'>, now: Date): string {
-  return action.starts && action.starts > isoDate(now) && !goalWindow(now).open ? ` · Starts ${shortDay(new Date(`${action.starts}T12:00:00`))}` : '';
+export function startsLine(action: Pick<Action, 'starts' | 'for_days' | 'versions'>, now: Date): string {
+  const say = (day: string) => shortDay(new Date(`${day}T12:00:00`)), today = isoDate(now);
+  if (action.starts && action.starts > today && !goalWindow(now).open) return ` · Starts ${say(action.starts)}`;
+  const last = lastDay(action);
+  return !last || (action.starts ?? '') > today ? '' : ` · ${last < today ? 'Ended' : 'Until'} ${say(last)}`;
 }
+/** GOAL-STEPS: the last day of an action that runs for some of the month; null, it runs to the month's end. */
+export const lastDay = (action: Pick<Action, 'for_days' | 'versions'>) =>
+  (action.for_days ?? null) === null ? null : (action.versions ?? []).reduce<string | null>((day, v) => (v.to && (!day || v.to > day) ? v.to : day), null);
+/** Every action had its own number of days, so the month's end leaves nothing to carry on. */
+export const nothingCarries = (goal: Pick<Goal, 'actions'>) => goal.actions.length > 0 && goal.actions.every((a) => (a.for_days ?? null) !== null);
 
 /** "Daily · 5:24am", "Weekdays · after Fajr", "Mon, Thu · evening" (canvas Edit goal). */
 export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' | 'at_time'>): string {

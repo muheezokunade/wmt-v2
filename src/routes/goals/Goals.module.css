@@ -238,6 +238,7 @@ textarea.input,
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
 }
+.ended { margin: 6px 0 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .planTitle {
   display: flex;
   align-items: center;

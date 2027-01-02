@@ -30,11 +30,13 @@ const STEPS = ['Goal', 'Actions', 'Plan'];
  * GOAL-STEPS: a goal in three steps, each action on its own page, and the plan with its dates before anything is saved.
  * The step is in the address, so the phone's own Back goes back one.
  */
-export function GoalSteps({ kept, start, span, sister, goal, adding = false, canAdd = true, note, about, onDrop, onKeep, onSave, onLeave }: {
+export function GoalSteps({ kept, start, span, sister, goal, adding = false, canAdd = true, onAnother, note, about, onDrop, onKeep, onSave, onLeave }: {
   /** What they had begun here before. */
   kept: StepsDraft | null; start: StepsDraft; span: Span & { today: string }; sister: boolean;
   /** A saved goal: it opens on its actions. `adding`: outside the window, when it only takes new ones. */
   goal?: Goal | undefined; adding?: boolean;
+  /** "Set another goal", when that's another page than this one. */
+  onAnother?: (() => void) | undefined;
   /** False on the month's last day, when no day is left to start on. */
   canAdd?: boolean;
   /** Said at the top of a saved goal's actions: when it can change, or from when. */
@@ -199,7 +201,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
                     <span>
                       <span className={s.actName}>{a.title.trim() || 'New action'}{a.must && <> <Tag kind="must" /></>}</span>
                       <small>{whatWords(a)}{a.run === null ? ', all month' : `, for ${daysWords(a.run)}`}</small>
-                      {isDone(a) ? <span className={s.starts} data-done="">Done · {spanWords(days)}</span> : a.began ? <span className={s.starts}>{a.run === null ? 'Started' : 'Until'} {dayWords(a.run === null ? days[0]! : days.at(-1)!)}</span>
+                      {isDone(a) ? <span className={s.starts} data-done="">Ended · {spanWords(days)}</span> : a.began ? <span className={s.starts}>{a.run === null ? 'Started' : 'Until'} {dayWords(a.run === null ? days[0]! : days.at(-1)!)}</span>
                         : <span className={s.starts} data-none={!days.length || undefined}>{a.after ? `Starts after “${names.get(a.after)}”` : `Starts ${lower(firstWords(span.first, span.today))}`}{'\u00a0· '}{days.length ? dayWords(days[0]!) : 'no\u00a0days\u00a0left'}</span>}
                     </span>
                     <ChevronIcon size={18} />
@@ -235,7 +237,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
   if (step === 'about') {
     return (
       <Screen {...frame} title={shownOne!.title.trim()} onBack={() => back('actions')} foot={<Button block onClick={() => back('actions')}>Done</Button>}>
-        <p className={s.say}>{whatWords(shownOne!)}. {isDone(shownOne!) ? 'Done: ' : ''}{spanWords(plan.get(shownOne!.key)!.days)}.</p>
+        <p className={s.say}>{whatWords(shownOne!)}. {isDone(shownOne!) ? 'Ended: ' : ''}{spanWords(plan.get(shownOne!.key)!.days)}.</p>
         {!isDone(shownOne!) && about?.(shownOne!)}
       </Screen>
     );
@@ -338,7 +340,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
     );
   }
 
-  return <Saved draft={saved ?? draft} span={span} frame={frame} onLeave={onLeave} onAgain={() => { empty(); setDraft(blankSteps(draft.month)); setSaved(null); navigate(search('goal'), { replace: true }); }} />;
+  return <Saved draft={saved ?? draft} span={span} frame={frame} onLeave={onLeave} onAgain={onAnother ?? (() => { empty(); setDraft(blankSteps(draft.month)); setSaved(null); navigate(search('goal'), { replace: true }); })} />;
 }
 
 const PlainAdd = ({ block, ...more }: ComponentProps<'button'> & { block?: boolean }) => <button type="button" className={block ? s.soft : undefined} {...more} />;

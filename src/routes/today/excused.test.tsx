@@ -91,6 +91,15 @@ describe('EXCUSED-2 on Today', () => {
     expect(screen.queryByText(FIRST_PRAYERS_LINE)).toBeNull();
   });
 
+  it('GOAL-STEPS: an action that waits for another has one quiet line, only when there is one', async () => {
+    const view = open(day({ up_next: { id: 'n1', title: 'Build the prototype', day: '2027-01-08' } }), 'brother');
+    expect((await screen.findByText('Build the prototype')).parentElement!.textContent).toBe('Up next: Build the prototype, Fri 8 Jan');
+    view.unmount();
+    open(day(), 'brother');
+    await screen.findByRole('checkbox', { name: /Walk 6,000 steps/ });
+    expect(screen.queryByText(/Up next/)).toBeNull();
+  });
+
   it('EXCUSED-2-UI-3: End now ends it', async () => {
     const user = userEvent.setup();
     open(day(onExcused()));

@@ -98,7 +98,7 @@ function plannedGoal(month: string): Goal {
     row(2, 'Build the prototype', '2 hours', day(9), day(18), 10, 1, { must: true }),
     row(3, 'Test it with one person', '1 hour', day(19), day(25), 5, 2, { schedule: 'weekdays' }),
     row(4, 'Read about business', '10 pages', day(4), null, null, null, { anchor: 'after_fajr' }),
-  ], new Set())[0]!;
+  ].slice(0, new URLSearchParams(window.location.search).get('steps') === 'few' ? 3 : 4), new Set())[0]!; // ?steps=few: every action has its own days
 }
 
 /** CHANGE-REQUEST: a waiting change to "Read 2 pages", and a delete of the walk that wasn't approved. */

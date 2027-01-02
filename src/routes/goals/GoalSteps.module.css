@@ -115,7 +115,7 @@ button.goal { cursor: pointer; }
 :global(html[data-look='dusk']) .bar[data-colour='3'] { --c: #ff9d8f; } :global(html[data-look='dusk']) .bar[data-colour='4'] { --c: #9ad6ff; }
 
 /* The foot stays, and stands on the keyboard while it's up. */
-.foot { position: sticky; bottom: var(--keys); z-index: 5; display: grid; gap: 8px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--paper) calc(100% - 14px), transparent); }
+.foot { position: sticky; bottom: var(--keys); z-index: 5; display: grid; gap: 8px; padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--paper) calc(100% - 14px), transparent); }
 .foot > button:first-of-type { font-size: 1.0625rem; line-height: 1.375rem; font-weight: 700; }
 .foot[hidden] { display: none; }
 .foot .link { justify-content: center; margin: 0; }

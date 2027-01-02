@@ -10,7 +10,7 @@ import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionReque
 import { useAuth } from '../../lib/auth';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal } from '../../lib/goalDrafts';
-import { addSteps, asSteps, blankSteps, readyMade, refusal, saveSteps, stepsSpan, timeWords, type StepAction, type StepsDraft } from '../../lib/goalSteps';
+import { addSteps, asSteps, blankSteps, readyMade, refusal, saveSteps, setAgain, stepsSpan, timeWords, type StepAction, type StepsDraft } from '../../lib/goalSteps';
 import {
   GOAL_TEMPLATES, addStarts, dropGoal, goalChange, goalWindow, goalsKey, isoDate, lockedLine, monthName, monthStart, newGoalMonth, startDay, useGoals, type Goal,
 } from '../../lib/goals';
@@ -33,15 +33,22 @@ export function Component() {
   const zone = useProfile(userId).data?.time_zone;
   useMinute();
   const month = params.get('month') ?? (id ? monthStart(new Date()) : newGoalMonth(zone));
+  const again = id ? null : params.get('again');
   const goals = useGoals(space.id, userId, month);
-  if (!id) return <NewGoal key={params.get('template') ?? ''} month={month} goals={goals.data} />;
+  const last = useGoals(space.id, userId, isoDate(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1)), Boolean(again));
+  if (again && !last.data) return <Waiting title="Set a goal" backTo="/goals/plan" reads={last} />;
+  if (!id) return <NewGoal key={params.get('template') ?? again ?? ''} month={month} goals={goals.data} before={last.data?.find((x) => x.id === again)} />;
   const goal = goals.data?.find((x) => x.id === id);
   if (goal) return <SavedGoal goal={goal} />;
+  return <Waiting title="Edit goal" backTo="/goals" reads={goals} />;
+}
+
+function Waiting({ title, backTo, reads }: { title: string; backTo: string; reads: ReturnType<typeof useGoals> }) {
   return (
     <>
-      <SubHeader title="Edit goal" backTo="/goals" />
+      <SubHeader title={title} backTo={backTo} />
       <div className={g.body}>
-        {notLoaded(goals) ? <LoadError what="this goal" reads={[goals]} /> : !goals.data ? <div aria-busy="true" style={{ minHeight: 200 }} /> : <p className={g.empty}>This goal is no longer there.</p>}
+        {notLoaded(reads) ? <LoadError what="this goal" reads={[reads]} /> : !reads.data ? <div aria-busy="true" style={{ minHeight: 200 }} /> : <p className={g.empty}>This goal is no longer there.</p>}
       </div>
     </>
   );
@@ -57,7 +64,7 @@ function useMinute() {
   }, []);
 }
 
-function NewGoal({ month, goals }: { month: string; goals: Goal[] | undefined }) {
+function NewGoal({ month, goals, before }: { month: string; goals: Goal[] | undefined; before: Goal | undefined }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -69,8 +76,10 @@ function NewGoal({ month, goals }: { month: string; goals: Goal[] | undefined })
   const from = params.get('from');
   const out = from === 'welcome' ? '/welcome/4' : from === 'plan' ? '/goals/plan' : '/goals';
   const template = GOAL_TEMPLATES.find((t) => t.key === params.get('template'));
-  const start = useMemo(() => (template ? readyMade(template, month) : blankSteps(month)), [template, month]);
-  const keepAs = userId ? goalDraftKey(userId, space.id, template ? `new:${template.key}` : 'new') : null;
+  // SET-AGAIN: a goal whose actions all ended with last month, filled in to start again on the 1st.
+  const [old] = useState(before);
+  const start = useMemo(() => (template ? readyMade(template, month) : old ? setAgain(old, month) : blankSteps(month)), [template, old, month]);
+  const keepAs = userId ? goalDraftKey(userId, space.id, template ? `new:${template.key}` : old ? `new:${old.id}` : 'new') : null;
   const [kept] = useState(() => { const before = keepAs ? keptNewGoal(keepAs, month) : null; return before && asSteps(before); });
   const [touched, setTouched] = useState(false);
   // OWN-IDS: what was kept did reach us, though its answer was lost. It's in their goals, so this page is for another one.
@@ -92,6 +101,7 @@ function NewGoal({ month, goals }: { month: string; goals: Goal[] | undefined })
         try { await saveSteps(space.id, draft); } catch (error) { throw new Error(refusal(error, draft.actions, draft.month)); }
         void queryClient.invalidateQueries({ queryKey: ['goals'] });
       }}
+      onAnother={template || old ? () => navigate(`?${new URLSearchParams({ month, ...(from ? { from } : {}) }).toString()}`, { replace: true }) : undefined}
       onLeave={() => navigate(out)} />
   );
 }
