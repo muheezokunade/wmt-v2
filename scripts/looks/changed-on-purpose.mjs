@@ -399,7 +399,7 @@ AGREED.push(
     // members can't tick, and under it how many things are overdue. The lists at 390 and 820 show it; one open doesn't.
     // MISSED-TABS (Muheez, 2 January): the same pages, with To do, Confirmed and Cleared in tabs, and three tiles.
     // LEADERBOARD (Muheez, 2 January): its line on Community, and what the name switch says in Settings, a season, Privacy and Terms.
-    pr: 1126, states: [],
+    pr: 1126, states: ['offline and errors: Community, not in a family yet'],
     pages: ['community', 'member-community', 'settings', 'member-settings', 'season-running', 'season-ended', 'terms-excluded', 'public-excluded'],
     admin: ['Missed days, overdue', 'Missed days, all', 'Missed days, donations',
       '1440 Missed days, to confirm', '1440 Missed days, note playing'], // states/admin.mjs
