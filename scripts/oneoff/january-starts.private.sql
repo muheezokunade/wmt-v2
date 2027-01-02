@@ -29,4 +29,13 @@ select first_name, count(*) as goals, sum(actions) as actions, sum(later) as not
 \echo 'Active members with no January goal at all'
 select p.first_name from public.memberships m join public.spaces s on s.id = m.space_id and s.slug = 'wmt' join public.profiles p on p.id = m.user_id
  where m.status = 'active' and not exists (select 1 from public.goals g where g.space_id = m.space_id and g.owner_id = m.user_id and g.month = date '2027-01-01' and g.dropped_from is null) order by 1;
+\echo 'Who has actions whose first day is yesterday, today or later (after the 1st)'
+with a as (
+  select m.user_id, p.first_name, t.series_id, min(t.effective_from) as starts
+    from public.memberships m join public.spaces s on s.id = m.space_id and s.slug = 'wmt' join public.profiles p on p.id = m.user_id
+    join public.goals g on g.space_id = m.space_id and g.owner_id = m.user_id and g.month = date '2027-01-01' and g.dropped_from is null
+    join public.tasks t on t.goal_id = g.id and t.builtin is null and (t.effective_to is null or t.effective_to >= date '2027-01-01')
+   where m.status = 'active' group by m.user_id, p.first_name, t.series_id)
+select starts as first_day, first_name, count(*) as actions from a where starts > date '2027-01-01'
+   and starts >= (now() at time zone 'Africa/Lagos')::date - 1 group by starts, user_id, first_name order by 1, 3 desc, 2;
 rollback;
