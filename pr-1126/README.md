@@ -1,6 +1,6 @@
 # Pull request #1126
 
-Commit `9ca4465a9e2cffad38bccc77caffeae7aef4e422`, run https://github.com/muheezokunade/wmt-v2/actions/runs/53271850058
+Commit `d7d0514d864d2e054e511f5584a089757a13c51b`, run https://github.com/muheezokunade/wmt-v2/actions/runs/53284795529
 
 ## 390 px
 
@@ -375,6 +375,15 @@ Commit `9ca4465a9e2cffad38bccc77caffeae7aef4e422`, run https://github.com/muheez
 - [missed-noproof-dawn](390/missed-noproof-dawn.png)
 - [missed-noproof-dusk](390/missed-noproof-dusk.png)
 - [missed-noproof-plain](390/missed-noproof-plain.png)
+- [missed-tab-cleared-dawn](390/missed-tab-cleared-dawn.png)
+- [missed-tab-cleared-dusk](390/missed-tab-cleared-dusk.png)
+- [missed-tab-cleared-plain](390/missed-tab-cleared-plain.png)
+- [missed-tab-confirm-dawn](390/missed-tab-confirm-dawn.png)
+- [missed-tab-confirm-dusk](390/missed-tab-confirm-dusk.png)
+- [missed-tab-confirm-plain](390/missed-tab-confirm-plain.png)
+- [missed-tab-none-dawn](390/missed-tab-none-dawn.png)
+- [missed-tab-none-dusk](390/missed-tab-none-dusk.png)
+- [missed-tab-none-plain](390/missed-tab-none-plain.png)
 - [money-overspent-dawn](390/money-overspent-dawn.png)
 - [money-overspent-dusk](390/money-overspent-dusk.png)
 - [money-overspent-plain](390/money-overspent-plain.png)
@@ -1071,6 +1080,15 @@ Commit `9ca4465a9e2cffad38bccc77caffeae7aef4e422`, run https://github.com/muheez
 - [missed-noproof-dawn](820/missed-noproof-dawn.png)
 - [missed-noproof-dusk](820/missed-noproof-dusk.png)
 - [missed-noproof-plain](820/missed-noproof-plain.png)
+- [missed-tab-cleared-dawn](820/missed-tab-cleared-dawn.png)
+- [missed-tab-cleared-dusk](820/missed-tab-cleared-dusk.png)
+- [missed-tab-cleared-plain](820/missed-tab-cleared-plain.png)
+- [missed-tab-confirm-dawn](820/missed-tab-confirm-dawn.png)
+- [missed-tab-confirm-dusk](820/missed-tab-confirm-dusk.png)
+- [missed-tab-confirm-plain](820/missed-tab-confirm-plain.png)
+- [missed-tab-none-dawn](820/missed-tab-none-dawn.png)
+- [missed-tab-none-dusk](820/missed-tab-none-dusk.png)
+- [missed-tab-none-plain](820/missed-tab-none-plain.png)
 - [money-overspent-dawn](820/money-overspent-dawn.png)
 - [money-overspent-dusk](820/money-overspent-dusk.png)
 - [money-overspent-plain](820/money-overspent-plain.png)
@@ -1691,6 +1709,15 @@ Commit `9ca4465a9e2cffad38bccc77caffeae7aef4e422`, run https://github.com/muheez
 - [missed-noproof-dawn](1440/missed-noproof-dawn.png)
 - [missed-noproof-dusk](1440/missed-noproof-dusk.png)
 - [missed-noproof-plain](1440/missed-noproof-plain.png)
+- [missed-tab-cleared-dawn](1440/missed-tab-cleared-dawn.png)
+- [missed-tab-cleared-dusk](1440/missed-tab-cleared-dusk.png)
+- [missed-tab-cleared-plain](1440/missed-tab-cleared-plain.png)
+- [missed-tab-confirm-dawn](1440/missed-tab-confirm-dawn.png)
+- [missed-tab-confirm-dusk](1440/missed-tab-confirm-dusk.png)
+- [missed-tab-confirm-plain](1440/missed-tab-confirm-plain.png)
+- [missed-tab-none-dawn](1440/missed-tab-none-dawn.png)
+- [missed-tab-none-dusk](1440/missed-tab-none-dusk.png)
+- [missed-tab-none-plain](1440/missed-tab-none-plain.png)
 - [money-overspent-dawn](1440/money-overspent-dawn.png)
 - [money-overspent-dusk](1440/money-overspent-dusk.png)
 - [money-overspent-plain](1440/money-overspent-plain.png)
