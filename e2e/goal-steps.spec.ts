@@ -66,6 +66,11 @@ test('GOAL-STEPS: nothing goes off the side at 320px or at 200% text, and the bu
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} at ${width}${large ? ', 200%' : ''}`).toBeLessThanOrEqual(1);
     }
     await page.goto('/dev/goals/steps');
+    const steps = page.getByRole('list', { name: 'Steps' }).getByRole('listitem');
+    await expect(steps).toHaveCount(3);
+    const names = await steps.evaluateAll((all) => all.map((el) => { const words = document.createRange(); words.selectNode(el.firstChild!); const b = words.getBoundingClientRect(); return [b.left, b.right] as const; }));
+    names.slice(1).forEach(([left], i) => expect(left - names[i]![1], `between step names ${i + 1} and ${i + 2} at ${width}${large ? ', 200%' : ''}`).toBeGreaterThanOrEqual(4));
+    expect(names[2]![1], `the last step name at ${width}${large ? ', 200%' : ''}`).toBeLessThanOrEqual(width);
     const field = page.getByLabel('My goal');
     await field.click();
     await field.fill('Learn to cook');
