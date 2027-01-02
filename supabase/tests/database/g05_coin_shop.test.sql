@@ -3,6 +3,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(64);
+-- The restore test runs this on a copy of a live group too, where the switch may be on. Only then is "made switched off" skipped: a fresh database still
+-- checks it, because it has no people. Rolls back.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'coin_shop';
 
 select set_config('wmt.test_now', '2027-04-10 09:00+00', true);
 -- Space A: 1 owner, 2 admin, 3 to 7 members. Space B: 8 owner, 9 member.
@@ -37,7 +40,9 @@ insert into public.shop_rewards (space_id, name, coins, min_rank, stock, options
 select pg_temp.give(3, 2500), pg_temp.give(4, 999), pg_temp.give(5, 5000), pg_temp.give(2, 5000), pg_temp.give(9, 5000), pg_temp.give(6, 1000);
 
 -- Off until the platform says so. ------------------------------------------------
-select is((select enabled from public.platform_flags where key = 'coin_shop'), false, 'G-05: the shop is made switched off');
+select case when current_setting('wmt.live_on') = 'true' then skip('g05_coin_shop: coin_shop has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'coin_shop'), false, 'G-05: the shop is made switched off') end;
+update public.platform_flags set enabled = false where key = 'coin_shop';
 select pg_temp.act_as(3);
 select is(public.coin_shop('05000000-0000-4000-8000-0000000000a1'), '{"open": false}'::jsonb, 'G-05: while it''s off, a member is told only that');
 select throws_ok($$ select public.redeem_reward(pg_temp.reward('Sample wallpaper'), 100) $$, 'PT503', 'feature_paused', 'G-05: and can''t redeem');

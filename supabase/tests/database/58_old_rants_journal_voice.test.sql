@@ -4,6 +4,12 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(15);
+-- The restore test runs this on a copy of a live group too: only this test's old records count. Rolls back.
+do $$ declare t regclass; begin
+  for t in select oid from pg_class where relnamespace = 'migration'::regnamespace and relkind = 'r' loop
+    execute format('truncate %s cascade', t);
+  end loop;
+end $$;
 
 insert into auth.users (id, email) values
   ('a5800000-0000-4000-8000-0000000000e1', 'rants-amina@example.test'),

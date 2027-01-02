@@ -823,7 +823,7 @@ export function Component() {
               : dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
           </ul>
         )}
-        <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />
+        <WatchHow id="07-your-day-on-today" label={`Watch: your day on Today (${lengthLabel(howTo('07-your-day-on-today')?.seconds ?? 0)})`} />
       </section>
       <div className={s.spacer} />
       <Go key="6b" error={errorLine} onClick={() => navigate('/welcome/manifesto')}>

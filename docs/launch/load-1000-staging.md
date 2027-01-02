@@ -1,6 +1,8 @@
 # A plan: 1,000 made-up members on the hosted staging project
 
-**A plan only (Reviewer, #830 26 Dec, c510). Nothing here has run. It runs only after the Reviewer has read it, and never against production.**
+**Not run yet on staging. It runs only on the Reviewer's word on the day, with Muheez's approval of the run, and never against production.**
+
+**What is built (30 Dec):** level A. In Actions, **Load test on staging (level A)**, `dry` first (seed, close, teardown), then `level-a`, which adds the traffic (`scripts/load/staging/traffic.cjs`): each member opens Today, ticks one action and opens Today again, over 10 or 20 minutes, through 15 connections. It replaces `scripts/load/run.cjs` in the table below, which runs only on a throwaway local database. Every pull request that touches it rehearses the whole run on a throwaway database.
 
 ## Why staging, when `load-1000.md` already exists
 

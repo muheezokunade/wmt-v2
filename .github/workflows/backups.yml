@@ -1,4 +1,6 @@
 name: Backups
+# The list of runs says which project a run was for: a green "Backups" alone doesn't.
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('Backups: {0} {1}', inputs.action, inputs.target) || github.event_name == 'pull_request' && format('Backups: dry run for #{0}', github.event.pull_request.number) || 'Backups: scheduled' }}"
 
 # F-09 (01 Engineering Design 11): scheduled pg_dump of each project, encrypted with age, to the
 # private R2 bucket wmt-v2-backups; a weekly restore test. Runbook: docs/runbooks/backups.md.
@@ -142,8 +144,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Production is only in the matrix once BACKUPS_PRODUCTION_ENABLED is "true".
-        target: ${{ fromJSON(github.event.schedule == '30 8,14,20 * * *' && '["production"]' || vars.BACKUPS_PRODUCTION_ENABLED == 'true' && '["staging","production"]' || '["staging"]') }}
+        # Scheduled: production is only in the matrix once BACKUPS_PRODUCTION_ENABLED is "true". By hand: only the project
+        # that was chosen, so there's never a green job for a project that wasn't saved.
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.target) || github.event.schedule == '30 8,14,20 * * *' && '["production"]' || vars.BACKUPS_PRODUCTION_ENABLED == 'true' && '["staging","production"]' || '["staging"]') }}
     runs-on: ubuntu-latest
     environment: ${{ matrix.target }}
     concurrency:
@@ -162,9 +165,11 @@ jobs:
             matrix.target == 'production' && vars.BACKUPS_PRODUCTION_ENABLED == 'true' &&
               (github.event_name == 'schedule' || (inputs.target == 'production' && github.ref == 'refs/heads/main')) }}
     steps:
-      - name: Skipped
+      - name: Nothing would be saved, so this fails
         if: env.RUN != 'true'
-        run: echo "::notice::No ${{ matrix.target }} backup this run (production backups are off until BACKUPS_PRODUCTION_ENABLED is true)."
+        run: |
+          echo "::error::No ${{ matrix.target }} backup was made. Production is saved only from main, and only while the variable BACKUPS_PRODUCTION_ENABLED is true."
+          exit 1
       - name: Settings present
         if: env.RUN == 'true'
         run: |
@@ -200,6 +205,7 @@ jobs:
           tar -C "$RUNNER_TEMP/dump" -czf - . | age -r "$AGE_RECIPIENT" -o "$file"
           rm -rf "$RUNNER_TEMP/dump"
           bash scripts/backup/r2.sh put "$file" "${{ matrix.target }}/${stamp}.tar.gz.age"
+          echo "::notice::Saved ${{ matrix.target }}: ${{ matrix.target }}/${stamp}.tar.gz.age"
 
   restore-test:
     name: Restore test ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}

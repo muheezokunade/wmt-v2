@@ -25,7 +25,28 @@ Read elapsed times from the job. These measure local recovery, excluding schedul
 | Mid-migration error | A partial test table must never appear. | Transaction aborts on division by zero. Correct the migration before retrying. |
 | Job disconnect before commit | The day and coin entry must both be absent. | Retry the transaction once and verify one of each. This simulates a client disconnect, not hosted job termination. |
 | Duplicate or delayed payment event | A duplicate must not credit another period. A reversed payment must remain reversed when an earlier success arrives late. | Check RPC results and the stored status. Escalate any reopened payment to the payments owner for reconciliation. |
+| The 11pm close cut halfway (connection killed, or the whole server crashed) | Nobody is half-paid: nothing from the cut run is saved. Members see the day still open until the next run. | The next run a minute later closes everyone. Coins, XP and balances match the rules for all 200 made-up members, and one more run adds nothing. |
+| A second close starts while the first is running | None. The second leaves at once. | The first finishes. Each member is paid once. |
 
 The Worker test models the claim clock. The Postgres job separately tests the real A-03 lease, claim limits and exhausted attempts.
 It does not establish actual delivery or database retry timing. End-user recovery times,
 external alerts and hosted provider recovery remain unmeasured.
+
+## The 11pm close, cut halfway
+
+`python3 scripts/resilience/close_cut.py` makes its own throwaway Postgres 16 with every migration and 200 made-up
+members in buddy pairs. It holds the real job (`wmt-close-due-days`) after 100 of them, cuts it, and checks every
+member's coins against totals worked out from the rules, not from the app's functions. It first proves that it
+notices a coin paid twice and a lost coin.
+
+Measured on a local machine on 30 December 2026, from the cut until everything was right again:
+
+| Cut | Time |
+|---|---|
+| Connection killed | 1.2 s |
+| Server crashed and restarted | 1.3 s |
+| Second close at the same time | 0.6 s |
+
+On the live system, add up to one minute, because the job runs once a minute, and for a crash the time Supabase takes to
+restart the database. That last part can't be measured here. If the close keeps failing, the job watchdog raises it
+(`read_job_health()`, checked every five minutes).

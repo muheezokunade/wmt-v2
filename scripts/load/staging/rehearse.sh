@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # LOAD-STAGING: the dry run on a THROWAWAY local database (CI on a pull request, or a builder's machine). Counts every table's
-# rows, seeds, closes the made-up Space only, tears down, counts again, and fails if anything other than the close's job
+# rows, seeds, sends the traffic, closes the made-up Space only, tears down, counts again, and fails if anything other than the close's job
 # receipts (private.job_runs) is different from before.
 #   bash scripts/load/staging/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
 set -euo pipefail
@@ -16,6 +16,7 @@ counts() {
 before=$(counts)
 psql "$db" -X -q -v phase=before -f guard.sql
 psql "$db" -X -q -v run=rehearse -f seed.sql
+DB_URL="$db" RUN_TAG=rehearse MINUTES="${MINUTES:-2}" node traffic.cjs   # needs pg (NODE_PATH)
 psql "$db" -X -q -v run=rehearse -f close.sql
 psql "$db" -X -q -v run=rehearse -f teardown.sql
 after=$(counts)

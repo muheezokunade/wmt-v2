@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as adminMembers from '../../lib/adminMembers';
 import * as families from '../../lib/families';
 import type { Family, FamilyMember } from '../../lib/families';
 import * as familySpace from '../../lib/familySpace';
@@ -14,7 +15,10 @@ vi.mock('../../lib/familySpace', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/familySpace')>();
   return { ...real, nudgeFamilyMember: vi.fn(), postFamilyMessage: vi.fn() };
 });
+vi.mock('../../lib/adminMembers', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/adminMembers')>()), pairBuddies: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
+/** FIND-MEMBER: everyone "Show everyone" lists. */
+const toChoose = () => within(screen.getByRole('list', { name: 'Members to choose from' })).getAllByRole('button').map((b) => b.textContent);
 
 const names = ['Abdullah', 'Yusuf', 'Halimah', 'Zainab', 'Ibrahim', 'Maryam', 'Tunde', 'Aisha', 'Kareem'];
 const FAMILY: families.Family = {
@@ -431,12 +435,13 @@ describe('Building families (D-07, owners and admins)', () => {
     expect(screen.getByLabelText('Second member').textContent).toContain('Abdullah (brother)');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await user.click(screen.getByRole('button', { name: 'Add member' }));
-    const who = screen.getByLabelText('Member with no family yet');
-    expect([...who.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member', 'Bilal (brother)']);
-    await user.selectOptions(who, 'n1');
+    await user.click(screen.getByRole('button', { name: 'Show everyone (1)' }));
+    expect(toChoose()).toEqual(['Bilal (brother)']);
+    await user.type(screen.getByLabelText('Member with no family yet'), 'bil');
+    await user.click(screen.getByRole('button', { name: 'Bilal (brother)' }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(families.addFamilyMember).toHaveBeenCalledWith('fam-1', 'n1'));
-    expect((await screen.findByRole('status')).textContent).toBe('Bilal added.');
+    expect((await screen.findByText('Bilal added.')).getAttribute('role')).toBe('status');
   });
 
   it('N-109: someone with no name yet is told apart by the day they joined', async () => {
@@ -448,12 +453,59 @@ describe('Building families (D-07, owners and admins)', () => {
     view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [small], unassigned: [noName('n1', '2026-12-19T09:00:00Z'), noName('n2', '2026-12-20T23:30:00Z')] });
     expect(await screen.findByRole('button', { name: 'Remove No name yet, joined 18 Dec' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Add member' }));
-    const who = screen.getByLabelText('Member with no family yet');
-    expect([...who.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member',
+    await user.click(screen.getByRole('button', { name: 'Show everyone (2)' }));
+    expect(toChoose()).toEqual([
       'No name yet, joined 19 Dec (brother or sister not set)', 'No name yet, joined 21 Dec (brother or sister not set)']); // the day in Lagos
-    await user.selectOptions(who, 'n2');
+    await user.click(screen.getByRole('button', { name: /joined 21 Dec/ }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
-    expect((await screen.findByRole('status')).textContent).toBe('This member added.');
+    expect((await screen.findByText('This member added.')).getAttribute('role')).toBe('status');
+    // FIND-MEMBER: ready for the next one.
+    expect(document.activeElement).toBe(screen.getByLabelText('Member with no family yet'));
+  });
+
+  it('FIND-MEMBER: a solo member is paired with someone found by typing: the same kind, not already their buddy', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adminMembers.pairBuddies).mockResolvedValue(undefined as never);
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [], unassigned: [], solo: [{ userId: 's1', firstName: 'Hauwa', gender: 'sister' }] });
+    const row = (user_id: string, first_name: string, gender: string, extra = {}) => ({ user_id, first_name, gender, membership_status: 'active', family_id: 'f', family_name: 'Noor', ...extra });
+    view.queryClient.setQueryData(adminMembers.adminMembersKey(TEST_SPACE.id), [
+      row('s1', 'Hauwa', 'sister', { family_id: null, family_name: null, solo: true, buddy_id: 'o', buddy_name: 'Halwa' }), row('o', 'Halwa', 'sister'),
+      row('a', 'Hafsa', 'sister', { buddy_id: 'b', buddy_name: 'Hana' }), row('b', 'Hana', 'sister', { buddy_id: 'a', buddy_name: 'Hafsa', membership_status: 'left' }),
+      row('c', 'Hamza', 'brother'), row('d', 'Hadiza', 'sister', { family_id: null, family_name: null }), row('e', 'Habiba', 'sister'),
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Change buddy' }));
+    await user.type(screen.getByLabelText('Find a buddy for Hauwa'), 'ha');
+    const found = within(screen.getByRole('list', { name: 'Members found' })).getAllByRole('button');
+    expect(found.map((b) => b.textContent)).toEqual(['Hafsa · Noor (buddy: Hana)', 'Habiba · Noor (no buddy)']);
+    await user.click(found[0]!);
+    expect(within(screen.getByRole('group', { name: 'Buddy for Hauwa' })).getByText('Hafsa · Noor (buddy: Hana)')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Pair' }));
+    await waitFor(() => expect(adminMembers.pairBuddies).toHaveBeenCalledWith(TEST_SPACE.id, 's1', 'a', ['o', 'b']));
+  });
+
+  it('FIND-MEMBER: placing several: who is ticked stays ticked and in sight while another is searched for', async () => {
+    const user = userEvent.setup();
+    const many: FamilyMember[] = ['Aisha', 'Bilal', 'Hafsa', 'Maryam', 'Khalid', 'Zainab', 'Yusuf', 'Umar', 'Safiyyah'].map((firstName, i) => ({ userId: `m${i}`, firstName, gender: i % 2 ? 'brother' : 'sister', joinedAt: '2026-12-30T19:31:00Z' }));
+    night(many);
+    await user.click(await screen.findByRole('button', { name: 'Place them' }));
+    const listed = () => screen.getAllByRole('checkbox').map((box) => `${box.closest('label')!.querySelector('span')!.textContent}${(box as HTMLInputElement).checked ? ' ticked' : ''}`);
+    const box = screen.getByLabelText('Find a member');
+    await user.type(box, 'ais');
+    await user.click(screen.getByRole('checkbox', { name: /^Aisha/ }));
+    await user.clear(box);
+    await user.type(box, 'safi');
+    expect(listed()).toEqual(['Safiyyah', 'Aisha ticked']);
+    expect(screen.getByText('1 member found. Those you’ve ticked stay below.')).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /^Safiyyah/ }));
+    await user.clear(box);
+    await user.type(box, 'xyz');
+    expect(listed()).toEqual(['Aisha ticked', 'Safiyyah ticked']);
+    expect(screen.getByText(/^Nobody by that name in this list\./)).toBeTruthy();
+    await user.clear(box);
+    expect(listed()).toHaveLength(9);
+    await user.type(screen.getByLabelText('Its name'), 'Falah');
+    expect(screen.getByRole('button', { name: 'Place 2 members in Falah family' })).toBeTruthy();
   });
 
   /** What the database would hold after each call, so the page reloads what a real one would. */

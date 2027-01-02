@@ -20,7 +20,7 @@ import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
  * N-110: /dev/family/admin?shell is the laptop admin frame; ?three has a third family.
  * QA-1g: /dev/family?none, the owner with no family of her own.
  * SOLO: ?solo, a solo member with a buddy (&nobuddy: none yet); ?buddyout, a member of Ihsan whose buddy is solo. On
- * /dev/family/admin, ?solo lists two solo members, one paired with a member of Ihsan.
+ * /dev/family/admin, ?find has more members waiting for a family (FIND-MEMBER), and ?solo lists two solo members, one paired with a member of Ihsan.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -80,7 +80,10 @@ export function FamilyPreview() {
     qc.setQueryData(['families-admin', SPACE.id], {
       families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] },
         ...(new URLSearchParams(window.location.search).has('three') ? [{ id: 'fam-3', name: 'Falah', members: [{ userId: 'v1', firstName: 'Khadijah', gender: 'sister' as const }, { userId: 'v2', firstName: 'Umar', gender: 'brother' as const }], pairs: [] }] : [])],
-      unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null, joinedAt: '2026-12-20T09:00:00Z' }],
+      unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null, joinedAt: '2026-12-20T09:00:00Z' },
+        // FIND-MEMBER: ?find, enough made-up members waiting to look for one.
+        ...(ask.has('find') ? (['Zainab', 'Zaynab', 'Umar', 'Hafsa', 'Khalid', 'Maryam', 'Idris', 'Safiyyah', 'Musa', 'Ruqayyah'] as const)
+          .map((firstName, i) => ({ userId: `w${i}`, firstName, gender: ['Umar', 'Khalid', 'Idris', 'Musa'].includes(firstName) ? 'brother' as const : 'sister' as const, joinedAt: '2026-12-28T09:00:00Z' })) : [])],
       solo: solo ? [{ userId: 's1', firstName: 'Sulaiman', gender: 'brother' }, { userId: 's2', firstName: 'Hauwa', gender: 'sister' }] : [],
     });
     if (solo) {

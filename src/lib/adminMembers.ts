@@ -71,10 +71,21 @@ export function useAdminMembers(spaceId: string, enabled = true, numbers = false
   });
 }
 
-/** MEMBERS-FILTERS: joined in the last 14 days. */
-export const NEW_DAYS = 14;
+/**
+ * OLD-AND-NEW (Muheez, 1 January): the old app's members were moved here between 15 December and the morning of 26 December,
+ * so the day they "joined" is the day they were moved. None of them is new. The first sign-up here came after this.
+ */
+export const MOVE_ENDED = Date.parse('2026-12-26T09:00:00+01:00');
+/** Joined less than this many days ago, and not moved from the old app. */
+const joinedWithin = (joinedAt: string, days: number, now: number) => {
+  const joined = Date.parse(joinedAt);
+  return joined >= MOVE_ENDED && now - joined < days * 86_400_000;
+};
+/** MEMBERS-FILTERS: signed up here in the last 30 days, their first month. Everyone else who is active is "Existing". */
+export const NEW_DAYS = 30;
 export const isNew = (m: Pick<AdminMember, 'status' | 'joined_at'>, now = Date.now()) =>
-  m.status !== 'inactive' && now - Date.parse(m.joined_at) < NEW_DAYS * 86_400_000;
+  m.status !== 'inactive' && joinedWithin(m.joined_at, NEW_DAYS, now);
+export const isExisting = (m: Pick<AdminMember, 'status' | 'joined_at'>, now = Date.now()) => m.status !== 'inactive' && !isNew(m, now);
 /** MEMBERS-FILTERS: on a full pause today. */
 export const isPaused = (m: Pick<AdminMember, 'status' | 'paused_until'>) => m.status !== 'inactive' && Boolean(m.paused_until);
 /** MEMBERS-FILTERS: nothing to tick today (not someone still setting up, who has their own filter). */
@@ -189,7 +200,7 @@ export function statusChip(m: Pick<AdminMember, 'status' | 'quiet_days' | 'joine
       return { label: 'Inactive', tone: 'quiet' };
     default:
       // N-108: a first week has too few days to call it on track beside "0%".
-      return now - Date.parse(m.joined_at) < 7 * 86_400_000 ? { label: 'New', tone: 'quiet' } : { label: 'On track', tone: 'good' };
+      return joinedWithin(m.joined_at, 7, now) ? { label: 'New', tone: 'quiet' } : { label: 'On track', tone: 'good' };
   }
 }
 

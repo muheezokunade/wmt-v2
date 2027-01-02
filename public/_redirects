@@ -4,4 +4,23 @@
 /resources/  /how-it-works  301
 /muslim-accountability-community  /about  301
 /muslim-accountability-community/  /about  301
+# NEW-GUIDE (31 Dec): a phone still on the version before asks for the first videos; it gets the film that took their place.
+/howto/01-signing-in.mp4  /howto/02-join-and-sign-in.mp4  302
+/howto/01-signing-in.jpg  /howto/02-join-and-sign-in.jpg  302
+/howto/01-signing-in.vtt  /howto/02-join-and-sign-in.vtt  302
+/howto/02-today.mp4  /howto/07-your-day-on-today.mp4  302
+/howto/02-today.jpg  /howto/07-your-day-on-today.jpg  302
+/howto/02-today.vtt  /howto/07-your-day-on-today.vtt  302
+/howto/03-goals.mp4  /howto/11-set-a-goal-that-sticks.mp4  302
+/howto/03-goals.jpg  /howto/11-set-a-goal-that-sticks.jpg  302
+/howto/03-goals.vtt  /howto/11-set-a-goal-that-sticks.vtt  302
+/howto/04-missed-a-day.mp4  /howto/21-you-missed-a-day.mp4  302
+/howto/04-missed-a-day.jpg  /howto/21-you-missed-a-day.jpg  302
+/howto/04-missed-a-day.vtt  /howto/21-you-missed-a-day.vtt  302
+/howto/05-i-slept-off.mp4  /howto/23-i-slept-off.mp4  302
+/howto/05-i-slept-off.jpg  /howto/23-i-slept-off.jpg  302
+/howto/05-i-slept-off.vtt  /howto/23-i-slept-off.vtt  302
+/howto/06-buddy-family.mp4  /howto/16-your-family.mp4  302
+/howto/06-buddy-family.jpg  /howto/16-your-family.jpg  302
+/howto/06-buddy-family.vtt  /howto/16-your-family.vtt  302
 /*    /index.html   200

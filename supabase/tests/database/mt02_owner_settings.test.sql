@@ -3,6 +3,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(48);
+-- The restore test runs this on a copy of a live group too, where the switch may be on. Only then is "made switched off" skipped: a fresh database still
+-- checks it, because it has no people. Rolls back.
+select set_config('wmt.live_on', (exists (select 1 from public.profiles) and enabled)::text, true) from public.platform_flags where key = 'owner_settings';
 
 insert into auth.users (id, email) select ('02000000-0000-4000-8000-0000000000e' || n)::uuid, 'mt02-' || n || '@example.test' from generate_series(1, 4) n;
 insert into public.spaces (id, slug, name, charging) values
@@ -22,7 +25,9 @@ select set_config('wmt.test_now', '2027-03-10 11:00:00+00', true);
 update public.spaces set takes_donations = false where id = pg_temp.sp(1);   -- as create_space makes it
 
 -- Off, and owner only.
-select is((select enabled from public.platform_flags where key = 'owner_settings'), false, 'MT-02: it''s made switched off');
+select case when current_setting('wmt.live_on') = 'true' then skip('mt02_owner_settings: owner_settings has been switched on since it was made', 1) else
+  is((select enabled from public.platform_flags where key = 'owner_settings'), false, 'MT-02: it''s made switched off') end;
+update public.platform_flags set enabled = false where key = 'owner_settings';
 select pg_temp.act_as(1);
 select throws_ok($$ select public.owner_settings(pg_temp.sp(1)) $$, 'PT503', 'feature_paused', 'MT-02: and while it is, the owner can''t open it');
 select throws_ok($$ select pg_temp.save('{"daily_standard_pct": 70}') $$, 'PT503', 'feature_paused', 'MT-02: or save');

@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { LoadError, SubHeader, Tabs, TextButton } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useQuran, writeQuran } from '../../lib/quran';
+import { forAmiri, useQuranText } from '../../lib/quranFont';
 import { readerPage } from '../../lib/quranIndex';
 import { practicePortion, type PracticeRange } from '../../lib/quranMemorise';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
@@ -12,7 +13,6 @@ import { PageProblem } from './PageProblem';
 import { OFFLINE_PAGE, waitsOffline } from './offlinePage';
 import { PageTurn } from './PageTurn';
 import { LogRevision } from './Revision';
-import './Reader.module.css';
 import './quranFont.css';
 import s from './Memorise.module.css';
 
@@ -23,12 +23,15 @@ const dots = (word: string) => ({ width: Math.min(6, Math.max(1.5, word.replace(
 const wordsOf = (verse: MushafVerse) => verse.text.trim().split(/\s+/);
 
 /** N-63: one ayah in the list. What's hidden is dots the length of the words; tapping it shows it, and again hides it. */
-function PracticeAyah({ verse, byWord, shown, onToggle }: {
-  verse: MushafVerse; byWord: boolean; shown: ReadonlySet<string>; onToggle: (id: string) => void;
+function PracticeAyah({ verse, byWord, shown, preview, onToggle }: {
+  verse: MushafVerse; byWord: boolean; preview: boolean; shown: ReadonlySet<string>; onToggle: (id: string) => void;
 }) {
   const name = ayahName(verse.key);
   const words = wordsOf(verse);
   const open = shown.has(verse.key);
+  // A preview is always drawn by Amiri.
+  const drawnNow = useQuranText();
+  const drawn = preview ? forAmiri : drawnNow;
   return <li className={s.ayah} aria-label={name}>
     <span className={s.marker} aria-hidden="true">{mushafNumber(verse.key.split(':')[1]!)}</span>
     {byWord ? <div dir="rtl" className={s.words}>
@@ -37,12 +40,12 @@ function PracticeAyah({ verse, byWord, shown, onToggle }: {
         const visible = shown.has(id);
         return <button key={index} type="button" className={s.word} aria-pressed={visible} onClick={() => onToggle(id)}
           aria-label={visible ? undefined : 'Reveal word ' + (index + 1) + ' of ' + name}>
-          {visible ? <span className={s.arabic} lang="ar" translate="no">{word}</span> : <span className={s.hidden} style={dots(word)} />}
+          {visible ? <span className={s.arabic} lang="ar" translate="no">{drawn(word)}</span> : <span className={s.hidden} style={dots(word)} />}
         </button>;
       })}
     </div> : <button type="button" dir="rtl" className={s.line} aria-pressed={open} onClick={() => onToggle(verse.key)}
       aria-label={open ? undefined : 'Reveal ' + name}>
-      {open ? <span className={s.arabic} lang="ar" translate="no">{verse.text}</span>
+      {open ? <span className={s.arabic} lang="ar" translate="no">{drawn(verse.text)}</span>
         : words.map((word, index) => <span key={index} className={s.hidden} style={dots(word)} />)}
     </button>}
   </li>;
@@ -101,7 +104,8 @@ export function Memorise({ initialPage, range, backTo, after, load = readerConte
         {surahs.length > 1 && <h2 className={s.surah}>{surah}</h2>}
         <ol className={s.list}>
           {verses!.filter((verse) => surahName(verse.key) === surah).map((verse) =>
-            <PracticeAyah key={verse.key} verse={verse} byWord={byWord} shown={shown} onToggle={toggle} />)}
+            <PracticeAyah key={verse.key} verse={verse} byWord={byWord} shown={shown}
+              preview={source === 'preview'} onToggle={toggle} />)}
         </ol>
       </section>)}
       <PageTurn page={page} label="Practice pages" onNext={page < (range?.lastPage ?? 604) ? turn(page + 1) : null}

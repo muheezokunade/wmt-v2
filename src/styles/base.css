@@ -107,6 +107,19 @@ select {
 :root:root select { padding-right: 40px; }
 select:disabled { opacity: 0.4; }
 
+/* FIND-MEMBER: an iPhone draws a date or time box as its own kind of button, with a smallest width of its own, so it stood
+   out past its card. Drawn as a plain field it keeps to the width its screen gives it. Only iOS has -webkit-touch-callout;
+   :where() leaves every screen's own class in charge. An empty one would lose its height, so its line keeps one. */
+@supports (-webkit-touch-callout: none) {
+  :where(input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month']) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input::-webkit-date-and-time-value { min-height: 1.5em; }
+}
+
 /* M-08: one focus ring for every field, in every browser (the look's buttons and links have the same one). */
 :where(input, select, textarea):focus-visible {
   outline: 2px solid var(--ink);
