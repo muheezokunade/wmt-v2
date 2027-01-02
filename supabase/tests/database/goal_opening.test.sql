@@ -1,4 +1,4 @@
--- GOAL-WINDOW-OWNER (20270223034000, Muheez 2 January): the owner opens goal setting in the middle of a month. Made-up people,
+-- GOAL-WINDOW-OWNER (20270222997710, Muheez 2 January): the owner opens goal setting in the middle of a month. Made-up people,
 -- in Lagos.  1 the owner.  2 an admin.  3 changes a goal with a plan.  4 drops one.  5 a member it isn't opened for.  6 in Auckland.
 begin;
 create extension if not exists pgtap with schema extensions;

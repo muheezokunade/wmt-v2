@@ -1,4 +1,4 @@
--- GOAL-STEPS (20270223033000, Muheez 2 January; docs/design/goal-steps): an action for a number of days, one that follows another,
+-- GOAL-STEPS (20270222997700, Muheez 2 January; docs/design/goal-steps): an action for a number of days, one that follows another,
 -- and a target worked out from the actions. Made-up members; the group's people are in Lagos.
 --   1 saves plans.   2 a newcomer whose first counted day is later.   3 the month's end.   4 change requests.   5 an admin.
 begin;

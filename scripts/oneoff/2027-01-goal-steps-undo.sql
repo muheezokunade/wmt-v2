@@ -1,4 +1,4 @@
--- GOAL-STEPS undo (20270223033000), by itself. Staging first; production only with Muheez, and with VITE_GOAL_STEPS off.
+-- GOAL-STEPS undo (20270222997700), by itself. Staging first; production only with Muheez, and with VITE_GOAL_STEPS off.
 -- Kept: every goal, action, tick and date. Lost: that an action was for a number of days or follows another, its place in the list,
 -- and that a target is worked out (the number stays). An action that ends early stays ended, as one that was removed does.
 -- One that ends on the month's last day would be carried into the next month as an all-month one: the count below says how many.

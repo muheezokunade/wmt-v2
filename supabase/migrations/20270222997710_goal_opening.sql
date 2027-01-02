@@ -4,7 +4,7 @@
 -- today's list stays until tonight's close, and no day that has closed is touched.
 -- private.goal_window_open stays as it is, so planning the month and the carry run only at the month's end, as now. Only
 -- private.goal_change_starts and request_action_change read the new private.goal_open_now.
--- Undo: scripts/oneoff/2027-01-goal-opening-undo.sql, before 20270223033000's.
+-- Undo: scripts/oneoff/2027-01-goal-opening-undo.sql, before 20270222997700's.
 
 create table private.goal_openings (
   id uuid primary key default gen_random_uuid(),

@@ -1,4 +1,4 @@
--- GOAL-WINDOW-OWNER undo (20270223034000), by itself. Staging first; production only with Muheez. Run it before GOAL-STEPS' undo.
+-- GOAL-WINDOW-OWNER undo (20270222997710), by itself. Staging first; production only with Muheez. Run it before GOAL-STEPS' undo.
 -- Kept: every goal, action, tick and day, and what members changed while it was open. Lost: the list of openings (the audit log
 -- keeps who opened it and until when). A second run refuses ("found 0 times").
 begin;
