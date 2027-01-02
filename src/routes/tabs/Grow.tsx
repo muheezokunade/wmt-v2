@@ -4,15 +4,17 @@ import { TabHeader, Tabs } from '../../components/ui';
 import { Quran } from '../quran/Quran';
 import { Learn } from '../learn/Learn';
 import { MoneyWorkspace } from '../money/Money';
+import { useSpace } from '../../app/space';
+import { adhkaarOpen } from '../../lib/adhkaarOpen';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
 
 // ADHKAAR: off everywhere until VITE_ADHKAAR is "true". Switched off, a build has neither the tab nor the texts.
 const Adhkaar = import.meta.env.VITE_ADHKAAR === 'true' ? lazy(() => import('../adhkaar/AdhkaarTab')) : null;
 
-const SECTIONS = [
+const sections = (adhkaar: boolean) => [
   { id: 'quran', label: "Qur'an" },
-  ...(Adhkaar ? [{ id: 'adhkaar', label: 'Adhkaar' }] : []),
+  ...(adhkaar ? [{ id: 'adhkaar', label: 'Adhkaar' }] : []),
   { id: 'learn', label: 'Learn' },
   { id: 'money', label: 'Money' },
 ];
@@ -23,11 +25,13 @@ export function Component() {
   const myInitials = useMyInitials();
   const { section } = useParams();
   const navigate = useNavigate();
-  if (!SECTIONS.some((t) => t.id === section)) return <Navigate to="/grow/quran" replace />;
+  const adhkaar = adhkaarOpen(useSpace()) && Adhkaar !== null;
+  const tabs = sections(adhkaar);
+  if (!tabs.some((t) => t.id === section)) return <Navigate to="/grow/quran" replace />;
   return (
     <>
-      <TabHeader title="Grow" subline={Adhkaar ? "Qur'an, adhkaar, learning and money" : "Qur'an, learning and money"} unread={unread} initials={myInitials} />
-      <Tabs label="Grow sections" tabs={SECTIONS} value={section as string} onChange={(id) => navigate(`/grow/${id}`)} />
+      <TabHeader title="Grow" subline={adhkaar ? "Qur'an, adhkaar, learning and money" : "Qur'an, learning and money"} unread={unread} initials={myInitials} />
+      <Tabs label="Grow sections" tabs={tabs} value={section as string} onChange={(id) => navigate(`/grow/${id}`)} />
       {section === 'quran' && <Quran />}
       {Adhkaar && section === 'adhkaar' && <Suspense fallback={<div aria-busy="true" />}><Adhkaar /></Suspense>}
       {section === 'learn' && <Learn />}

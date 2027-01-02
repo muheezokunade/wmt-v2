@@ -168,6 +168,7 @@ jobs:
           MOTION_ON: ${{ vars.MOTION_ON }}
           MEDALS_ON: ${{ vars.MEDALS_ON }}
           FOCUS_NIGHT_OFF: ${{ vars.FOCUS_NIGHT_OFF }}
+          ADHKAAR_OFF: ${{ vars.ADHKAAR_OFF }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -195,6 +196,13 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$FOCUS_NIGHT_OFF" = "true" ]; then focus_night=false; else focus_night=true; fi
           echo "VITE_FOCUS_NIGHT=${focus_night}" >> "$GITHUB_ENV"
           echo "Focus night: ${focus_night}"
+          # ADHKAAR-OWNER (Muheez, 2 Jan 2027): Grow > Adhkaar for WMT's owner alone, until a person of knowledge has checked
+          # the texts. The repository variable ADHKAAR_OFF set to true turns it off in production. To open it to everybody
+          # once they're checked: VITE_ADHKAAR_OWNER_ONLY=false, and only the checked ones show.
+          if [ "$TARGET" = "production" ] && [ "$ADHKAAR_OFF" = "true" ]; then adhkaar=false; else adhkaar=true; fi
+          echo "VITE_ADHKAAR=${adhkaar}" >> "$GITHUB_ENV"
+          echo "VITE_ADHKAAR_OWNER_ONLY=true" >> "$GITHUB_ENV"
+          echo "Adhkaar, for the owner alone: ${adhkaar}"
           # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
           # GOOGLE_BUTTON_ON to true (after the real-phone test), and on one test preview only: the branch named in
           # GOOGLE_BUTTON_TEST_BRANCH, whose address is in Google's authorised origins. Every other preview keeps

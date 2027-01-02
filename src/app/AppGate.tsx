@@ -9,6 +9,7 @@ import { useTodayStart } from '../lib/todayStart';
 import { useProfile } from '../lib/you';
 import { Waiting } from '../routes/auth/Waiting';
 import { signedInHere } from '../lib/auth/storage';
+import { adhkaarOnThisPhone } from '../lib/adhkaarOpen';
 import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
@@ -35,7 +36,7 @@ const PausedSpace = quietLazy(() => import('../routes/spaces/PausedSpace').then(
 
 // ADHKAAR: everything it needs is on the phone, so it opens even while WMT can't, in place of what says so.
 const Alone = import.meta.env.VITE_ADHKAAR === 'true' ? quietLazy(() => import('../routes/adhkaar/AdhkaarScreen').then((m) => m.AdhkaarAlone), NoLine) : null;
-const cantOpen = (path: string, says: ReactNode) => (Alone && /^\/grow\/adhkaar(\/|$)/.test(path) && signedInHere() ? <Alone /> : says);
+const cantOpen = (path: string, says: ReactNode) => (Alone && /^\/grow\/adhkaar(\/|$)/.test(path) && signedInHere() && adhkaarOnThisPhone() ? <Alone /> : says);
 
 /** How long the app opens on a blank page before it says why: at once with no connection, after 4 seconds on a slow one. */
 const SAY_AFTER_MS = 4000;

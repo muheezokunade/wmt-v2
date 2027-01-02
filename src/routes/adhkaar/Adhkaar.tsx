@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, EmptyState, Hero, Row, skyEnd } from '../../components/ui';
 import { doneToday, entriesOf, isDone, placeIn, saidCount, setForNow, SET_NAME, type AdhkaarSet } from '../../lib/adhkaar';
+import { adhkaarOwnerOnly } from '../../lib/adhkaarOpen';
 import { useAdhkaarAyat } from '../../lib/adhkaarAyat';
 import type { readerContent } from '../../lib/quranReader';
 import { ayatIn } from './ayatIn';
@@ -20,10 +21,10 @@ const ICONS: Record<AdhkaarSet, ReactNode> = {
   everyday: <><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-5h4v5" /></>,
 };
 
-type Props = { user: string; base?: string; now?: Date; live?: boolean; load?: typeof readerContent };
+type Props = { user: string; base?: string; now?: Date; live?: boolean; load?: typeof readerContent; alone?: boolean };
 
 /** Grow › Adhkaar: the set for the time of day, then the others. */
-export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load }: Props) {
+export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load, alone = adhkaarOwnerOnly }: Props) {
   const go = useNavigate();
   const [now] = useState(() => at ?? new Date());
   // Asked for as the tab opens, so the ayat are on the phone before anyone needs them with no connection.
@@ -62,6 +63,7 @@ export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load }: P
               {...(set !== 'everyday' && doneToday(entriesOf(set, live), placeIn(user, set, now)) ? { tag: 'done' as const } : {})} onClick={() => go(`${base}/${set}`)} />
           ))}
         </section>
+        {alone && <p className={s.source}>Only you can see Adhkaar for now. A person of knowledge hasn’t checked these texts yet.</p>}
       </div>
     </div>
   );

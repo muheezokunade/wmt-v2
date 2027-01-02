@@ -1,4 +1,5 @@
 import texts from './adhkaarTexts.json';
+import { adhkaarOwnerOnly } from './adhkaarOpen';
 import { dayKey } from './dayKey';
 
 /**
@@ -24,8 +25,8 @@ export const SET_NAME: Record<AdhkaarSet, string> = {
 };
 export const isSet = (value: unknown): value is AdhkaarSet => typeof value === 'string' && Object.hasOwn(SET_NAME, value);
 
-/** On the live app a member sees only what has been checked. Previews and staging show everything, so it can be checked. */
-export const shown = (entries: Dhikr[], live = import.meta.env.VITE_WMT_BUILD === 'production') => (live ? entries.filter((entry) => entry.checked) : entries);
+/** On the live app a member sees only what has been checked; the owner, while it's theirs alone, sees everything. Previews and staging show everything, so it can be checked. */
+export const shown = (entries: Dhikr[], live = import.meta.env.VITE_WMT_BUILD === 'production' && !adhkaarOwnerOnly) => (live ? entries.filter((entry) => entry.checked) : entries);
 export const entriesOf = (set: AdhkaarSet, live?: boolean): Dhikr[] => shown((texts.sets.find((item) => item.id === set)?.entries ?? []) as Dhikr[], live);
 
 /** A source as members read it. The collection writes "HR. Muslim No. 2691" ("HR." is Indonesian for "narrated by"); "QS." is the ayah itself. "No." stays after a volume and page ("1/413 No. 653"), where it's needed. */
