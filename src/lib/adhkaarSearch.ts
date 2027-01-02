@@ -9,15 +9,15 @@ export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}|[\u0
 
 /** Words members use, and the collection's word for the same thing. Only for finding: nobody is shown these. */
 const SAME = [
-  ['dua', 'supplication', 'prayer'], ['wudu', 'wudhu', 'ablution'], ['masjid', 'mosque'], ['toilet', 'bathroom'], ['home', 'house'],
-  ['car', 'vehicle', 'bus'], ['iftar', 'fast'], ['shaytan', 'shaitan', 'satan'], ['food', 'eating', 'meal'], ['sick', 'health'],
-  ['journey', 'travel', 'traveling'], ['forgiveness', 'istighfar'], ['tawhid', 'tawheed', 'oneness'], ['bed', 'sleeping'], ['dress', 'clothes'], ['azan', 'adhan'],
+  ['dua', 'duas', 'supplication'], ['wake', 'waking', 'woke'], ['leave', 'leaving', 'exit'], ['rain', 'raining'], ['wudu', 'wudhu', 'ablution'], ['masjid', 'mosque'], ['toilet', 'bathroom'], ['home', 'house'],
+  ['car', 'vehicle', 'bus'], ['iftar', 'fast', 'fasting'], ['shaytan', 'shaitan', 'satan'], ['food', 'eating', 'meal'], ['sick', 'health'],
+  ['journey', 'travel', 'traveling', 'traveler', 'traveller'], ['forgiveness', 'istighfar'], ['tawhid', 'tawheed', 'oneness'], ['bed', 'sleeping'], ['dress', 'clothes'], ['azan', 'adhan'],
 ].map((words) => words.map(plain));
 const meant = (word: string) => [...new Set([word, ...(word.length > 4 && word.endsWith('ul') ? [word.slice(0, -2)] : []),
   ...SAME.filter((words) => words.some((w) => w === word || (word.length > 2 && w.startsWith(word)))).flat()])];
 
-/** Typed in between: "dua for travel" is about travel. */
-const SMALL = new Set(['a', 'an', 'the', 'for', 'of', 'to', 'in', 'on', 'my', 'when', 'before', 'after'].map(plain));
+/** Typed in between: "dua for travel" and "prayer for rain" are about travel and rain. By themselves they're looked for like any word. */
+const SMALL = new Set(['a', 'an', 'the', 'for', 'of', 'to', 'in', 'on', 'my', 'when', 'before', 'after', 'dua', 'duas', 'supplication', 'prayer'].map(plain));
 /** Every word typed has to be there; what has them all in its title comes first. The start of a word is enough. */
 export function findDuas(typed: string, live?: boolean): Dhikr[] {
   const every = plain(typed).split(' ').filter(Boolean);

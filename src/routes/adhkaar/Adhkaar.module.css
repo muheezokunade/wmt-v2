@@ -9,6 +9,8 @@
 .search input:focus-visible { outline: 2px solid var(--look-accent-text, var(--accent)); outline-offset: 2px; }
 .search button { position: absolute; inset-inline-end: 3px; inset-block: 0; margin-block: auto; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; cursor: pointer; }
 .found { margin: 0; font-size: var(--fs-small); color: var(--ink-muted); }
+/* Always there, as a screen reader may not say the first words of one that has just appeared. */
+.found:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 .hero { margin: 0; }
 .hero > section { padding-inline: 32px; }
 .lead { display: grid; gap: 10px; width: 100%; }
@@ -58,9 +60,9 @@
 .tally p { margin: 0; color: var(--ink-muted); }
 .tap {
   display: grid; place-content: center; width: min(260px, 100%); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: #fffdf9; box-shadow: inset 0 0 0 6px var(--look-accent-text, var(--accent)), var(--look-card-shadow, 0 0 #0000);
-  font: inherit; font-size: 5rem; font-weight: 300; line-height: 1; font-variant-numeric: lining-nums tabular-nums; color: var(--ink); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  font: inherit; font-size: min(5rem, 92px); font-weight: 300; line-height: 1; font-variant-numeric: lining-nums tabular-nums; color: var(--ink); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
-.tap[data-long] { font-size: 3.75rem; }
+.tap[data-long] { font-size: min(3.75rem, 68px); }
 .tap:active { transform: scale(.97); }
 
 .done { display: grid; align-content: center; gap: 16px; min-height: 80dvh; max-width: 560px; margin: 0 auto; padding: 24px var(--page-x); text-align: center; }

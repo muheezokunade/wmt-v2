@@ -88,6 +88,7 @@ it('ADHKAAR-SEARCH: a word finds a du’a in the list, and back is at what was f
   expect(screen.getByRole('status').textContent).toBe('Nothing found. Try one word, like “sleep” or “rain”.');
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
   expect(screen.getByRole('button', { name: 'Travel Supplication' })).toBeTruthy();
+  expect(router.state.location.state).toBeNull();
 });
 
 it('ADHKAAR-COUNTER: counts any dhikr, keeps the number, and starts again', async () => {

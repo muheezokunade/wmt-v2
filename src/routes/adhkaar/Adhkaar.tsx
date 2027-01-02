@@ -86,18 +86,20 @@ export function Everyday({ user, base, live }: { user: string; base: string; liv
     if (find) go('.', { replace: true, state: { find } });
     go(`${base}/everyday/one`, { state: find ? { dua, find } : { dua } });
   };
+  /** Out of this page's place in the history too, so it isn't back after the counter. */
+  const clear = () => { setTyped(''); if (state?.find) go('.', { replace: true, state: null }); box.current?.focus(); };
   return (
     <div className={s.body}>
       <div className={s.search} role="search">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500" /><path d="M16 16l4.500 4.500" /></svg>
         <input ref={box} type="search" aria-label="Search the du’as" placeholder="Search: sleep, travel, rain" value={typed} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
           onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-        {typed && <button type="button" aria-label="Clear" onClick={() => { setTyped(''); box.current?.focus(); }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
+        {typed && <button type="button" aria-label="Clear" onClick={clear}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
       </div>
       {!find && <section className={s.panel} aria-label="Counter">
         <Row leading={<Icon><circle cx="12" cy="12" r="8.500" /><path d="M12 8.500v7M8.500 12h7" /></Icon>} title="Counter" subline={counted ? `You’re at ${counted}` : 'Count any dhikr you say'} chevron onClick={() => go(`${base}/everyday/counter`)} />
       </section>}
-      <p className={s.found} role="status" hidden={!find}>{!find ? '' : found.length === 0 ? 'Nothing found. Try one word, like “sleep” or “rain”.' : `${found.length} found`}</p>
+      <p className={s.found} role="status">{!find ? '' : found.length === 0 ? 'Nothing found. Try one word, like “sleep” or “rain”.' : `${found.length} found`}</p>
       {found.length > 0 && <section className={`${s.panel} ${s.list}`} aria-label={SET_NAME.everyday}>
         {found.map((entry) => <Row key={entry.id} title={entry.title} onClick={() => see(entry.id)} />)}
       </section>}
