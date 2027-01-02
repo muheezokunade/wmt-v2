@@ -25,7 +25,7 @@
 .sub { margin: 6px 0 0; font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); text-wrap: pretty; }
 .q { display: block; margin: 26px 0 10px; font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; color: var(--ink); }
 .q small { font-size: var(--fs-meta); font-weight: 500; color: var(--ink-soft); }
-.body > .q:first-child { margin-top: 6px; }
+.body > .q:first-child, .rest > .q:first-child { margin-top: 0; }
 .ask { margin: 26px 0 10px; }
 .ask > div { flex-wrap: nowrap; align-items: center; }
 .ask .q { margin: 0; }
@@ -100,7 +100,7 @@ button.goal { cursor: pointer; }
 .empty { margin-top: 18px; padding: 22px 18px; border-radius: 20px; background: var(--card); box-shadow: var(--lift); font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); }
 .empty strong { display: block; margin-bottom: 4px; font-size: 1.0625rem; color: var(--ink); }
 .soft { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 18px; border: 0; border-radius: 18px; background: var(--shade); color: var(--ink); font: inherit; font-size: 1.0625rem; font-weight: 700; cursor: pointer; }
-.body > [data-add] { margin-top: 12px; font-size: 1.0625rem; font-weight: 700; }
+.rest > [data-add] { margin-top: 12px; font-size: 1.0625rem; font-weight: 700; }
 
 .cal { --c: var(--teal); container-type: inline-size; margin-top: 14px; padding: 16px 16px 20px; border-radius: 20px; background: var(--card); box-shadow: var(--lift); }
 .weeks { position: relative; height: 1.25rem; margin-bottom: 14px; font-size: var(--fs-small); line-height: 1.25rem; font-weight: 600; color: var(--ink-soft); }
@@ -126,6 +126,80 @@ button.goal { cursor: pointer; }
 .page[data-keys] .foot { padding-block: 10px; }
 .page[data-keys] .extra { display: none; }
 .page[data-keys] { --button-h: 48px; }
+
+/* GOAL-STEPS, more alive (Muheez, 2 Jan 2027: "make them pop more"). The head of a step is the real sky, and the page comes up
+   over its skyline. Each action wears an hour of that sky, the same one in its plan. */
+.page { --sun: #ffc93c; --sun-ink: #1c1a2b;
+  --h0: linear-gradient(112deg, #4f2579 0%, #a5325a 46%, #cf4a35 70%, #ffad5c 112%); --h1: linear-gradient(112deg, #0c3a7c 0%, #14609f 50%, #1b78b8 72%, #7fd6f2 112%);
+  --h2: linear-gradient(112deg, #6d2410 0%, #a8430a 50%, #c2560c 70%, #ffd05c 112%); --h3: linear-gradient(112deg, #17164f 0%, #3f2f97 52%, #6a4cc0 74%, #d79be8 112%);
+  --h4: linear-gradient(112deg, #053f3a 0%, #0a6456 52%, #12806c 74%, #8ce6c4 112%); }
+:is(.page, .page *)[data-colour='0'] { --hour: var(--h0); } :is(.page, .page *)[data-colour='1'] { --hour: var(--h1); } :is(.page, .page *)[data-colour='2'] { --hour: var(--h2); }
+:is(.page, .page *)[data-colour='3'] { --hour: var(--h3); } :is(.page, .page *)[data-colour='4'] { --hour: var(--h4); }
+
+.page:is([data-at], [data-colour]) { isolation: isolate; }
+.page:is([data-at], [data-colour]) .body { padding-top: 10px; }
+.page:is([data-at], [data-colour]) .top { position: relative; z-index: 1; }
+.head { position: relative; margin-inline: -20px; padding: 0 20px 20px; }
+.head h1 { margin: 0; max-width: 11ch; font-size: 2.5rem; line-height: 2.625rem; font-weight: 800; letter-spacing: -.035em; text-wrap: balance; }
+.head .sub { max-width: 31ch; margin-top: 10px; font-weight: 500; color: var(--ink); }
+/* The sky goes up behind Back and the steps. Its skyline stands at the foot, where the page comes up over the ground. */
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .page[data-at] .head { padding-bottom: 122px; }
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .page[data-at] .head::before {
+  content: ''; position: absolute; inset: calc(-84px - env(safe-area-inset-top, 0px)) 0 0; z-index: -1;
+  background: var(--sky-veil), var(--look-sky) center bottom -4.4rem / max(100%, 24.4rem) auto no-repeat var(--look-base);
+}
+:global(html[data-look='dawn']) .page { --sky-veil: linear-gradient(180deg, rgba(255, 250, 244, .24), rgba(255, 196, 150, .30) 58%, rgba(255, 140, 84, .34)); }
+:global(html[data-look='dusk']) .page { --sky-veil: linear-gradient(180deg, rgba(16, 12, 30, .40), rgba(16, 12, 30, .22) 58%, transparent 84%); }
+.page[data-colour] .head { padding-block: 0 52px; color: #fff; }
+.page[data-colour] .head h1 { max-width: none; font-size: 2.125rem; line-height: 2.375rem; }
+.page[data-colour] .head::before { content: ''; position: absolute; inset: calc(-84px - env(safe-area-inset-top, 0px)) 0 0; z-index: -1; background: var(--hour); }
+.page[data-colour] .head .strip { margin: 18px 0 0; }
+.page[data-colour] .head .strip i { height: 22px; }
+.page[data-colour] .back { color: #fff; }
+.page[data-colour] .rest { position: relative; margin: -26px -20px 0; padding: 24px 20px 0; border-radius: 28px 28px 0 0; background: var(--paper); }
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .head + .rest { position: relative; margin: -26px -20px 0; padding: 24px 20px 0; border-radius: 28px 28px 0 0; background: var(--paper); }
+.rest > :first-child { margin-top: 0; }
+.page[data-at] .steps li { color: color-mix(in srgb, var(--ink) 80%, transparent); }
+.page[data-at] .steps li[data-on] { color: var(--ink); }
+.page[data-at] .steps li::before { background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.page[data-at] .steps li[data-on]::before { background: var(--ink); }
+
+.page .foot > button:first-of-type:not(.soft, .link) { background: var(--sun); color: var(--sun-ink); font-weight: 800; }
+.page :global(#goal-title), .page :global(#action-title) { --field-fs: 1.5rem; min-height: 80px; padding: 23px 20px; border-radius: 24px; font-size: 1.5rem; line-height: 2rem; font-weight: 700; letter-spacing: -.015em; }
+
+.track { gap: 8px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.part { min-height: 88px; gap: 8px; border-radius: 22px; background: var(--card); box-shadow: var(--lift); }
+.part svg { width: 26px; height: 26px; }
+.part:nth-child(1) { --hour: var(--h4); --hue: var(--faith); } .part:nth-child(2) { --hour: linear-gradient(112deg, #37460a, #5a7000 60%, #a9c03c 118%); --hue: var(--health); }
+.part:nth-child(3) { --hour: var(--h1); --hue: var(--learning); } .part:nth-child(4) { --hour: var(--h3); --hue: var(--work); }
+.part svg { color: var(--hue); }
+:global(html[data-look='dusk']) .part svg { color: color-mix(in srgb, var(--hue) 45%, #fff); }
+.part:has(:checked) { background: var(--hour); color: #fff; }
+.page .part:has(:checked) svg { color: #fff; }
+
+.goal { padding: 0 0 6px; border-radius: 0; background: none; box-shadow: none; align-items: flex-end; }
+.goal strong { font-size: 1.5rem; line-height: 1.875rem; font-weight: 800; letter-spacing: -.02em; }
+
+.acts { gap: 12px; }
+.acts li[data-follows] { margin-top: -8px; }
+.acts li[data-follows] .act { border-start-start-radius: 10px; border-start-end-radius: 10px; }
+.acts li:has(+ [data-follows]) .act { border-end-start-radius: 10px; border-end-end-radius: 10px; }
+.act { padding: 18px 18px 18px; border-radius: 26px; }
+.act[data-colour] { background: var(--hour); color: #fff; }
+.act[data-colour] :is(small, .starts) { color: #fff; }
+.act[data-colour] > svg { color: #fff; }
+.act[data-colour] .n { background: rgba(255, 255, 255, .2); color: #fff; }
+.actName { font-size: 1.25rem; line-height: 1.625rem; font-weight: 800; letter-spacing: -.015em; }
+.strip { display: flex; gap: 3px; margin: 14px -32px 0 -44px; }
+.strip i { flex: 1; height: 16px; border-radius: 4px; background: rgba(255, 255, 255, .22); }
+.strip i[data-on] { background: var(--sun); }
+
+.cal { padding: 4px 0 8px; border-radius: 0; background: none; box-shadow: none; }
+.cal ol { gap: 20px; }
+.cal b { font-size: 1.125rem; line-height: 1.5rem; font-weight: 800; letter-spacing: -.01em; }
+.bar { height: 30px; border-radius: 10px; }
+.bar i { border-radius: 10px; }
+.bar[data-colour] i { background: var(--hour); }
 
 /* Saved: the sky, and tomorrow's page. */
 .done { position: relative; isolation: isolate; }

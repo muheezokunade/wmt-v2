@@ -217,14 +217,15 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
             {draft.actions.map((a, i) => {
               const days = plan.get(a.key)!.days;
               return (
-                <li key={a.key}>
-                  <button type="button" className={s.act} data-action={a.key} onClick={() => (a.id && (adding || isDone(a)) ? go('about', a.key) : open(a))}>
+                <li key={a.key} data-follows={(i > 0 && a.after === draft.actions[i - 1]!.key) || undefined}>
+                  <button type="button" className={s.act} data-colour={i % 5} data-action={a.key} onClick={() => (a.id && (adding || isDone(a)) ? go('about', a.key) : open(a))}>
                     <span className={s.n} aria-hidden="true">{i + 1}</span>
                     <span>
                       <span className={s.actName}>{a.title.trim() || 'New action'}{a.must && <> <Tag kind="must" /></>}</span>
                       <small>{whatWords(a)}{a.run === null ? ', all month' : `, for ${daysWords(a.run)}`}</small>
                       {isDone(a) ? <span className={s.starts} data-done="">Ended · {spanWords(days)}</span> : a.began ? <span className={s.starts}>{a.run === null ? 'Started' : 'Until'} {dayWords(a.run === null ? days[0]! : days.at(-1)!)}</span>
                         : <span className={s.starts} data-none={!days.length || undefined}>{a.after ? `Starts after “${names.get(a.after)}”` : `Starts ${lower(firstWords(span.first, span.today))}`}{'\u00a0· '}{days.length ? dayWords(days[0]!) : 'no\u00a0days\u00a0left'}</span>}
+                      <Strip days={days} month={draft.month} end={span.end} />
                     </span>
                     <ChevronIcon size={18} />
                   </button>
@@ -286,6 +287,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
     const done = (actions: StepAction[]) => { update(closeAction(draft, a.key, actions)); back('actions'); };
     return (
       <Screen {...frame} title={old ? 'Change this action' : draft.actions.length ? 'Next action' : 'First action'} onBack={() => back('actions')}
+        colour={(old ? draft.actions.findIndex((x) => x.key === a.key) : draft.actions.length) % 5} days={<Strip days={days} month={draft.month} end={span.end} />}
         foot={<Button block onClick={() => { const found = actionMissing(a, days, draft.planned, draft.month); if (found) setMissing(cut && !days.length ? { say: cutWords(cut, draft.month), field: '[name="start"]:checked' } : found); else done(all); }}>{old ? 'Save action' : 'Add action'}</Button>}>
         <label className={s.q} htmlFor="action-title">What will you do?</label>
         <GrowingText id="action-title" className={s.input} rows={1} maxLength={120} placeholder={draft.actions.length ? 'Build the prototype' : 'Market research'} value={a.title}
@@ -375,28 +377,35 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
 }
 
 const PlainAdd = ({ block, ...more }: ComponentProps<'button'> & { block?: boolean }) => <button type="button" className={block ? s.soft : undefined} {...more} />;
+/** The month's days in a row, and this action's among them. The dates are in words beside it. */
+function Strip({ days, month, end }: { days: string[]; month: string; end: string }) {
+  const its = new Set(days);
+  return <span className={s.strip} aria-hidden="true">{Array.from({ length: daysBetween(month, end) + 1 }, (_, i) => <i key={i} data-on={its.has(addDays(month, i)) || undefined} />)}</span>;
+}
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 type Frame = { page: React.Ref<HTMLDivElement>; body: React.Ref<HTMLDivElement>; heading: React.Ref<HTMLHeadingElement>; bar: React.Ref<HTMLDivElement>; missing: Missing | null };
-function Screen({ page, body, heading, bar, missing, at, title, sub, onBack, foot, children }: Frame & {
+function Screen({ page, body, heading, bar, missing, at, colour, days, title, sub, onBack, foot, children }: Frame & {
   /** Which of the three steps, from 0. Without it, a page of its own with its name beside Back. */
-  at?: number; title: string; sub?: string | undefined; onBack: () => void; foot: ReactNode; children: ReactNode;
+  at?: number;
+  /** An action's own page wears its colour, with its days in the month as they're chosen. */
+  colour?: number; days?: ReactNode; title: string; sub?: string | undefined; onBack: () => void; foot: ReactNode; children: ReactNode;
 }) {
   const name = <h1 ref={heading} tabIndex={-1}>{title}</h1>;
   return (
-    <div ref={page} className={s.page}>
+    <div ref={page} className={s.page} data-at={at} data-colour={colour}>
       <header className={s.top}>
         {/* A new button on each page (`key`), so a quick second tap does nothing on the next one (lib/secondTap.ts). */}
         <button key={title} type="button" className={s.back} aria-label="Back" onClick={onBack}><BackIcon /></button>
-        {at === undefined ? name : (
+        {at === undefined ? (colour === undefined && name) : (
           <ol className={s.steps} aria-label="Steps">
             {STEPS.map((step, i) => <li key={step} data-on={i <= at || undefined} aria-current={i === at ? 'step' : undefined}>{step}{i < at && <span className={s.hidden}>, done</span>}</li>)}
           </ol>
         )}
       </header>
       <div ref={body} className={s.body}>
-        {at !== undefined && <>{name}{sub && <p className={s.sub}>{sub}</p>}</>}
-        {children}
+        {(at !== undefined || colour !== undefined) && <div className={s.head}>{name}{sub && <p className={s.sub}>{sub}</p>}{days}</div>}
+        <div className={s.rest}>{children}</div>
       </div>
       <div ref={bar} className={s.foot} data-save-bar="" hidden={!foot && !missing}>
         {missing && <p className={s.missing} role="alert">{missing.say}</p>}
