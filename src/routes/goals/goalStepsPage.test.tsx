@@ -265,6 +265,25 @@ describe('goal setting opened by the owner, mid-month', () => {
     expect(sent('save_goal')[0]!.p.actions.map((a) => [a.id, a.for_days])).toEqual([['t1', 5], ['t2', 11], ['t3', 5]]);
   });
 
+  it('opened while they add an action: the page opens up, and what they wrote is there', async () => {
+    clock(12);
+    const view = visit('/goals/g1/edit', { [JAN]: [PLAN] });
+    await heading('Break it into actions');
+    expect(screen.getByText(/You can still add an action\./)).toBeTruthy();
+    press('Add the next action');
+    await heading('Next action');
+    type('What will you do?', 'Write it up');
+    act(() => { view.queryClient.setQueryData(['goal-opening', TEST_SPACE.id, TEST_USER.id], OPEN); });
+    await waitFor(() => expect(screen.getByLabelText<HTMLTextAreaElement>('What will you do?').value).toBe('Write it up'));
+    press('Add action');
+    await heading('Break it into actions');
+    expect(screen.getByText(/^Goal setting is open until/)).toBeTruthy();
+    press('Next: see my plan');
+    press('Save my changes');
+    await waitFor(() => expect(sent('save_goal')).toHaveLength(1));
+    expect(sent('save_goal')[0]!.p.actions.map((a) => a.title)).toEqual(['Research', 'Build', 'Test', 'Write it up']);
+  });
+
   it('closed while they write: the page keeps what they wrote, and a refusal says so', async () => {
     const view = await open();
     await longer();

@@ -123,13 +123,15 @@ function SavedGoal({ goal, opening }: { goal: Goal; opening: GoalOpening | null 
   const change = goalChange(now, goal.month, goal, opened);
   // Once it has opened to change, it stays so until they leave: closed meanwhile, the database refuses, and what they wrote is here.
   const [editing, setEditing] = useState(change.allowed);
-  if (change.allowed && !editing) setEditing(true);
   const win = goalWindow(now);
   const addFrom = change.allowed ? null : addStarts(now, goal.month);
   const keepAs = userId ? goalDraftKey(userId, space.id, goal.id) : null;
+  const readKept = () => { const found = keepAs ? keptGoalEdit(keepAs, goal) : null; return found && asSteps(found); };
+  const [kept, setKept] = useState(readKept);
+  // It opened while they were adding an action: the page opens up with what they've written so far.
+  if (change.allowed && !editing) { setEditing(true); setKept(readKept()); }
   // The goal as it is on the server when the page opens: read again later, it doesn't take away what they're writing.
   const [before] = useState(goal);
-  const [kept] = useState(() => { const before = keepAs ? keptGoalEdit(keepAs, goal) : null; return before && asSteps(before); });
   const start = useMemo(() => asSteps(before), [before]);
   // ADD-ACTION: outside the window what's set is shown as it's saved, and only what's new is theirs.
   const shown = (draft: StepsDraft): StepsDraft => (editing ? draft : { ...asSteps(goal), actions: [...asSteps(goal).actions, ...draft.actions.filter((a) => !a.id)], ...(draft.open && !draft.open.id ? { open: draft.open } : {}) });
