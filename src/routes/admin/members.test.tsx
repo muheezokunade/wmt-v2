@@ -165,7 +165,9 @@ describe('Admin members (A-02)', () => {
     await user.click(move);
     await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('h', 'f2', 'Closer time zone', false));
 
-    await user.selectOptions(within(detail).getByLabelText('Change buddy'), 'z');
+    await user.type(within(detail).getByLabelText('Change buddy'), 'zai');
+    await user.click(within(detail).getByRole('button', { name: /^Zainab/ }));
+    expect(within(detail).getByRole('group', { name: 'New buddy' }).textContent).toContain('Zainab');
     await user.click(within(detail).getByRole('button', { name: 'Pair' }));
     await waitFor(() => expect(families.setBuddyPair).toHaveBeenCalledWith('f1', 'h', 'z', 'buddy', []));
 
@@ -178,10 +180,13 @@ describe('Admin members (A-02)', () => {
     renderApp('/admin/members', asAdmin);
     await user.click(await screen.findByRole('button', { name: /Halimah/ }));
     const detail = screen.getByRole('region', { name: 'Halimah' });
-    const mentor = within(detail).getByLabelText('Mentor') as HTMLSelectElement;
-    await user.selectOptions(mentor, mentor.options[1]!.value);
-    await user.click(within(detail).getByRole('button', { name: 'Start a support plan' }));
-    await waitFor(() => expect(adminMembers.startSupportPlan).toHaveBeenCalledWith(TEST_SPACE.id, 'h', mentor.options[1]!.value));
+    const start = () => within(detail).getByRole('button', { name: 'Start a support plan' }) as HTMLButtonElement;
+    expect(start().disabled).toBe(false); // a plan can start with no mentor
+    await user.type(within(detail).getByLabelText('Mentor'), 'zai');
+    expect(start().disabled).toBe(true); // typed and not chosen: not "no mentor" by mistake
+    await user.click(within(detail).getByRole('button', { name: /^Zainab/ }));
+    await user.click(start());
+    await waitFor(() => expect(adminMembers.startSupportPlan).toHaveBeenCalledWith(TEST_SPACE.id, 'h', 'z'));
   });
 
   it('shows an active support plan and ends it (D-06)', async () => {

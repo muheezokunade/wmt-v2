@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Sheet } from '../../components/ui';
 import { adminName as nameOf, buddyOf, familyTitle, pairsEnded, type Family, type FamilyMember } from '../../lib/families';
+import { MemberFinder } from './MemberFinder';
 import s from './Admin.module.css';
 
 type Kind = 'buddy' | 'support';
@@ -19,6 +20,7 @@ export function AddMemberSheet({ family, unassigned, busy, onAdd, onClose }: {
   const [who, setWho] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
+  const people = unassigned.map((m) => ({ id: m.userId, name: nameOf(m), label: () => option(m) }));
   const full = family.members.length >= 10;
   const none = full ? `${familyTitle(family.name)} is full.` : unassigned.length === 0 ? 'Every member already has a family.' : null;
 
@@ -37,11 +39,8 @@ export function AddMemberSheet({ family, unassigned, busy, onAdd, onClose }: {
       {added && <p role="status">{added} added.</p>}
       {none ? <p>{none}</p> : (
         <div className={s.form}>
-          <label htmlFor="add-who">Member with no family yet</label>
-          <select id="add-who" className={s.select} value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">Choose a member</option>
-            {unassigned.map((m) => <option key={m.userId} value={m.userId}>{option(m)}</option>)}
-          </select>
+          <MemberFinder id="add-who" label="Member with no family yet" people={people} chosen={people.find((p) => p.id === who)} browse refocus={added !== null}
+            onChoose={setWho} />
           {/* SOLO: no question here, so a buddy is kept (add_family_member), wherever they are. */}
           <p className={s.muted}>Anyone with a buddy keeps them.</p>
           <Button disabled={busy || !who} onClick={() => void add()}>Add</Button>

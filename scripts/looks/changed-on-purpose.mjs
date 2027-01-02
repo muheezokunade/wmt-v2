@@ -387,6 +387,13 @@ AGREED.push(
     admin: ['Members', 'Members, one open', 'Members, long name open', 'Members, no match'], // states/admin.mjs
   },
 );
+AGREED.push(
+  { // FIND-MEMBER (Muheez, 1 January): a member's page finds a buddy and a mentor by a few letters, not in one long list.
+    pr: 1117, states: [],
+    pages: ['admin-member-open'], // check.mjs
+    admin: ['Members, one open', 'Members, long name open'], // states/admin.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

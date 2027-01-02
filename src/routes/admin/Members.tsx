@@ -14,7 +14,6 @@ import {
   supportPlanKey,
   useSupportPlan,
   moveFamilyMember,
-  memberOption,
   pairBuddies,
   setMemberSolo,
   setPardonReviewer,
@@ -52,6 +51,8 @@ import { MemberRole } from "./MemberRole";
 import { MemberFee } from "./MemberFee";
 import { MemberPosts } from "./MemberPosts";
 import { MemberWhatsapp } from "./MemberWhatsapp";
+import { toFind } from '../../lib/findMembers';
+import { MemberFinder } from './MemberFinder';
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -336,9 +337,11 @@ function SupportPlanSection({ member: m, everyone, spaceId }: { member: AdminMem
   const queryClient = useQueryClient();
   const plan = useSupportPlan(spaceId, m.user_id);
   const [mentor, setMentor] = useState("");
+  // FIND-MEMBER: letters typed and nobody chosen, so a plan isn't started with no mentor by mistake.
+  const [typing, setTyping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const mentors = everyone.filter((x) => x.user_id !== m.user_id && x.membership_status === "active");
+  const mentors = everyone.filter((x) => x.user_id !== m.user_id && x.membership_status === "active").map((x) => toFind(x, everyone));
   async function act(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
@@ -371,15 +374,10 @@ function SupportPlanSection({ member: m, everyone, spaceId }: { member: AdminMem
         </>
       ) : (
         <>
-          <label className={s.label} htmlFor={`mentor-${m.user_id}`}>Mentor</label>
-          <select id={`mentor-${m.user_id}`} className={s.select} value={mentor} onChange={(e) => setMentor(e.target.value)}>
-            <option value="">No mentor</option>
-            {mentors.map((x) => (
-              <option key={x.user_id} value={x.user_id}>{x.first_name ?? "No name yet"}</option>
-            ))}
-          </select>
+          <MemberFinder id={`mentor-${m.user_id}`} label="Mentor" chosenLabel="Mentor" people={mentors} chosen={mentors.find((x) => x.id === mentor)}
+            hint="You can leave this empty and start with no mentor." onChoose={setMentor} onTyped={setTyping} />
           <div style={{ marginTop: 8 }}>
-            <Button variant="secondary" disabled={busy} onClick={() => void act(() => startSupportPlan(spaceId, m.user_id, mentor || null))}>
+            <Button variant="secondary" disabled={busy || typing} onClick={() => void act(() => startSupportPlan(spaceId, m.user_id, mentor || null))}>
               Start a support plan
             </Button>
           </div>
@@ -433,9 +431,9 @@ function MemberDetail({
   const buddyOptions = everyone
     .filter((x) => x.user_id !== m.user_id && x.membership_status === "active" && x.gender && x.gender === m.gender
       && x.user_id !== m.buddy_id && (x.family_id !== null || x.solo))
-    .map((x) => ({ userId: x.user_id, firstName: x.first_name, familyId: x.family_id, label: memberOption(x, everyone) }))
-    .sort((a, b) => Number(a.familyId !== m.family_id || !m.family_id) - Number(b.familyId !== m.family_id || !m.family_id)
-      || Number(Boolean(buddyOf.get(a.userId))) - Number(Boolean(buddyOf.get(b.userId))));
+    .sort((a, b) => Number(a.family_id !== m.family_id || !m.family_id) - Number(b.family_id !== m.family_id || !m.family_id)
+      || Number(Boolean(buddyOf.get(a.user_id))) - Number(Boolean(buddyOf.get(b.user_id))))
+    .map((x) => toFind(x, everyone, buddyOf.get(x.user_id) ? ` (buddy: ${buddyOf.get(x.user_id)})` : " (no buddy)"));
   const belt = beltFor(m.xp).belt;
   const active = m.membership_status === "active";
 
@@ -621,28 +619,16 @@ function MemberDetail({
 
           {active && (family || m.solo) && (
             <>
-              <label className={s.label} htmlFor="buddy">
-                Change buddy
-              </label>
-              <div className={s.inline}>
-                <select
-                  id="buddy"
-                  className={s.select}
-                  value={buddy}
-                  onChange={(e) => setBuddy(e.target.value)}
-                >
-                  <option value="">
-                    {buddyOptions.length
-                      ? `Choose a ${m.gender ?? "member"}`
-                      : `No other ${m.gender ?? "member"}`}
-                  </option>
-                  {buddyOptions.map((x) => (
-                    <option key={x.userId} value={x.userId}>
-                      {x.label}
-                      {buddyOf.get(x.userId) ? ` (buddy: ${buddyOf.get(x.userId)})` : " (no buddy)"}
-                    </option>
-                  ))}
-                </select>
+              {buddyOptions.length > 0 ? (
+                <MemberFinder id="buddy" label="Change buddy" chosenLabel="New buddy" people={buddyOptions} chosen={buddyOptions.find((x) => x.id === buddy)} browse
+                  onChoose={setBuddy} />
+              ) : (
+                <>
+                  <p className={s.label}>Change buddy</p>
+                  <p className={s.muted}>No other {m.gender ?? "member"}</p>
+                </>
+              )}
+              <div style={{ marginTop: 8 }}>
                 <Button
                   variant="secondary"
                   disabled={busy || !buddy}
