@@ -14,6 +14,7 @@
 --   20270222899000_end_pause.sql
 --   20270222940000_fee_deadline.sql
 --   20270222997500_prayers_apart.sql
+--   20270222997597_solah_perfect.sql
 
 CREATE OR REPLACE FUNCTION private.queue_due_notifications()
  RETURNS integer
@@ -76,7 +77,8 @@ begin
       -- ticking is paused, when both stay as they are.
       v_pa_kind := null; v_merge := false;
       if v_local::time >= time '05:30' and v_local::time < time '09:00' and private.prayers_apart_on(m.space_id, v_day) then
-        if private.prayers_apart_before(m.space_id, m.user_id, v_tz) then
+        if (select s.prayers_compulsory from public.space_settings s where s.space_id = m.space_id)   -- SOLAH-PERFECT: it says "Tick all five"
+           and private.prayers_apart_before(m.space_id, m.user_id, v_tz) then
           if (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
             v_pa_kind := 'start';
           elsif v_day <= (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) + 90

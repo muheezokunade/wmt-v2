@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222997500_prayers_apart.sql
+--   20270222997597_solah_perfect.sql
 
 CREATE OR REPLACE FUNCTION private.prayers_apart_judge(p_space uuid, p_user uuid, p_day date, p_blocked boolean)
  RETURNS TABLE(status text, total integer, done integer, pct integer, must_missed boolean, due integer, prayers_done integer, prayers_left text[], compulsory boolean)
@@ -32,7 +33,7 @@ begin
       when c.due > 0 then 'no_tasks'                               -- the first day, nothing ticked (FIRST-PRAYERS)
       when c.excused then 'perfect'                                -- excused, nothing of her own: the same row as all five
       else 'no_tasks' end
-    when c.own_done = c.own_total and (c.prayers_done = c.due or c.first_day) then 'perfect'   -- FIRST-PRAYERS: as before
+    when c.own_done = c.own_total and (c.prayers_done = c.due or not c.compulsory) then 'perfect'   -- SOLAH-PERFECT (the first day too)
     when c.own_done * 100 >= v_std * c.own_total then 'met'
     else 'missed'
   end;
