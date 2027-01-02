@@ -2,7 +2,7 @@ import { matchPath, Navigate, useLocation, useParams } from 'react-router-dom';
 import { SubHeader } from '../../components/ui';
 import { isSet, SET_NAME } from '../../lib/adhkaar';
 import { useSpace } from '../../app/space';
-import { adhkaarOpen } from '../../lib/adhkaarOpen';
+import { useAdhkaarOpen } from '../../lib/adhkaarPeople';
 import { useAuth } from '../../lib/auth';
 import { savedUserId } from '../../lib/auth/storage';
 import { Adhkaar, Everyday } from './Adhkaar';
@@ -22,7 +22,9 @@ function AdhkaarScreen({ user, set, one }: { user: string; set: string | undefin
 export function Component() {
   const user = useAuth().user?.id;
   const { set, one } = useParams();
-  if (!adhkaarOpen(useSpace())) return <Navigate to="/grow/quran" replace />;
+  const open = useAdhkaarOpen(useSpace());
+  if (open === null) return <div aria-busy="true" />;
+  if (!open) return <Navigate to="/grow/quran" replace />;
   return user ? <AdhkaarScreen user={user} set={set} one={Boolean(one)} /> : null;
 }
 
