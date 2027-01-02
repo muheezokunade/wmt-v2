@@ -32,6 +32,8 @@ insert into refs (ref) values
     ('ff7baa3710f9d2b081a2263a43a8e940');
 create temporary table keep (ref text primary key) on commit drop;
 -- KEEP: who replied, added once the owner has said.
+insert into keep (ref) values
+    ('453e868f2a85ed35aa8b00c05093365e'), ('4eae4cad1abb4d609612f0153f11ba9a');
 create temporary table done_now (user_id uuid primary key) on commit drop;
 do $$
 declare
