@@ -28,6 +28,11 @@ test('F-13: reads RPC arguments and table columns from app source, tests and sto
   assert.deepEqual(selectColumns('a, b:c, d(e, f), *, g::text, h->>i, count'), ['a', 'c', 'g', 'h']);
 });
 
+test('F-13: a select that depends on a switch counts the columns of both sides', () => {
+  const goals = readContract('src/lib').tables.filter((t) => t.name === 'goals' || t.name === 'tasks').flatMap((t) => t.columns.select);
+  for (const column of ['why', 'target_auto', 'effective_to', 'for_days']) assert.ok(goals.includes(column), column);
+});
+
 test('F-13: a schema that still serves the old app passes, extra optional arguments and new columns included', () => {
   const catalog = healthy();
   catalog.functions[0] = fn('join_space', ['p_code', 'p_source'], 1);

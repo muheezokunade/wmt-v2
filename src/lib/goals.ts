@@ -326,7 +326,8 @@ export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' |
 
 export type TaskRow = Omit<Action, 'versions'> & { id: string; goal_id: string; series_id: string; effective_from: string; effective_to: string | null; step?: number | null };
 
-/** GOAL-STEPS: the plan is read only with the switch on, as the switch and its columns go live together. */
+/** GOAL-STEPS: the plan is read only with the switch on, as the switch and its columns go live together. Each list is
+ *  plain text, so the old-app check (scripts/schema-compat) can read it. */
 const PLANS = import.meta.env.VITE_GOAL_STEPS === 'true';
 
 export const goalsKey = (spaceId: string, userId: string, month: string) => ['goals', spaceId, userId, month] as const;
@@ -336,7 +337,9 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   const db = supabase();
   const { data: goals, error } = await db
     .from('goals')
-    .select(`id, month, pillar, title, why, target_value, target_unit, position, dropped_from, kept_from${PLANS ? ', target_auto' : ''}`)
+    .select(PLANS
+      ? 'id, month, pillar, title, why, target_value, target_unit, position, dropped_from, kept_from, target_auto'
+      : 'id, month, pillar, title, why, target_value, target_unit, position, dropped_from, kept_from')
     .eq('space_id', spaceId)
     .eq('owner_id', userId)
     .eq('month', month)
@@ -346,7 +349,9 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   if (!goals?.length) return [];
   const { data: tasks, error: taskError } = await db
     .from('tasks')
-    .select(`id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to${PLANS ? ', for_days, after_series, step' : ''}`)
+    .select(PLANS
+      ? 'id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to, for_days, after_series, step'
+      : 'id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
     .in('goal_id', (goals as unknown as Array<{ id: string }>).map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;

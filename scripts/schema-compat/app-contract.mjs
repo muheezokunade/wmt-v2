@@ -28,6 +28,9 @@ export function sourceFiles(dir) {
 
 const text = (node) => (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : null);
 
+/** The plain text an argument can be: one, or both sides of `switch ? 'a, b' : 'a'`. */
+const texts = (node) => (node && ts.isConditionalExpression(node) ? [...texts(node.whenTrue), ...texts(node.whenFalse)] : [text(node)].filter(Boolean));
+
 /** Property names of an object literal; `open` is true when a spread or computed name hides some. */
 function keys(node) {
   if (!node || !ts.isObjectLiteralExpression(node)) return { names: [], open: true };
@@ -91,7 +94,7 @@ export function readContract(root) {
             const m = call.parent.name.text;
             const next = call.parent.parent;
             const arg = next.arguments[0];
-            if (m === 'select' && text(arg)) use.columns.select.push(...selectColumns(text(arg)));
+            if (m === 'select') use.columns.select.push(...texts(arg).flatMap(selectColumns));
             else if (FILTERS.has(m) && text(arg) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(text(arg))) use.columns.select.push(text(arg));
             else if (WRITES[m]) {
               const rows = arg && ts.isArrayLiteralExpression(arg) ? arg.elements : [arg];
