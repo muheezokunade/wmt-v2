@@ -25,6 +25,8 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
   { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
+  // FOCUS-NIGHT: the real screens with made-up progress (?friday on /dev/tonight/home). They show with VITE_FOCUS_NIGHT on.
+  { path: '/dev/tonight/:screen?', lazy: () => import('../routes/dev/TonightPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
