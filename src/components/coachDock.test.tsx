@@ -75,7 +75,7 @@ it('the button is on every page while the coach is open to them, and nowhere whi
 });
 
 it('it isn’t over a page’s own bar, a full screen or the admin pages', () => {
-  for (const page of ['/admin/members', '/welcome/2', '/today/close', '/today/missed/2026-12-27', '/today/item/1', '/you/grace/pause', '/goals/new', '/goals/abc/edit', '/goals/abc/change/1', '/grow/quran/read', '/grow/quran/focus', '/community/new', '/community/post/1', '/community/family']) { show(open, page); expect(button(), page).toBeNull(); cleanup(); }
+  for (const page of ['/admin/members', '/welcome/2', '/today/close', '/today/missed/2026-12-27', '/today/item/1', '/you/grace/pause', '/goals/new', '/goals/abc/edit', '/goals/abc/change/1', '/grow/quran/read', '/grow/quran/focus', '/grow/quran/tonight/sajdah', '/grow/adhkaar/morning', '/grow/adhkaar/everyday/one', '/community/new', '/community/post/1', '/community/family']) { show(open, page); expect(button(), page).toBeNull(); cleanup(); }
 });
 
 it('a phone: it opens over the page, and the phone’s Back button closes it', async () => {

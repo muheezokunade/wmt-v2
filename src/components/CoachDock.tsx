@@ -18,8 +18,8 @@ function NotYet({ failed, again, onClose }: Late & { onClose: () => void }) {
   return <div className={s.late} role="alert"><p>We couldn’t open the coach. Check your connection.</p><div><Again again={again} /><Button variant="secondary" onClick={onClose}>Close</Button></div></div>;
 }
 
-/** Where they're filling something in, reading Qur'an or running the group: a page's own bar or main button is at the foot there. */
-const NOT_HERE = /^\/(?:admin|welcome|today\/.+|goals\/(?:new|wrapped|[^/]+\/(?:edit|change))|grow\/quran\/(?:read|focus|memorise|revision|check)|community\/(?:new|post|family|moderation)|you\/(?:delete|grace\/.+))(?:\/|$)/;
+/** Where they're filling something in, reading Qur'an or adhkaar, or running the group: a page's own bar or main button is at the foot there. */
+const NOT_HERE = /^\/(?:admin|welcome|today\/.+|goals\/(?:new|wrapped|[^/]+\/(?:edit|change))|grow\/quran\/(?:read|focus|memorise|revision|check|tonight\/.+)|grow\/adhkaar\/(?!everyday\/?$).+|community\/(?:new|post|family|moderation)|you\/(?:delete|grace\/.+))(?:\/|$)/;
 
 const MET = 'wmt.coach.met';
 const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
