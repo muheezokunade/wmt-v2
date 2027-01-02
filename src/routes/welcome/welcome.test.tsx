@@ -49,7 +49,7 @@ const PROFILE: you.Profile = {
 
 const RULES: onb.SpaceRules = {
   standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,
-  pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true,
+  pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true, prayersMust: true,
 };
 
 function open(path: string, progress: onb.Onboarding | null, profile: you.Profile = PROFILE, consent: onb.FamilyConsent = { perSpace: true, at: null }) {
@@ -284,6 +284,12 @@ describe('First 10 days (D-11)', () => {
     expect(screen.queryByText('Under 80%? That’s a missed day.')).toBeNull();
     act(() => after.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), { ...RULES, standard: 70, lockTime: '22:30:00' }));
     expect(await screen.findByText('All five prayers and 70% of your actions by 10:30pm? You’re good.')).toBeTruthy();
+    // SOLAH-WORDS: with the group's setting off.
+    act(() => after.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), { ...RULES, prayersMust: false }));
+    expect(await screen.findByText('80% of your actions by 11pm? You’re good.')).toBeTruthy();
+    expect(screen.getByText('Under 80%? That’s a missed day.')).toBeTruthy();
+    expect(screen.getByText(/^Tick your five prayers too, after you pray each one\. .*leaving one unticked doesn’t make the day missed\./)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/all five|a prayer left/i);
     vi.useRealTimers();
   });
 

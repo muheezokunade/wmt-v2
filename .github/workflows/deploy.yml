@@ -169,6 +169,7 @@ jobs:
           MEDALS_ON: ${{ vars.MEDALS_ON }}
           FOCUS_NIGHT_OFF: ${{ vars.FOCUS_NIGHT_OFF }}
           ADHKAAR_OFF: ${{ vars.ADHKAAR_OFF }}
+          GOAL_STEPS_OFF: ${{ vars.GOAL_STEPS_OFF }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -203,6 +204,11 @@ jobs:
           echo "VITE_ADHKAAR=${adhkaar}" >> "$GITHUB_ENV"
           echo "VITE_ADHKAAR_OWNER_ONLY=true" >> "$GITHUB_ENV"
           echo "Adhkaar, for the owner alone: ${adhkaar}"
+          # GOAL-STEPS (Muheez, 2 Jan 2027): a goal is set in three steps. On, in previews and production. The repository
+          # variable GOAL_STEPS_OFF set to true turns it off in production, and the one-page form is back.
+          if [ "$TARGET" = "production" ] && [ "$GOAL_STEPS_OFF" = "true" ]; then goal_steps=false; else goal_steps=true; fi
+          echo "VITE_GOAL_STEPS=${goal_steps}" >> "$GITHUB_ENV"
+          echo "Goal steps: ${goal_steps}"
           # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
           # GOOGLE_BUTTON_ON to true (after the real-phone test), and on one test preview only: the branch named in
           # GOOGLE_BUTTON_TEST_BRANCH, whose address is in Google's authorised origins. Every other preview keeps

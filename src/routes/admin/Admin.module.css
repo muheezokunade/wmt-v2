@@ -31,6 +31,17 @@
 .wide { max-width: 1200px; }
 .tiles { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 820px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* MISSED-TABS: Missed days has three. */
+.tilesThree > :last-child { grid-column: 1 / -1; }
+@media (min-width: 820px) { .tilesThree { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tilesThree > :last-child { grid-column: auto; } }
+.tabsRow { margin-top: 20px; max-width: 480px; }
+/* Rounded as the cards beside it, and at large text the tabs go under one another instead of over. */
+.tabsRow > [role='radiogroup'] { display: flex; flex-wrap: wrap; border-radius: var(--look-card-radius, 4px); }
+.tabsRow [role='radio'] { flex: 1 1 5.25rem; min-width: max-content; padding-inline: 4px; border-radius: calc(var(--look-card-radius, 7px) - 4px); }
+.tabsRow + .filters { margin-top: 12px; }
+.settled { margin-top: 16px; max-width: 760px; }
+.settledLine { font-size: 0.875rem; line-height: 1.25rem; }
+.settledWhen { display: block; }
 .tile { padding: 14px 16px; border: 1px solid var(--line); border-radius: 4px; }
 .tileLabel { font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
 .tileNum { margin-top: 4px; font-size: 2rem; line-height: 2.375rem; font-weight: 300; }
@@ -201,7 +212,7 @@
 @container (max-width: 899.98px) {
   .pages:not([data-open]) .detail { display: none; }
   .pages .lookList .itemOn { background: transparent; box-shadow: none; } /* nothing is open yet */
-  .pages[data-open] :is(.tiles, .undoRow, .filters, .summary, .lookList) { display: none; }
+  .pages[data-open] :is(.tiles, .undoRow, .tabsRow, .filters, .summary, .lookList) { display: none; }
 }
 .toList { margin: -10px 0 4px; }
 .toList > button { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; }

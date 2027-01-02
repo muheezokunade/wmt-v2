@@ -1,3 +1,4 @@
+import { openLine, openingStarts, useGoalOpening } from '../../lib/goalOpening';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
@@ -21,6 +22,7 @@ import {
   monthName,
   monthStart,
   nextMonthStart,
+  nothingCarries,
   PILLARS,
   useGoalProgress,
   useGoals,
@@ -164,6 +166,9 @@ function ThisMonth({
 }) {
   const left = daysLeftInMonth(today);
   const win = goalWindow(today);
+  // GOAL-WINDOW-OWNER: open in the middle of the month, for them.
+  const opening = useGoalOpening(spaceId, userId).data;
+  const opened = win.open ? null : openingStarts(opening, today, month);
   const themed = useThemed();
   const motion = useMotion();
   const name = monthName(month).toUpperCase();
@@ -201,7 +206,7 @@ function ThisMonth({
     return (
       <div data-sky-end="" ref={skyEnd} >
         {/* TEN-DAYS: on the 1st, last month's goals can still be kept until noon. That comes first. */}
-        {planning ? <p className={s.empty}>You can still bring last month&apos;s goals into {monthName(month)}. Keep, change or drop them by noon today.</p> : <p className={s.empty}>Your month starts with one goal.</p>}
+        {planning && lastGoals.data?.every(nothingCarries) ? <p className={s.empty}>Last month’s goals have ended. You can set one again until noon today.</p> : planning ? <p className={s.empty}>You can still bring last month&apos;s goals into {monthName(month)}. Keep, change or drop them by noon today.</p> : <p className={s.empty}>Your month starts with one goal.</p>}
         {planning && <ButtonLink to="/goals/plan" block>Plan {monthName(month)}</ButtonLink>}
         <div style={planning ? { marginTop: 10 } : undefined}>
           <ButtonLink to="/goals/new" block variant={planning ? 'secondary' : undefined}>
@@ -237,6 +242,7 @@ function ThisMonth({
           )}
         </Hero>
       </div>
+      {opening && opened && <p className={`${s.planNote} ${s.openNote}`}>{openLine(opening, opened, today)}</p>}
       <div>
         {goals.map((goal) => (
           <GoalItem key={goal.id} goal={goal} ticks={ticks?.get(goal.id) ?? 0}
@@ -249,7 +255,7 @@ function ThisMonth({
       </div>
       {ahead}
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
-      {!win.open && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
+      {!win.open && !opened && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
       <WeeklyCard review={weekly} />
       {/* G-13, N-38: the month review, a card once it can be saved (the month's last 3 days) and one quiet line before. */}

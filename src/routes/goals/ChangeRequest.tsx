@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { amountOk, monthStart, useGoals, type Action } from '../../lib/goals';
+import { amountOk, firstDay, isoDate, lastDay, monthStart, tomorrowOf, useGoals, type Action } from '../../lib/goals';
+import { dayWords, daysWords, wouldMove } from '../../lib/goalSteps';
 import {
   CHANGE_PENDING_LINE, MIN_REASON, STATUS_WORD, cancelActionRequest, changeMessage, changes, dayWord, describe, myActionRequestsKey,
   requestActionChange, shapeOf, useMyActionRequests, type ChangeKind, type MyActionRequest,
@@ -99,6 +100,14 @@ export function Component() {
   const reasonOk = reason.trim().length >= MIN_REASON;
   const ready = !waiting && reasonOk && (kind === 'delete' || diff.length > 0) && after.title.length >= 2 && (kind === 'delete' || amountOk(after));
 
+  // GOAL-STEPS: its days and dates are to read here; what follows it can move with the change.
+  const first = firstDay(action), ends = lastDay(action);
+  const moves = ends && action.series_id && (kind === 'delete' || after.schedule !== before.schedule || String(after.days) !== String(before.days))
+    ? wouldMove(goal, action.series_id, kind === 'delete' ? null : after, isoDate(tomorrowOf(new Date()))) : [];
+  const moving = moves.length > 0 && (
+    <p className={`${s.help} ${c.name}`}>If it’s approved today, {moves.map(({ title, day }, i) => `${i ? ' ' : ''}“${title}” would then ${day ? `start ${dayWords(day)}` : 'have no days left this month'}.`).join('')}</p>
+  );
+
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: myActionRequestsKey(space.id) });
   }
@@ -148,6 +157,7 @@ export function Component() {
           {describe(before).slice(1).map((row) => (
             <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>
           ))}
+          {ends && <div><dt>For</dt><dd>{daysWords(action.for_days!)}{first ? `, ${dayWords(first)} to ${dayWords(ends)}` : ''}</dd></div>}
         </dl>
 
         {mine.length > 0 && (
@@ -178,6 +188,7 @@ export function Component() {
               <p className={`${s.help} ${c.name}`}>“{action.title}” stops from the day after it&apos;s approved. Your past days stay as they are.</p>
             )}
 
+            {moving}
             <label className={s.h2} htmlFor="change-reason" style={{ display: 'block' }}>Why?</label>
             <textarea id="change-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
               aria-describedby="change-reason-help" onChange={(e) => setReason(e.target.value)} />

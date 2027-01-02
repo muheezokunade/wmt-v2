@@ -4,6 +4,7 @@ import { buddyToday } from './youFacts';
 import { describe, expect, it } from 'vitest';
 import { apartOn, everyPrayerLine, familyCountWords, howToApartLine, prayerName, prayersAndActions, prayersLeftWords, reachedWord } from './prayersApartDay';
 import { compulsoryForm, whyMissed, type MissedDay } from './undoMissed';
+import { prayersStay } from './pauseRequests';
 import { missedLine } from './today';
 import { whyLine, type MissedDayPage } from './missedDay';
 
@@ -24,8 +25,8 @@ describe('PRAYERS-APART: the words', () => {
     expect(apartOn('2027-01-01', '2027-01-01')).toBe(true);
   });
   it('words the switch that has gone', () => {
-    expect(everyPrayerLine('2027-01-01', '2026-12-31')).toBe('Every prayer is a must from 1 January.');
-    expect(everyPrayerLine('2027-01-01', '2027-01-01')).toBe('Every prayer is a must.');
+    expect(everyPrayerLine('2027-01-01', '2026-12-31', true)).toBe('Every prayer is a must from 1 January.');
+    expect(everyPrayerLine('2027-01-01', '2027-01-01', true)).toBe('Every prayer is a must.');
   });
   it('Today’s closed line for a prayer left', () => {
     expect(missedLine({ pct: 100, reason: 'prayer' }, 80, prayersLeftWords(['asr'], '2027-01-02'))).toBe('Asr wasn’t ticked: a missed day.');
@@ -54,6 +55,13 @@ describe('PRAYERS-APART: the missed-day page', () => {
   });
   it('one line for anyone else', () => {
     expect(whyLine(page({ own: false, reason: 'compulsory', prayers: undefined }))).toBe('A compulsory action was left undone.');
+  });
+  it('ADMIN-DAY-WORDS: the member’s own MUST by its name, to the owner and admins', () => {
+    const admin = (musts?: string[]) => whyLine(page({ own: false, reason: 'compulsory', prayers: undefined, musts }));
+    expect(admin(['Read the Quran'])).toBe('Left undone: Read the Quran (MUST)');
+    expect(admin(['Read the Quran', 'Gym'])).toBe('Left undone: Read the Quran (MUST) and Gym (MUST)');
+    expect(admin(['Read the Quran', 'Gym', 'Call my parents'])).toBe('Left undone: Read the Quran (MUST), Gym (MUST) and Call my parents (MUST)');
+    expect(admin([])).toBe('A compulsory action was left undone.');
   });
 });
 
@@ -88,6 +96,17 @@ describe('SAYS-OTHERWISE (Reviewer, #830 27 Dec 21:28): words true from the star
     expect(reachedWord(80)).toBe('reached 80%');
   });
   it('the How-to line', () => {
-    expect(howToApartLine('2027-01-01')).toBe('Since 1 January, your five prayers stand on their own: tick all five, and your 80% is your own actions. These videos were made before that.');
+    expect(howToApartLine('2027-01-01', true)).toBe('Since 1 January, your five prayers stand on their own: tick all five, and your 80% is your own actions. These videos were made before that.');
+  });
+});
+
+// SOLAH-WORDS (Muheez, via the Reviewer, 2 January): with space_settings.prayers_compulsory off.
+describe('SOLAH-WORDS: a prayer left unticked doesn’t make the day missed', () => {
+  it('Settings, How-to and the month review say so', () => {
+    expect(everyPrayerLine('2027-01-01', '2027-01-03', false)).toBe('Tick each prayer after you pray it. Ticking is there for you: it isn’t part of your 80%, and leaving one unticked doesn’t make the day missed.');
+    expect(howToApartLine('2027-01-01', false)).toContain('leaving a prayer unticked doesn’t make the day missed');
+    expect(onTrackMeans(true, true, false, false)).toBe('On track: enough of your own actions, and every MUST done. Perfect: every action done.');
+    expect(onTrackMeans(false, true, true, false)).toBe('On track: enough of your own actions. Perfect: everything due that day.');
+    expect([prayersStay(false, 'Your'), prayersStay(false, 'Their'), prayersStay(true, 'Your')]).toEqual(['Your five daily prayers stay on your list.', 'Their five daily prayers stay on their list.', 'The five daily prayers still count.']);
   });
 });

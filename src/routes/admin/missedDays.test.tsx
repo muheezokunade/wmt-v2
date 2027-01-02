@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as admin from '../../lib/adminMissed';
 import * as files from '../../lib/files';
+import { undoMissedKey } from '../../lib/undoMissed';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/adminMissed', async (importOriginal) => {
@@ -19,13 +20,14 @@ const base = {
   member_id: 'm1', day: '2027-03-09', min_seconds: 300, amount_kobo: null, note: null, bailed_at: null, confirmed_at: null,
   owner: { first_name: 'Halimah', time_zone: 'Africa/Lagos' }, member: { first_name: 'Halimah' }, pct: 52,
 };
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const ITEMS: admin.QueueItem[] = [
   { ...base, id: 'i1', owner_id: 'm1', kind: 'reflection_note', due_at: '2027-03-10T08:00:00Z', status: 'submitted', submitted_at: '2027-03-10T08:40:00Z',
     file_id: 'f1', file: { duration_seconds: 312, mime: 'audio/webm' } },
   { ...base, id: 'i2', owner_id: 'm2', kind: 'buddy_note', min_seconds: 120, due_at: '2020-01-01T08:00:00Z', status: 'open', submitted_at: null,
     file_id: null, file: null, owner: { first_name: 'Zainab', time_zone: 'Africa/Lagos' } },
   { ...base, id: 'i3', owner_id: 'm3', kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: '2099-01-01T22:00:00Z', status: 'bailed_out',
-    submitted_at: null, bailed_at: '2027-03-10T10:00:00Z', file_id: null, file: null, owner: { first_name: 'Kareem', time_zone: 'Africa/Lagos' } },
+    submitted_at: null, bailed_at: hoursAgo(20), file_id: null, file: null, owner: { first_name: 'Kareem', time_zone: 'Africa/Lagos' } },
 ];
 
 function open(role: 'admin' | 'member' = 'admin') {
@@ -45,7 +47,8 @@ describe('Admin missed-day queue (A-01)', () => {
     const toConfirm = await screen.findByRole('button', { name: 'To confirm 1' });
     expect(toConfirm.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('region', { name: 'Halimah, missed Tue 9 Mar' })).toBeTruthy();
-    expect(screen.getByText('Missed Tue 9 Mar (scored 52%) · 1 item')).toBeTruthy();
+    // Paid with coins is done, and says only that: 2 of the day's 3 are left.
+    expect(screen.getByText(/^Missed Tue 9 Mar \(scored 52%\) · 2 of 3 left$/)).toBeTruthy();
     expect(screen.queryByText('Paid with coins')).toBeNull();
   });
 
@@ -54,14 +57,12 @@ describe('Admin missed-day queue (A-01)', () => {
     open();
     expect(await screen.findByText('1 voice note · 0 buddy notes · 0 donations')).toBeTruthy();
     expect(screen.getByText('Zainab · contact them today')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'All 3' }));
-    expect(screen.getByText('Missed Tue 9 Mar (scored 52%) · 3 items')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'All 2' }));
     expect(screen.getByText('Buddy voice note from Zainab')).toBeTruthy();
     expect(screen.getByText('Late')).toBeTruthy();
     expect(screen.getByText('Late').className).toContain('chipWarn'); // N-123: not the green of On time
     expect(screen.getByText('Overdue')).toBeTruthy();
-    expect(screen.getByText('PAID WITH COINS THIS WEEK').parentElement?.textContent).toBe('PAID WITH COINS THIS WEEK11 donation');
-    expect(screen.getByText('Paid with coins')).toBeTruthy();
+    expect(screen.queryByText(/paid with coins/i)).toBeNull(); // done: in the Cleared tab, and no tile counts it
     expect(screen.getByText('5:12 recorded').parentElement?.textContent).toContain('sent Wed 10 Mar, 9:40am');
   });
 
@@ -202,7 +203,7 @@ describe('Admin missed-day queue (A-01)', () => {
     view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), {
       items: [{ ...ITEMS[0], owner_id: TEST_USER.id, member_id: TEST_USER.id }, { ...ITEMS[2], member_id: 'm4' }], blocked3: [],
     });
-    expect(await screen.findByRole('button', { name: 'All 2' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'All 1' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Clear / })).toBeNull();
   });
 
@@ -235,7 +236,7 @@ describe('Admin missed-day queue (A-01)', () => {
   it('M-64: a sent item opens as its own page, with a way back; the rest are not buttons', async () => {
     const user = userEvent.setup();
     open();
-    await user.click(await screen.findByRole('button', { name: 'All 3' }));
+    await user.click(await screen.findByRole('button', { name: 'All 2' }));
     expect(screen.queryByRole('button', { name: /Buddy voice note from Zainab/ })).toBeNull();
     const page = () => document.querySelector('[data-open]');
     expect(page()).toBeNull();
@@ -244,7 +245,7 @@ describe('Admin missed-day queue (A-01)', () => {
     expect(screen.getByText(/Sent Wed 10 Mar, 9:40am/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Back to the list' }));
     await waitFor(() => expect(page()).toBeNull());
-    expect(screen.getByRole('button', { name: 'All 3' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'All 2' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('M-64: a proof that will not load says so, and Try again asks for it again', async () => {
@@ -264,6 +265,134 @@ describe('Admin missed-day queue (A-01)', () => {
     const view = renderApp('/admin/missed-days', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), { items: [{ ...ITEMS[0]!, file_id: null, file: null }], blocked3: [] });
     expect(await screen.findByText(/The voice note was deleted/)).toBeTruthy();
+  });
+
+  describe('MISSED-TABS: what is done has tabs of its own', () => {
+    const DONE = { ...base, submitted_at: null, file_id: null, file: null, due_at: '2020-01-01T08:00:00Z' };
+    const named = (first_name: string) => ({ owner_id: first_name, member_id: first_name, owner: { first_name, time_zone: 'Africa/Lagos' }, member: { first_name } });
+    const gift = { kind: 'donation' as const, min_seconds: null, amount_kobo: 500000 };
+    const CONFIRMED: admin.QueueItem = { ...DONE, ...named('Aisha'), id: 'c', kind: 'reflection_note', status: 'confirmed', confirmed_at: hoursAgo(5) };
+    const CLEARED: admin.QueueItem = { ...DONE, ...named('Bilal'), ...gift, id: 'v', status: 'void', cleared_at: hoursAgo(3) };
+    const CLEARED_SENT: admin.QueueItem = { ...DONE, ...named('Maryam'), ...gift, id: 'vs', status: 'confirmed', confirmed_at: hoursAgo(4), cleared_at: hoursAgo(4) };
+    // Put aside by the system.
+    const ASIDE: admin.QueueItem[] = [
+      { ...DONE, ...named('Asideone'), id: 's1', kind: 'reflection_note', status: 'void' },
+      { ...DONE, ...named('Asidetwo'), ...gift, id: 's2', status: 'void', bailed_at: hoursAgo(2) },
+      { ...DONE, ...named('Asidethree'), id: 's3', kind: 'reflection_note', status: 'void', confirmed_at: hoursAgo(2), submitted_at: hoursAgo(9) },
+    ];
+    const undoneRow = (first_name: string, reason: string | null) => ({ day: '2027-03-08', reason, followed: !reason, undone_at: hoursAgo(1), by: null, member: { id: first_name, first_name } });
+    function show(items: admin.QueueItem[], undone: unknown[] | null = [], at = '/admin/missed-days') {
+      const view = renderApp(at, { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+      view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), { items, blocked3: [] });
+      if (undone) view.queryClient.setQueryData(undoMissedKey(TEST_SPACE.id), { missed: [], undone });
+      return view;
+    }
+    const tab = (name: string) => screen.findByRole('radio', { name });
+    const rows = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+
+    it('opens on To do, and no number there counts what is done', async () => {
+      show([...ITEMS, CONFIRMED, CLEARED, CLEARED_SENT]);
+      expect((await tab('To do 2')).getAttribute('aria-checked')).toBe('true');
+      expect(await tab('Confirmed 1')).toBeTruthy();
+      expect(await tab('Cleared 3')).toBeTruthy();
+      const filters = within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button').map((b) => b.textContent);
+      expect(filters).toEqual(['To confirm 1', 'Overdue 1', 'All 2', 'Voice notes 1', 'Buddy notes 1']); // no "Donations 0"
+      expect(screen.queryByText('Aisha')).toBeNull();
+    });
+
+    it('lists each once, newest first, and says how it was cleared', async () => {
+      const user = userEvent.setup();
+      show([...ITEMS, CONFIRMED, CLEARED, CLEARED_SENT], [undoneRow('Zahra', 'The app was down that evening.')]);
+      await user.click(await tab('Confirmed 1'));
+      expect(rows()).toEqual([expect.stringMatching(/Aisha.*Reflection voice note.*missed Tue 9 Mar.*Confirmed \w{3} \d/)]);
+      expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
+      await user.click(await tab('Cleared 4'));
+      expect(rows()).toEqual([
+        expect.stringMatching(/Zahra.*Mon 8 Mar.*Day undone \w{3}/),
+        expect.stringMatching(/Bilal.*Donation ₦5,000.*Cleared by an admin \w{3}/),
+        expect.stringMatching(/Maryam.*Cleared by an admin \w{3}/),
+        expect.stringMatching(/Halimah.*Paid with coins \w{3}/),
+      ]);
+      // Only to read.
+      expect(within(screen.getAllByRole('listitem')[0]!.parentElement!).queryByRole('button')).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Item to confirm' })).toBeNull();
+    });
+
+    it('what the system put aside is never listed or counted', async () => {
+      const user = userEvent.setup();
+      show([...ITEMS, ...ASIDE, { ...ASIDE[0]!, id: 's4', ...named('Halimah'), member_id: 'm1' }], [undoneRow('Asidefour', null)]);
+      for (const name of ['To do 2', 'Confirmed 0', 'Cleared 1']) {
+        await user.click(await tab(name));
+        expect(document.body.textContent).not.toMatch(/Aside/);
+      }
+      await user.click(await tab('To do 2'));
+      await user.click(screen.getByRole('button', { name: 'All 2' }));
+      expect(document.body.textContent).not.toMatch(/Aside/);
+      // Nor in how much of a day is left: three of Halimah's are known (one paid with coins), never "of 4".
+      expect(screen.getByText(/2 of 3 left$/)).toBeTruthy();
+    });
+
+    it('a Confirm takes it out of To do at once, with nothing read again, and the line stays', async () => {
+      const user = userEvent.setup();
+      const view = show(ITEMS);
+      vi.spyOn(view.queryClient, 'invalidateQueries').mockResolvedValue();
+      await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+      expect(await tab('To do 1')).toBeTruthy();
+      expect(await tab('Confirmed 1')).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toBe("Confirmed Halimah's reflection voice note.");
+      expect(screen.getByText('TO CONFIRM').parentElement?.textContent).toMatch(/^TO CONFIRM0/);
+      // Admin home's number and who can't tick are asked for again.
+      expect(vi.mocked(view.queryClient.invalidateQueries).mock.calls.map(([f]) => (f?.queryKey as string[])[0])).toEqual(['admin-missed', 'admin-counts', 'admin-members']);
+    });
+
+    it('a Clear does the same, sent or not', async () => {
+      const user = userEvent.setup();
+      const view = show(ITEMS);
+      vi.spyOn(view.queryClient, 'invalidateQueries').mockResolvedValue();
+      await user.click(await screen.findByRole('button', { name: 'Clear Tue 9 Mar for Halimah' }));
+      await user.click(screen.getByRole('button', { name: 'Clear all 2' }));
+      expect(await tab('To do 0')).toBeTruthy();
+      expect(await tab('Confirmed 0')).toBeTruthy();
+      expect(await tab('Cleared 3')).toBeTruthy();
+      expect(screen.getByText('Cleared. Nothing more is owed for Halimah’s missed day on Tue 9 Mar.')).toBeTruthy();
+      expect(screen.getByText('Nothing to do. Every missed day is dealt with.')).toBeTruthy();
+    });
+
+    it('To confirm is Admin home’s number: never the admin’s own, which stays under All', async () => {
+      const user = userEvent.setup();
+      show([{ ...ITEMS[0]!, id: 'own', owner_id: TEST_USER.id, member_id: TEST_USER.id }, ITEMS[1]!]);
+      expect(await screen.findByRole('button', { name: 'To confirm 0' })).toBeTruthy();
+      expect(screen.getByText('TO CONFIRM').parentElement?.textContent).toMatch(/^TO CONFIRM0/);
+      await user.click(screen.getByRole('button', { name: 'To confirm 0' }));
+      expect(screen.getByText('Nothing to confirm.')).toBeTruthy(); // not "every missed day is dealt with": the buddy's is owed
+    });
+
+    it('goes back to what is left when the chosen filter runs out', async () => {
+      const user = userEvent.setup();
+      const view = show([...ITEMS, { ...ITEMS[2]!, id: 'd', status: 'open', bailed_at: null }]);
+      await user.click(await screen.findByRole('button', { name: 'Donations 1' }));
+      await act(async () => { view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), { items: ITEMS, blocked3: [] }); });
+      expect((await screen.findByRole('button', { name: 'To confirm 1' })).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.queryByRole('button', { name: /^Donations/ })).toBeNull();
+    });
+
+    it('Back brings the same tab, and opened afresh it starts on To do', async () => {
+      const user = userEvent.setup();
+      const view = show([...ITEMS, CONFIRMED]);
+      await user.click(await tab('Confirmed 1'));
+      await user.click(screen.getByRole('link', { name: /Undo a missed day/ }));
+      expect(await screen.findByRole('heading', { name: 'Undo a missed day' })).toBeTruthy();
+      await act(async () => { await view.router.navigate(-1); });
+      expect((await tab('Confirmed 1')).getAttribute('aria-checked')).toBe('true');
+      await act(async () => { await view.router.navigate('/you'); });
+      await act(async () => { await view.router.navigate('/admin/missed-days'); });
+      expect((await tab('To do 2')).getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('gives Cleared no number until the days undone are read', async () => {
+      show([CLEARED], null);
+      expect(await tab('Cleared')).toBeTruthy();
+    });
   });
 
   it('pages the groups, 20 at a time', async () => {

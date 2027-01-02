@@ -43,7 +43,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   {
     path: '/dev/coach/:state?', // COACH
     lazy: () => import('../routes/dev/CoachPreview').then((m) => ({ Component: m.CoachPreview })),
-    children: [{ index: true, lazy: () => import('../routes/goals/Coach') }],
+    children: [{ index: true, lazy: () => import('../routes/dev/CoachPreview') }],
   },
   {
     path: '/dev/goals',
@@ -54,6 +54,9 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'archive', lazy: () => import('../routes/tabs/Goals') },
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
+      { path: 'steps', lazy: () => import('../routes/dev/GoalStepsPreview') }, // GOAL-STEPS
+      { path: 'steps/new', lazy: () => import('../routes/goals/GoalStepsPage') },
+      { path: 'steps/:id/edit', lazy: () => import('../routes/goals/GoalStepsPage') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { path: ':goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') }, // CHANGE-REQUEST
       { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
@@ -96,6 +99,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'membership', lazy: () => import('../routes/you/Membership') },
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
+      { path: 'goal-setting', lazy: () => import('../routes/admin/GoalSetting') }, // GOAL-WINDOW-OWNER
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') }, // MISSED-DAY-PAGE
       { path: 'missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') }, // UNDO-MISS

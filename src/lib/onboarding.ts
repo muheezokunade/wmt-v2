@@ -55,6 +55,8 @@ export const hasFamilyConsent = (consent: FamilyConsent | undefined, profileCons
 export type SpaceRules = {
   standard: number; lockTime: string; mustFails: boolean; reflectionMinutes: number; notesDue: string;
   buddyMinutes: number; pledgeKobo: number; pledgeHours: number; leave: number; pardon: boolean;
+  /** SOLAH-WORDS: whether a prayer left unticked makes the day missed. */
+  prayersMust: boolean;
 };
 export const spaceRulesKey = (spaceId: string) => ['space-rules', spaceId] as const;
 export function useSpaceRules(spaceId: string) {
@@ -63,7 +65,7 @@ export function useSpaceRules(spaceId: string) {
     queryFn: async (): Promise<SpaceRules> => {
       const { data, error } = await supabase()
         .from('space_settings')
-        .select('daily_standard_pct, lock_time, non_negotiable_miss_is_missed_day, miss_reflection_note, reflection_note_min_seconds, miss_notes_due_time, miss_buddy_note, buddy_note_min_seconds, miss_pledge_kobo, miss_pledge_due_hours, leave_credits_per_month, standin_pardon')
+        .select('daily_standard_pct, lock_time, non_negotiable_miss_is_missed_day, miss_reflection_note, reflection_note_min_seconds, miss_notes_due_time, miss_buddy_note, buddy_note_min_seconds, miss_pledge_kobo, miss_pledge_due_hours, leave_credits_per_month, standin_pardon, prayers_compulsory')
         .eq('space_id', spaceId)
         .single();
       if (error) throw error;
@@ -73,6 +75,7 @@ export function useSpaceRules(spaceId: string) {
         reflectionMinutes: d.miss_reflection_note ? Math.round(Number(d.reflection_note_min_seconds) / 60) : 0, notesDue: String(d.miss_notes_due_time),
         buddyMinutes: d.miss_buddy_note ? Math.round(Number(d.buddy_note_min_seconds) / 60) : 0,
         pledgeKobo: Number(d.miss_pledge_kobo ?? 0), pledgeHours: Number(d.miss_pledge_due_hours), leave: Number(d.leave_credits_per_month), pardon: Boolean(d.standin_pardon),
+        prayersMust: d.prayers_compulsory !== false,
       };
     },
   });

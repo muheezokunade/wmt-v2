@@ -73,10 +73,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/e2e-local-stack
-      # As production is built: Dawn, Dusk and Auto on. Nobody in these tests has chosen, so they run in Dawn or Dusk by the
+      # As production is built: Dawn, Dusk and Auto on, and a goal set in three steps. Nobody in these tests has chosen, so they run in Dawn or Dusk by the
       # time of day. Plain is checked in the Pictures job's "Screens in Plain, Dawn and Dusk" and by scripts/looks.
       - name: Build the app against it
-        run: VITE_LOOKS=true npm run build
+        run: VITE_LOOKS=true VITE_GOAL_STEPS=true npm run build
       - name: Serve the build (wrangler pages dev, like the Pages preview)
         run: |
           nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > wrangler.log 2>&1 &

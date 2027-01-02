@@ -79,6 +79,8 @@ export type MyDay = {
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */
+  /** GOAL-STEPS: the next action of a plan to begin, the member's own Today only. Absent when there's none. */
+  up_next?: { id: string; title: string; day: string } | null;
   set_aside?: Array<Pick<DayTask, 'id' | 'title' | 'anchor' | 'at_time' | 'must' | 'goal_id' | 'pillar'> & { why?: 'excused' | 'paused'; builtin?: DayTask['builtin'] }>;
 };
 

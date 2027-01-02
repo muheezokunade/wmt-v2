@@ -37,7 +37,10 @@ const read = () => readKept() as Record<string, Kept>;
 const write = writeKept;
 
 /** Without what a later version added to the row: a draft kept before an update is still theirs after it. */
-const asSaved = (goal: Goal) => JSON.stringify({ ...goal, kept_from: undefined });
+const asSaved = (goal: Goal) => JSON.stringify({
+  ...goal, kept_from: undefined, target_auto: goal.target_auto || undefined,
+  actions: goal.actions.map((a) => ({ ...a, versions: undefined, for_days: a.for_days ?? undefined, after_series: a.after_series ?? undefined })),
+});
 
 export function keepGoalDraft(key: string, draft: GoalDraft, from?: Goal): void {
   write({ ...read(), [key]: from ? { draft, from: asSaved(from) } : { draft } });

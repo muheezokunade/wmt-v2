@@ -6,9 +6,10 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { planningYear, shareCardsKey, yearGoalsKey } from '../../lib/shareCards';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
-import { goalProgressKey, goalsKey, goalsWithActions, monthEnd, monthStart, nextMonthStart, type Goal, type TaskRow } from '../../lib/goals';
+import { goalProgressKey, goalsKey, goalsWithActions, isoDate, tomorrowOf, monthEnd, monthStart, nextMonthStart, type Goal, type TaskRow } from '../../lib/goals';
 import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
 import { coachKey, type CoachState } from '../../lib/coach';
+import { WithCoach } from './CoachPreview';
 import { profileKey } from '../../lib/you';
 import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionRequests';
 import { firstDayKey, monthRecapKey, type MonthRecap } from '../../lib/monthReview';
@@ -24,7 +25,9 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
  * starter goals with five days ticked, and /dev/goals/review/YYYY-MM-01 is that month's review.
  * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
- * COACH: ?coach shows "Plan with me" as if the coach were open.
+ * COACH: ?coach shows "Plan with me" as if the coach were open; ?coach=<a state of /dev/coach> has the coach itself, and its button.
+ * GOAL-STEPS: /dev/goals/steps/new and /dev/goals/steps/g5/edit are the three steps; ?steps adds g5, a goal with a plan.
+ * GOAL-WINDOW-OWNER: ?open, goal setting is open in the middle of the month.
  * GOAL-SAVED: ?ahead=2 has two goals saved for next month; ?none has none this month.
  * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
@@ -84,6 +87,21 @@ function movedGoals(month: string): Goal[] {
   return goalsWithActions(goals, tasks, new Set());
 }
 
+/** GOAL-STEPS, ?steps: a goal with a plan, from the rows the database would give. It began on the 4th; one action is done by the 9th. */
+function plannedGoal(month: string): Goal {
+  const day = (d: number) => `${month.slice(0, 8)}${String(d).padStart(2, '0')}`;
+  const row = (step: number, title: string, target: string, from: string, to: string | null, for_days: number | null, after: number | null, rest: Partial<TaskRow> = {}): TaskRow => ({
+    id: `p${step}`, goal_id: 'g5', series_id: `ps${step}`, title, schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 1, target,
+    effective_from: from, effective_to: to, step, for_days, after_series: after === null ? null : `ps${after}`, ...rest,
+  });
+  return goalsWithActions([{ id: 'g5', month, pillar: 'work', title: 'Build and test my new product', why: null, target_value: 48, target_unit: 'actions', target_auto: true, position: 4, dropped_from: null }], [
+    row(1, 'Market research', '2 hours', day(4), day(8), 5, null),
+    row(2, 'Build the prototype', '2 hours', day(9), day(18), 10, 1, { must: true }),
+    row(3, 'Test it with one person', '1 hour', day(19), day(25), 5, 2, { schedule: 'weekdays' }),
+    row(4, 'Read about business', '10 pages', day(4), null, null, null, { anchor: 'after_fajr' }),
+  ].slice(0, new URLSearchParams(window.location.search).get('steps') === 'few' ? 3 : 4), new Set())[0]!; // ?steps=few: every action has its own days
+}
+
 /** CHANGE-REQUEST: a waiting change to "Read 2 pages", and a delete of the walk that wasn't approved. */
 function sampleRequests(): MyActionRequest[] {
   const base = { has_photo: false, effective_from: null, created_at: new Date().toISOString() };
@@ -127,6 +145,10 @@ export function GoalsPreview() {
     qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)).map((g) =>
       !big ? g : g.id === 'g1' ? { ...g, title: 'Save for the house', pillar: 'work' as const, target_value: 100_000_000, target_unit: 'naira saved' }
         : g.id === 'g2' ? { ...g, title: 'Walk 10,000 steps a day', target_value: 300_000, target_unit: 'steps', actions: g.actions.map((a) => ({ ...a, amount: 10_000 })) } : g));
+    if (new URLSearchParams(window.location.search).has('steps')) qc.setQueryData<Goal[]>(goalsKey(SPACE.id, USER.id, monthStart(today)), (all) => [plannedGoal(monthStart(today)), ...(all ?? [])]);
+    // GOAL-WINDOW-OWNER: ?open, the owner has opened goal setting for two days.
+    qc.setQueryData(['goal-opening', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('open')
+      ? { until: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 2, 21).toISOString(), month: monthStart(today), starts: isoDate(tomorrowOf(today)) } : null);
     // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.
     qc.setQueryData(profileKey(USER.id), {
       id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',
@@ -180,9 +202,11 @@ export function GoalsPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
-          </div>
+          <WithCoach client={client} user={USER.id} bar>
+            <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+              <Outlet />
+            </div>
+          </WithCoach>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

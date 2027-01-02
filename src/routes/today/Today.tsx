@@ -2,7 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, Sheet, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { LoadError } from '../../components/ui/LoadError';
+import { Button, ButtonLink } from '../../components/ui/Button';
+import { HelpButton } from '../../components/ui/HelpButton';
+import { ScreenSkeleton } from '../../components/ui/Skeleton';
+import { Sheet } from '../../components/ui/Sheet';
+import { StoryCircle } from '../../components/ui/StoryCircle';
+import { storyStatus } from '../../components/ui/storyStatus';
+import { TabHeader } from '../../components/ui/TabHeader';
+import { skyEnd, useThemed } from '../../components/ui/sky';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -84,8 +92,8 @@ const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.Bel
 const fmt = (n: number) => n.toLocaleString('en-GB');
 /** "Tue 22 Dec": the one way Today writes a date. */
 // TODAY-BACK: the old way of writing a day ("Wednesday 13 January"; "Wed 13 January" beside the logo).
-const dayTitle = (day: string, weekday: 'long' | 'short' = 'long') =>
-  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const dayTitle = (day: string, weekday: 'long' | 'short' = 'long', month: 'long' | 'short' = 'long') =>
+  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** The time column: "5:00pm", "After Fajr", "Any time". A built-in prayer has none until prayer times are set. */
 const whenOf = (t: DayTask, prayers: PrayerHours | null) => {
   const when = taskWhen(t, prayers);
@@ -477,7 +485,10 @@ export function Component() {
     ? { pct: prayerTasks.length ? Math.floor((prayerTasks.filter((t) => t.done).length * 100) / prayerTasks.length) : 0,
         perfect: prayersAll, met: prayersAll || (prayerTasks.length > 0 && !apart.compulsory && prayerTasks.some((t) => t.done)), need: 0, mustOpen: false }
     : { ...own0, met: own0.met && prayersLeft === 0, perfect: own0.perfect && (prayersAll || !apart.compulsory) };
-  const prayersWord = `${prayersLeft} prayer${prayersLeft === 1 ? '' : 's'}`;
+  // FIRST-PRAYER-DAY (Reviewer, #830 29 Dec 18:10): on a first prayer day the prayers aren't compulsory yet, but with no
+  // actions of her own they are all there is to do, so the header says "5 prayers to go", never "0 to go".
+  const prayersToGo = apart && total === 0 && !sc.met ? prayerTasks.filter((t) => !t.done).length : prayersLeft;
+  const prayersWord = `${prayersToGo} prayer${prayersToGo === 1 ? '' : 's'}`;
   const mustOnly = sc.mustOpen && sc.need === 0;
   const xpNow = liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met });
   const mustWords = mustLeft === 1 ? 'action' : 'actions';
@@ -543,7 +554,7 @@ export function Component() {
         : 'No actions today yet.';
   } else if (sc.perfect) subline = 'Perfect day · +20 XP';
   else if (sc.met) subline = 'The day counts · +10 XP';
-  else if (apart && prayersLeft > 0 && (own0.met || total === 0)) subline = `${prayersWord} left`;
+  else if (apart && prayersToGo > 0 && (own0.met || total === 0)) subline = `${prayersWord} left`;
   else if (mustOnly) subline = `of ${apart ? 'actions' : 'today'} · tick your MUST ${mustWords} for the day to count`;
   else subline = `of ${apart ? 'actions' : 'today'} · ${sc.need} more for ${data.standard_pct}%`;
 
@@ -625,8 +636,8 @@ export function Component() {
   if (!locked && !practiceDay && listed > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
-      text: apart && prayersLeft > 0
-        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${apart.left.length ? prayersLeftWords(apart.left, data.day) : 'A prayer isn’t'} ticked yet.`
+      text: apart && prayersToGo > 0
+        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${apart.left.length ? prayersLeftWords(apart.left, data.day) : prayersToGo > 1 ? `${prayersWord} aren’t` : 'A prayer isn’t'} ticked yet.`
         : sc.met
         ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done + prayerTasks.filter((t) => !t.done).length} more for a perfect day.`
         : mustOnly
@@ -823,8 +834,10 @@ export function Component() {
     : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
       : listed === 0 || noFirstDay ? null
         : sc.met ? 'On track'
-          // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320.
-          : apart && prayersLeft > 0 && (own0.met || total === 0) ? `${prayersWord} to go`
+          // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320. "5 to go", as on every
+          // other day: "5 prayers left" under the % says what they are (Reviewer, #830 29 Dec 19:42; "· 5 prayers to go"
+          // broke onto a second line at 390).
+          : apart && prayersToGo > 0 && (own0.met || total === 0) ? `${prayersToGo} to go`
             : mustOnly ? 'MUST open'
               : `${sc.need + prayersLeft} to go`;
   const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
@@ -1017,6 +1030,7 @@ export function Component() {
                 <PrayersRow
                   tasks={prayerTasks.map((t) => ({ id: t.id, key: t.builtin as string, title: nameOf(t, remember).title, spoken: t.title, when: taskWhen(t, prayers), done: t.done }))}
                   remember={remember}
+                  compulsory={apart.compulsory}
                   inactive={locked || blocked}
                   onTick={(id, isDone) => {
                     const last = justTicked.current;
@@ -1082,6 +1096,8 @@ export function Component() {
                   {g.tasks.map((t) => row(t))}
                 </section>
               ))}
+              {/* GOAL-STEPS: an action that waits for another to end. */}
+              {open && !closedAs && data.up_next && <p className={s.upNext}>Up next: <b>{data.up_next.title}</b>, {dayTitle(data.up_next.day, 'short', 'short').replace(',', '')}</p>}
               {open && openBonus.length > 0 && (
                 <section aria-label="Night">
                   <h3 className={s.groupHead}>NIGHT · RAMADAN BONUS</h3>
@@ -1109,7 +1125,7 @@ export function Component() {
                     <HelpButton about="the five prayers">
                       They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed{apart ? '.' : ';'}
                       {apart?.compulsory ? ' They don’t count towards the 80%, but leave one unticked and the day is missed.'
-                        : apart ? ' They don’t count towards the 80%.' : ' they count toward your day like any action. To make one MUST, use Settings.'}
+                        : apart ? ' They don’t count towards the 80%, and leaving one unticked doesn’t make the day missed.' : ' they count toward your day like any action. To make one MUST, use Settings.'}
                       {sister ? ` ${SISTER_LINE}` : ''}
                       {/* P-07: the word on the list, explained where the list is. */}
                       {tasks.some((t) => t.must) && ' Missing an action marked MUST means the day counts as missed.'}

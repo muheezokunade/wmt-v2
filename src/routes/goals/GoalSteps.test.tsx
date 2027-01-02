@@ -1,0 +1,186 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blankSteps, exampleSteps, stepsSpan, type StepsDraft } from '../../lib/goalSteps';
+import { GoalSteps } from './GoalSteps';
+
+afterEach(() => vi.restoreAllMocks());
+
+const JAN = '2027-01-01';
+const at = (day: string) => stepsSpan(JAN, 'Africa/Lagos', new Date(`${day}T12:00:00Z`));
+
+function open(props: Partial<Parameters<typeof GoalSteps>[0]> = {}, entries = ['/goals', '/goals/new'], initialIndex?: number) {
+  const onKeep = vi.fn<(d: StepsDraft | null) => void>();
+  const onSave = vi.fn<(d: StepsDraft) => Promise<void>>().mockResolvedValue(undefined);
+  const onLeave = vi.fn();
+  const router = createMemoryRouter([
+    { path: '/goals', element: <p>Goals</p> },
+    { path: '/goals/new', element: <GoalSteps kept={null} start={blankSteps(JAN)} span={at('2027-01-02')} sister={false} onKeep={onKeep} onSave={onSave} onLeave={onLeave} {...props} /> },
+  ], { initialEntries: entries, ...(initialIndex === undefined ? {} : { initialIndex }) });
+  render(<RouterProvider router={router} />);
+  return { router, onKeep, onSave, onLeave };
+}
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const title = (name: string) => screen.findByRole('heading', { level: 1, name });
+const plain = (el: Element | null) => (el?.textContent ?? '').replace(/\u00a0/g, ' ');
+
+describe('a goal in three steps', () => {
+  it('from nothing to saved: the dates follow each other, the target is every tick, and the saved page shows the first day', async () => {
+    const { onSave, onKeep, router } = open();
+    press('Next: break it into actions');
+    expect(screen.getByRole('alert').textContent).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('My goal'));
+    fireEvent.change(screen.getByLabelText('My goal'), { target: { value: 'Build and test my new product' } });
+    press('Next: break it into actions');
+    await title('Break it into actions');
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(screen.getByText('Actions').getAttribute('aria-current')).toBe('step');
+
+    press('Add your first action');
+    await title('First action');
+    fireEvent.change(screen.getByLabelText('What will you do?'), { target: { value: 'Market research' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'A few days' }));
+    expect(plain(screen.getByText(/You’ll tick this on/))).toBe('You’ll tick this on 5 days, from Sun 3 Jan to Thu 7 Jan.');
+    press('Add action');
+    await title('Break it into actions');
+
+    press('Add the next action');
+    await title('Next action');
+    // What can wait for the one before, does.
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^After “Market research”/ }).checked).toBe(true);
+    fireEvent.change(screen.getByLabelText('What will you do?'), { target: { value: 'Build the prototype' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'A few days' }));
+    press('One day more');
+    press('Add action');
+    await title('Break it into actions');
+    expect(plain(screen.getByRole('button', { name: /^2?Build the prototype/ }))).toContain('Starts after “Market research” · Fri 8 Jan');
+
+    press('Next: see my plan');
+    await title('Here’s your plan');
+    expect(screen.getByText('Reached when all 11 ticks are done')).toBeTruthy();
+    expect(plain(screen.getByText('Build the prototype').closest('li'))).toContain('Fri 8 Jan to Wed 13 Jan');
+    press('Save my goal');
+    await title('Your goal is saved');
+    const sent = onSave.mock.calls[0]![0];
+    expect(sent).toMatchObject({ title: 'Build and test my new product', planned: true, target_value: 11, month: JAN });
+    expect(sent.actions.map((a) => [a.title, a.run, a.after])).toEqual([['Market research', 5, null], ['Build the prototype', 6, sent.actions[0]!.key]]);
+    expect(onKeep).toHaveBeenLastCalledWith(null);
+    expect(within(screen.getByRole('list')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Market researchTick it when it’s done']);
+    expect(plain(screen.getByText(/Up next/))).toBe('Up next: Build the prototype, Fri 8 Jan');
+    expect(router.state.location.search).toBe('?step=saved');
+  });
+
+  it('a save that fails keeps everything and says why; Back after saving leaves', async () => {
+    const onSave = vi.fn<(d: StepsDraft) => Promise<void>>().mockRejectedValueOnce(new Error('No connection. Check your internet and try again.')).mockResolvedValue(undefined);
+    const { onKeep, onLeave, router } = open({ start: exampleSteps(JAN), onSave }, ['/goals', '/goals/new', '/goals/new?step=plan']);
+    await title('Here’s your plan');
+    press('Save my goal');
+    expect((await screen.findByRole('alert')).textContent).toContain('No connection');
+    // Kept with its own id, so the same goal sent again is never a second one.
+    const id = onKeep.mock.lastCall![0]!.new_id;
+    expect(id).toBeTruthy();
+    press('Save my goal');
+    await title('Your goal is saved');
+    expect(onSave.mock.calls.map(([d]) => d.new_id)).toEqual([id, id]);
+    expect(onLeave).not.toHaveBeenCalled();
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(onLeave).toHaveBeenCalled());
+  });
+
+  it('Back goes back a step, and an address for a step that isn’t ready falls back', async () => {
+    const { onLeave, router } = open({ start: exampleSteps(JAN) });
+    press('Next: break it into actions');
+    await title('Break it into actions');
+    press('Next: see my plan');
+    await title('Here’s your plan');
+    await act(() => router.navigate(-1));
+    await title('Break it into actions');
+    press('Back');
+    await title('Set your big goal');
+    press('Back');
+    expect(onLeave).toHaveBeenCalled();
+  });
+  it.each(['actions', 'action', 'plan', 'saved'])('nothing written yet and ?step=%s: nothing breaks', async (step) => {
+    open({}, [`/goals/new?step=${step}`]);
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
+    expect(screen.queryByText('Your goal is saved')).toBeNull();
+    expect(screen.queryByText('Here’s your plan')).toBeNull();
+  });
+
+  it('what they’d begun is kept, half an action too, and can be started again', async () => {
+    const kept = exampleSteps(JAN);
+    const { onKeep } = open({ kept: { ...kept, open: { ...kept.actions[1]!, title: 'Build the first' } } }, ['/goals/new?step=action']);
+    await title('Change this action');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('What will you do?').value).toBe('Build the first');
+    fireEvent.change(screen.getByLabelText(/^How much each time/), { target: { value: '1 hour' } });
+    expect(onKeep.mock.lastCall![0]!.open).toMatchObject({ title: 'Build the first', target: '1 hour' });
+    press('Back');
+    await title('Break it into actions');
+    expect(screen.getByText('We kept what you’d started.')).toBeTruthy();
+    press('Start again');
+    await title('Set your big goal');
+    expect(onKeep).toHaveBeenLastCalledWith(null);
+    expect(screen.getByLabelText<HTMLTextAreaElement>('My goal').value).toBe('');
+  });
+
+  it('removing one: what followed it follows what it followed', async () => {
+    const { onKeep } = open({ start: exampleSteps(JAN) }, ['/goals/new?step=actions']);
+    press(/^2?Build the prototype/);
+    await title('Change this action');
+    press('Remove this action');
+    await title('Break it into actions');
+    expect(onKeep.mock.lastCall![0]!.actions.map((a) => a.title)).toEqual(['Market research', 'Test it with one person', 'Read about business']);
+    expect(plain(screen.getByRole('button', { name: /^2?Test it/ }))).toContain('Starts after “Market research” · Fri 8 Jan');
+  });
+
+  it('no days left in the month is said, and can’t be added', async () => {
+    open({ start: exampleSteps(JAN), span: at('2027-01-27') }, ['/goals/new?step=actions']);
+    expect(plain(screen.getByRole('button', { name: /^2?Build the prototype/ }))).toContain('no days left');
+    press('Next: see my plan');
+    const cut = 'January ends before “Market research” is done, so nothing can follow it. Give it fewer days.';
+    expect(screen.getByRole('alert').textContent).toBe(cut);
+    expect(document.activeElement?.textContent).toContain('Market research');
+    press(/^2?Build the prototype/);
+    await title('Change this action');
+    expect(screen.getByText(cut)).toBeTruthy();
+    press('Save action');
+    expect(screen.getByRole('alert').textContent).toBe(cut);
+    press('Back');
+    await title('Break it into actions');
+    // Alone it can be saved, and says how many of its days it gets.
+    press(/^1?Market research/);
+    await title('Change this action');
+    press('One day more');
+    expect(plain(screen.getByText(/You’ll tick this on/))).toBe('You’ll tick this on 4 days, from Thu 28 Jan to Sun 31 Jan. The month ends before all your days are done.');
+  });
+
+  it('counting a number asks for it, and then what one tick counts as; excused days are only a sister’s', async () => {
+    const start = exampleSteps(JAN);
+    open({ start, sister: true });
+    fireEvent.click(screen.getByRole('radio', { name: /^I’ve reached a number/ }));
+    press('Next: break it into actions');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Number' }), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('What are you counting?'), { target: { value: 'pages' } });
+    press('Next: break it into actions');
+    await title('Break it into actions');
+    press(/^1?Market research/);
+    await title('Change this action');
+    press('Add a time of day, a MUST or excused days');
+    expect(screen.getByLabelText('Each tick counts as')).toBeTruthy();
+    expect(screen.getByText('Skip on excused days')).toBeTruthy();
+    press('Save action');
+    await title('Break it into actions');
+    press('Next: see my plan');
+    await title('Here’s your plan');
+    expect(screen.getByText('Reached at 60 pages')).toBeTruthy();
+  });
+  it('a brother isn’t asked about excused days, and a planned goal doesn’t ask what a tick counts as', async () => {
+    open({ start: exampleSteps(JAN) }, ['/goals/new?step=actions']);
+    press(/^1?Market research/);
+    await title('Change this action');
+    press('Add a time of day or make it a MUST');
+    expect(screen.queryByText('Skip on excused days')).toBeNull();
+    expect(screen.queryByLabelText('Each tick counts as')).toBeNull();
+  });
+});

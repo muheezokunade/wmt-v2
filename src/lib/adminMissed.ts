@@ -1,9 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { everyRow } from './everyRow';
 import { peopleOrNone } from './people';
+import { adminCountsKey } from './adminPages';
+import { adminMembersKey } from './adminMembers';
 import { supabase } from './supabase';
 import { naira, type MissKind, type MissStatus } from './missed';
 import { formatDateTimeIn } from './time';
+import type { UndoneDay } from './undoMissed';
 
 /** The admin missed-day queue (A-01; 07 C5, C21; canvas "Admin console · Missed days"). */
 export type QueueItem = {
@@ -21,6 +24,8 @@ export type QueueItem = {
   submitted_via?: 'app' | 'whatsapp' | null;
   bailed_at: string | null;
   confirmed_at: string | null;
+  /** An admin cleared it (clear_missed_items): nothing else ever sets this. */
+  cleared_at?: string | null;
   file_id: string | null;
   owner: { first_name: string | null; time_zone: string };
   member: { first_name: string | null };
@@ -38,25 +43,37 @@ async function inParts(ids: string[], read: (ids: string[]) => PromiseLike<{ dat
   return (await Promise.all(parts.map(read))).flatMap((a) => a.data ?? []);
 }
 
-/** Open and submitted items, and those bailed out or confirmed in the last 7 days. */
+/** MISSED-TABS: how far back the Confirmed and Cleared tabs go. */
+export const SETTLED_DAYS = 30;
+const settledSince = (now = Date.now()) => new Date(now - SETTLED_DAYS * 86_400_000).toISOString();
+
+/**
+ * MISSED-TABS: what's still to do, and what an admin confirmed or cleared, or coins paid for, since then. What the
+ * system put aside isn't listed.
+ */
+export const queueFilter = (since: string) => ['status.in.(open,submitted)', `and(status.eq.confirmed,confirmed_at.gte.${since})`,
+  `and(status.eq.bailed_out,bailed_at.gte.${since})`, `and(status.in.(confirmed,void),cleared_at.gte.${since})`].join(',');
+
+/** Open and submitted items, and those confirmed, cleared or paid with coins in the last 30 days. */
 export function useMissedQueue(spaceId: string) {
   return useQuery({
     queryKey: queueKey(spaceId),
     refetchInterval: 60_000,
     queryFn: async (): Promise<Queue> => {
       const db = supabase();
-      const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
-      // A week with many missed days is over 1,000 rows, so everything here is read in full (FULL-QUEUE).
+      // A month with many missed days is over 1,000 rows, so everything here is read in full (FULL-QUEUE).
       const rows = await everyRow<Omit<QueueItem, 'owner' | 'member' | 'file' | 'pct'>>((from, to) => db
         .from('miss_items')
-        .select('id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, bailed_at, confirmed_at, file_id')
+        .select('id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, bailed_at, confirmed_at, cleared_at, file_id')
         .eq('space_id', spaceId)
-        .or(`status.in.(open,submitted),bailed_at.gte.${week},confirmed_at.gte.${week}`)
+        .or(queueFilter(settledSince()))
         .order('due_at').order('id').range(from, to));
       const people = rows.flatMap((r) => [r.owner_id, r.member_id]);
-      const files = [...new Set(rows.map((r) => r.file_id).filter((f): f is string => Boolean(f)))];
-      const members = [...new Set(rows.map((r) => r.member_id))];
-      const days = [...new Set(rows.map((r) => r.day))];
+      // Only what's still to do opens, or says how the day scored.
+      const todo = rows.filter(toDo);
+      const files = [...new Set(todo.map((r) => r.file_id).filter((f): f is string => Boolean(f)))];
+      const members = [...new Set(todo.map((r) => r.member_id))];
+      const days = [...new Set(todo.map((r) => r.day))];
       const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
       const [byId, fileRows, results, blocked] = await Promise.all([
         peopleOrNone(people),
@@ -85,6 +102,53 @@ export function useMissedQueue(spaceId: string) {
     },
   });
 }
+
+/** Still to do: owed, or sent and waiting for an admin. */
+export const toDo = (i: Pick<QueueItem, 'status'>) => i.status === 'open' || i.status === 'submitted';
+/** Waiting for this admin. Nobody confirms their own, so theirs isn't counted, as Admin home's number (admin_waiting). */
+export const toConfirm = (i: QueueItem, userId: string | null) => i.status === 'submitted' && !isOwnItem(i, userId);
+
+export type SettledHow = 'confirmed' | 'cleared' | 'undone' | 'coins';
+/** One line of the Confirmed or the Cleared tab. `item` is missing for a whole day undone. */
+export type Settled = { key: string; how: SettledHow; at: string; name: string | null; day: string; item?: QueueItem };
+const newest = (a: Settled, b: Settled) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key);
+
+/**
+ * MISSED-TABS: the two tabs to read. An item is in one only, for what an admin did or coins paid. What the system put aside
+ * isn't listed. An admin always gives a reason for undoing a day, and the days that followed carry it too.
+ */
+export function settledLists(items: QueueItem[], undone: UndoneDay[], now = Date.now()): { confirmed: Settled[]; cleared: Settled[] } {
+  const since = now - SETTLED_DAYS * 86_400_000;
+  const confirmed: Settled[] = [], cleared: Settled[] = [];
+  for (const i of items) {
+    const line = (how: SettledHow, at: string): Settled => ({ key: i.id, how, at: new Date(at).toISOString(), name: i.owner.first_name, day: i.day, item: i });
+    if (i.cleared_at && (i.status === 'void' || i.status === 'confirmed')) cleared.push(line('cleared', i.cleared_at));
+    else if (i.status === 'confirmed' && i.confirmed_at) confirmed.push(line('confirmed', i.confirmed_at));
+    else if (i.status === 'bailed_out' && i.bailed_at) cleared.push(line('coins', i.bailed_at));
+  }
+  for (const d of undone) {
+    if (d.reason) cleared.push({ key: `${d.member.id}:${d.day}`, how: 'undone', at: new Date(d.undone_at).toISOString(), name: d.member.first_name, day: d.day });
+  }
+  const recent = (l: Settled) => Date.parse(l.at) >= since;
+  return { confirmed: confirmed.filter(recent).sort(newest), cleared: cleared.filter(recent).sort(newest) };
+}
+
+/**
+ * MISSED-TABS: what an admin just confirmed or cleared leaves To do at once, before anything is read again. Then the list,
+ * Admin home's number and who can't tick are read again behind it.
+ */
+export function settleInQueue(client: QueryClient, spaceId: string, ids: string[], how: 'confirmed' | 'cleared'): void {
+  const at = new Date().toISOString();
+  client.setQueryData<Queue>(queueKey(spaceId), (old) => old && { ...old, items: old.items.map((i) => {
+    if (!ids.includes(i.id)) return i;
+    const sent = i.status === 'submitted';
+    return { ...i, status: sent ? 'confirmed' as const : 'void' as const, confirmed_at: sent ? at : i.confirmed_at, cleared_at: how === 'cleared' ? at : null };
+  }) });
+  void readAgain(client, spaceId);
+}
+/** After anything an admin decides here: this list, Admin home's number, and who can't tick. */
+export const readAgain = (client: QueryClient, spaceId: string) =>
+  Promise.all([queueKey(spaceId), adminCountsKey(spaceId), adminMembersKey(spaceId)].map((key) => client.invalidateQueries({ queryKey: key })));
 
 export async function reviewItem(itemId: string, accept: boolean, note?: string): Promise<void> {
   const { error } = await supabase().rpc('review_miss_item', { p_item: itemId, p_accept: accept, p_note: note ?? null });

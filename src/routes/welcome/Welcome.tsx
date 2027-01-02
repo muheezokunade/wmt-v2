@@ -30,7 +30,7 @@ import { lastStepUrl } from '../../lib/whatsappLastStep';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
-import { prayersApartOn } from '../../lib/prayersApart';
+import { PRAYERS_COMPULSORY, prayersApartOn } from '../../lib/prayersApart';
 
 /**
  * The first 10 days (D-11; 07 C20; canvas First 10 days 1 to 6): six short steps after joining.
@@ -554,7 +554,8 @@ export function Component() {
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
         {/* PRAYERS-APART: their first counted day is tomorrow, so the new words come the day before the start date. */}
         <p className={s.note}>{apartFromFirstDay
-          ? 'Your five prayers come first, and all five must be ticked. These are extra: 80% of them counts the day.'
+          ? rules.data?.prayersMust ?? PRAYERS_COMPULSORY ? 'Your five prayers come first, and all five must be ticked. These are extra: 80% of them counts the day.'
+            : 'Your five prayers come first: tick each one after you pray it. These are extra: 80% of them counts the day.'
           : 'Your five prayers count from your first day too. These are extra.'}</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
@@ -649,9 +650,9 @@ export function Component() {
     // day also needs all five prayers. Before it, the two lines read as they do now.
     const apart = apartFromFirstDay;
     const list: Array<[string, ReactNode]> = [
-      [apart ? `All five prayers and ${r.standard}% of your actions by ${lock}? You’re good.` : `${r.standard}% by ${lock}? You’re good.`,
-        <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
-      [apart ? `A prayer left, or under ${r.standard}%? That’s a missed day.` : `Under ${r.standard}%? That’s a missed day.`,
+      [apart && !r.prayersMust ? `${r.standard}% of your actions by ${lock}? You’re good.` : apart ? `All five prayers and ${r.standard}% of your actions by ${lock}? You’re good.` : `${r.standard}% by ${lock}? You’re good.`,
+        <>{apart && !r.prayersMust ? 'Tick your five prayers too, after you pray each one. They aren’t part of the 80%, and leaving one unticked doesn’t make the day missed. 100% of your actions is a perfect day.' : '100% is a perfect day.'}{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
+      [apart && r.prayersMust ? `A prayer left, or under ${r.standard}%? That’s a missed day.` : `Under ${r.standard}%? That’s a missed day.`,
         owed.length
           ? <>You {owed[0]}{owed[1] && <>, and {owed[1]}</>}.{r.pledgeKobo > 0 && ' It goes to the charity, not to WMT.'} If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
@@ -775,6 +776,7 @@ export function Component() {
           <ShareRow icon="sees" title={solo ? 'Your buddy sees:' : 'Your family and buddy see:'}>your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
           <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
           <ShareRow icon="nobody" title="They don’t see:">your goals or actions. The owner and admins see your days, and your actions on a day you missed.</ShareRow>
+          <ShareRow icon="sees" title="The leaderboard:">once a day has closed, everyone in your group sees your name with your % for it, your streak and your missed days. You can hide your name from members in Settings. The owner and admins still see it.</ShareRow>
         </ul>
         {familyCard}
         <div className={s.spacer} />

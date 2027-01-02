@@ -16,6 +16,7 @@ export function seedUndoMissed(qc: QueryClient, spaceId: string, params: URLSear
       row('k', 'Kareem', 5, { pct: 50, pardon_open: true }),
     ],
     undone: [
+      { day: ago(6), reason: null, followed: true, undone_at: new Date(Date.now() - 5 * 86_400_000).toISOString(), by: null, member: { id: 'y', first_name: 'Yusuf' } },
       { day: ago(9), reason: 'The app was down that evening and ticks did not save.', followed: false, undone_at: new Date(Date.now() - 8 * 86_400_000).toISOString(), by: 'Muheez', member: { id: 'z', first_name: 'Zainab' } },
       { day: ago(8), reason: 'The app was down that evening and ticks did not save.', followed: true, undone_at: new Date(Date.now() - 8 * 86_400_000).toISOString(), by: 'Muheez', member: { id: 'z', first_name: 'Zainab' } },
     ],

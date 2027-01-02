@@ -195,7 +195,7 @@ export function dayWord(iso: string): string {
 }
 
 const FAILURES: Record<string, string> = {
-  edit_directly: 'The month-end window is open, so you can change your plan yourself now.',
+  edit_directly: 'Goal setting is open, so you can change this yourself now.',
   already_waiting: 'You already have a request waiting for this action.',
   no_change: 'Change something first: nothing is different yet.',
   bad_change: 'Check the action: a name of 2 to 120 letters, at least one day, a time if "At a time", and 1 to 1,000 per tick.',

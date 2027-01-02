@@ -83,6 +83,8 @@ export function pauseMovesFee(made?: string | null): boolean {
 export const PRAYERS_TOO = 'The app won’t count your five daily prayers on those days either.';
 export const PRAYERS_TOO_ADMIN = 'The app won’t count their five daily prayers on those days either.';
 export const PRAYERS_COUNT = 'The five daily prayers still count.';
+/** SOLAH-WORDS: while leaving a prayer doesn't make the day missed, they stay there to tick. */
+export const prayersStay = (compulsory: boolean, whose: 'Your' | 'Their') => (compulsory ? PRAYERS_COUNT : `${whose} five daily prayers stay on ${whose.toLowerCase()} list.`);
 /** The admin's sentence with the member's own word, where it sits under "All her actions" (Reviewer, #830 07:09). */
 export const prayersTooFor = (possessive: string) => PRAYERS_TOO_ADMIN.replace('their', possessive);
 

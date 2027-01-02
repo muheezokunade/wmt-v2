@@ -10,7 +10,7 @@ import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
 import { JoinLink } from './JoinLink';
-import { EXCUSED_LINE, prayersApartFor, prayersApartNow, withRulesDay } from '../../lib/prayersApart';
+import { EXCUSED_LINE, PRAYERS_COMPULSORY, prayersApartFor, prayersApartNow, withRulesDay } from '../../lib/prayersApart';
 
 export function Home() {
   return <RoutedLinks link={RouterLink}><Landing /></RoutedLinks>;
@@ -183,8 +183,8 @@ export function ManifestoPage() {
 function WhatWeDo() {
   return prayersApartNow() ? (
     <p>
-      Each member prays the five daily prayers and picks small daily actions around them. A day counts when all five
-      prayers are ticked and at least 80% of your own actions by 11pm.
+      Each member prays the five daily prayers and picks small daily actions around them. A day counts when {PRAYERS_COMPULSORY
+        ? 'all five prayers are ticked and at least 80% of your own actions by 11pm.' : 'you tick at least 80% of your own actions by 11pm.'}
     </p>
   ) : (
     <p>
@@ -218,11 +218,19 @@ function WhatCounts() {
   const { search } = useLocation();
   return prayersApartFor(search) ? (
     <>
+    {PRAYERS_COMPULSORY ? (
     <p>
       A day counts when you tick <strong>all five daily prayers</strong> that are due and at least <strong>80%</strong>{' '}
       of your own actions by <strong>11pm</strong>. The prayers aren’t part of the 80%: they stand on their own. Some
       actions you mark as MUST. Leave a prayer or a MUST unticked and the day is missed.
     </p>
+    ) : (
+    <p>
+      A day counts when you tick at least <strong>80%</strong> of your own actions by <strong>11pm</strong>. Some actions
+      you mark as MUST. Leave a MUST unticked and the day is missed. Tick your <strong>five daily prayers</strong> too,
+      after you pray each one. They aren’t part of the 80%, and leaving one unticked doesn’t make the day missed.
+    </p>
+    )}
     <p>{EXCUSED_LINE}</p>
     </>
   ) : (

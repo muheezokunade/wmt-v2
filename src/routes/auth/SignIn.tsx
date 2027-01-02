@@ -6,7 +6,7 @@ import { nextInvite, peekNext } from '../../app/next';
 import { inviteStatus } from '../../lib/spaces';
 import { useQuery } from '@tanstack/react-query';
 import { WHY } from './inviteWords';
-import { errorId, useFormErrors } from '../../components/ui';
+import { errorId, useFormErrors } from '../../components/ui/formErrors';
 import { GoogleG } from '../../components/GoogleG';
 import { OpenOutside } from '../../components/OpenOutside';
 import { inAppBrowser, signInAddress } from '../../lib/inAppBrowser';

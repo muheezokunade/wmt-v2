@@ -1,35 +1,34 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
+import { Button, ButtonLink, LoadError, Row, Sheet, TextButton } from '../../components/ui';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
-import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, REPORT_BUILT, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, withCommas, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
+import { useRoom } from '../../lib/coachPanel';
 import { FOCUS } from '../../lib/starterPlan';
 import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
 import { ReportAnswer } from './CoachReport';
-import { Bubble, CoachIcon, Fact, Sky, areaIcon } from './CoachParts';
+import { Bubble, CoachFrame, CoachIcon, Fact, Page, areaIcon } from './CoachParts';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
-/** COACH: "Plan with me" (/goals/coach). The agreement, the chat, the plan to edit, and every way it can end. */
-export function Component() {
-  const navigate = useNavigate();
+/** COACH: "Plan with me", in its sheet or window (CoachPanel). The agreement, the chat, the plan to edit, and every way it can end. */
+export function Coach({ month: asked, plan: fromPlan = false }: { month?: string | null; plan?: boolean }) {
+  const { shown, close } = useContext(CoachFrame);
   const space = useSpace();
   const auth = useAuth();
   const userId = auth.user?.id ?? null;
-  const [params] = useSearchParams();
-  const out = params.get('from') === 'plan' ? '/goals/plan' : '/goals';
   const queryClient = useQueryClient();
   const coach = useCoach(userId);
   const profile = useProfile(userId).data;
@@ -40,45 +39,42 @@ export function Component() {
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   const change = (patch: Partial<CoachState>) =>
     queryClient.setQueryData<CoachState>(coachKey(userId ?? ''), (now) => (now ? { ...now, ...patch } : now));
+  // Put away with nothing left to do: the next time they open it, it's new.
+  useEffect(() => { if (!shown) { setStopped(false); setSaved(null); setYoung(null); } }, [shown]);
 
   const state = coach.data;
-  const month = params.get('month') ?? coachMonth(profile?.time_zone);
-  const editor = `/goals/new?month=${state?.session?.month ?? month}${out === '/goals/plan' ? '&from=plan' : ''}`;
+  const month = asked ?? coachMonth(profile?.time_zone);
+  const editor = `/goals/new?month=${state?.session?.month ?? month}${fromPlan ? '&from=plan' : ''}`;
 
   const worked = unsure && state?.agreed === null;
   useEffect(() => { if (worked && userId) keepWords(userId, ''); }, [worked, userId]);
-
-  let body: ReactNode;
-  if (stopped || worked) body = <Stopped editor={editor} />;
-  else if (young) body = <Young {...young} />;
-  else if (saved) body = <Saved {...saved} onAgain={() => setSaved(null)} again={state?.open === true} />;
-  else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
-  else if (!state || !userId) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
-  else if (state.shut) body = <Young deleted shut />;
   // Not one of the people it's open to: nothing about the coach, as everywhere else.
-  else if (!state.open && !state.agreed) return <Navigate to={out} replace />;
-  else if (!state.open) body = <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>;
-  else if (state.agreed !== COACH_VERSION) {
-    body = state.full
+  const nothing = Boolean(state && !state.open && !state.agreed && !state.shut) && !stopped && !worked && !young && !saved;
+  useEffect(() => { if (nothing && shown) close(); }, [nothing, shown, close]);
+
+  if (stopped || worked) return <Stopped editor={editor} />;
+  if (young) return <Young {...young} />;
+  if (saved) return <Saved {...saved} onAgain={() => setSaved(null)} again={state?.open === true} />;
+  if (notLoaded(coach)) return <Page title={NAME}><LoadError what="the coach" reads={[coach]} /></Page>;
+  if (!state || !userId) return <Page title={NAME}><div aria-busy="true" style={{ minHeight: 240 }} /></Page>;
+  if (state.shut) return <Young deleted shut />;
+  if (nothing) return null;
+  if (!state.open) return <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>;
+  if (state.agreed !== COACH_VERSION) {
+    return state.full
       ? <Ended title="The coach is full for now" editor={editor}>We’re trying it with a small number of members first. We’ll open it to more soon.</Ended>
       : <Agreement editor={editor} onAgreed={() => change({ agreed: COACH_VERSION })} />;
-  } else {
-    body = (
-      <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
-        onUnsure={() => setUnsure(true)}
-        onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
-        onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
-        onSession={(session) => change({ session })}
-        onSaved={(m, goal) => { change({ session: null }); setSaved({ month: m, goal }); }} />
-    );
   }
   return (
-    <div className={s.look}>
-      {!(state?.open && state.agreed === COACH_VERSION && !stopped && !saved && !young) && <SubHeader title="Plan with me" onBack={() => navigate(out)} />}
-      {body}
-    </div>
+    <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
+      onUnsure={() => setUnsure(true)}
+      onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
+      onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
+      onSession={(session) => change({ session })}
+      onSaved={(m, goal) => { change({ session: null }); setSaved({ month: m, goal }); }} />
   );
 }
+const NAME = 'Plan with me';
 
 /** The first visit: what is sent, to whom, what isn't, and how to stop. Nothing is sent before they agree. */
 function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void }) {
@@ -100,10 +96,13 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
     }
   }
   return (
-    <div className={`${g.body} ${s.stack}`}>
-      <Sky title="Say what you want. Leave with a plan."><p>The coach asks about your days, then suggests small actions. You decide what to keep.</p></Sky>
+    <Page title={NAME} sky={<><h2>Say what you want. Leave with a plan.</h2><p>The coach asks about your days, then suggests small actions. You decide what to keep.</p></>}
+      foot={<>
+        {bad && <p className={g.errors} role="alert">That didn’t save. Check your connection and try again.</p>}
+        <Button block disabled={!adult || !yes || busy} progress={busy ? 'busy' : undefined} onClick={() => void agree()}>{busy ? 'Starting…' : 'Agree and start'}</Button>
+        <p className={s.under}><Link to={editor} className={g.textLink}>No thanks, I’ll write my own goal</Link></p>
+      </>}>
       <h3 className={s.label}>Before you start</h3>
-      <div className={s.card}>
         <ul className={s.shortFacts}>
           <Fact icon="spark" title="It’s an AI, not a person">It can be wrong. It gives no religious rulings, and no medical, legal or money advice.</Fact>
           <Fact icon="out" title="What you type, and what you pick, goes to Anthropic">Their AI writes the replies, outside Nigeria. They delete it within 30 days, or up to 2 years if their safety checks flag it.</Fact>
@@ -111,8 +110,7 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
           <Fact icon="pen" title="Leave out names and health details">We take out the emails, phone numbers and links we recognise. A name you type is sent.</Fact>
         </ul>
         <button type="button" className={s.more} onClick={() => setAll(true)}>Read all of it</button>
-      </div>
-      <div className={s.card}>
+      <div className={s.ticks}>
         <label className={s.agree}>
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
           <span>I’m 18 or older.</span>
@@ -122,11 +120,8 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
           <span>I agree that what I type here, including anything I say about my religion or my health, is sent to Anthropic outside Nigeria.</span>
         </label>
       </div>
-      {bad && <p className={g.errors} role="alert">That didn’t save. Check your connection and try again.</p>}
-      <Button block disabled={!adult || !yes || busy} progress={busy ? 'busy' : undefined} onClick={() => void agree()}>{busy ? 'Starting…' : 'Agree and start'}</Button>
-      <p className={s.under}><Link to={editor} className={g.textLink}>No thanks, I’ll write my own goal</Link></p>
       {all && <Sheet title="What is sent, and to whom" closeLabel="Close" closeRow onClose={() => setAll(false)}><div className={s.look}><WhatIsSent /></div></Sheet>}
-    </div>
+    </Page>
   );
 }
 
@@ -162,7 +157,9 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
   onStop: () => void; onUnsure: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
-  const navigate = useNavigate();
+  const { shown, close, answered } = useContext(CoachFrame);
+  const seen = useRef(shown);
+  seen.current = shown;
   const [about, setAbout] = useState(false);
   const [text, setText] = useState(() => keptWords(userId));
   const [areas, setAreas] = useState<string[]>([]);
@@ -200,13 +197,15 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
     if (!el) return;
     const now = (composer.current?.offsetHeight ?? 0) - el.offsetHeight;
     if (!tooLong) around.current = now;
-    el.style.maxHeight = tooLong && now > around.current ? `max(5.5rem, calc(33vh - ${now - around.current}px))` : '';
+    el.style.maxHeight = tooLong && now > around.current ? `max(5.5rem, calc(var(--third) - ${now - around.current}px))` : '';
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   });
   useEffect(() => {
     if (count || sending || aside) end.current?.scrollIntoView?.({ block: 'end' });
-  }, [count, sending, aside]);
+  }, [count, sending, aside, shown]);
+  // Opened again: what stopped them earlier may be over.
+  useEffect(() => { if (shown) setFailed((now) => (now === 'today' || now === 'resting' || now === 'closed' ? null : now)); }, [shown]);
 
   // Nothing they typed, pasted or spoke is ever cut: past the limit the words stay, and Send waits.
   const tooLong = useMemo(() => overBy(text), [text]);
@@ -240,6 +239,7 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
     try {
       const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, text: clean });
       again.current = null;
+      if (!seen.current) answered();
       type('');
       setTalking(false);
       setBack(false);
@@ -272,23 +272,19 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
   const reportOn = (turn: CoachTurn) => report && (
     <ReportAnswer turn={turn} spaceId={spaceId} sent={told.includes(turn.id)} onSent={() => setTold([...told, turn.id])} onHurting={() => setHurting(true)} onYoung={() => void tooYoung()} />
   );
-
-  const header = (title: string, back: () => void) => (
-    <SubHeader title={title} subline="An AI, not a person. It can be wrong." onBack={back} action={{ label: 'About', onClick: () => setAbout(true) }} />
-  );
   const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} onUnsure={onUnsure} />;
-  const wrap = (title: string, children: ReactNode, back = () => navigate('/goals')) => <div className={s.page}>{header(title, back)}{children}{sheet}</div>;
+  const onAbout = () => setAbout(true);
 
-  if (hurting || last?.kind === 'distress') return wrap('Plan with me', <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
-  if (failed === 'today') return wrap('Plan with me', <Ended title="That’s all for today" editor={editor}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>);
-  if (failed === 'resting') return wrap('Plan with me', <Ended title="The coach is resting" editor={editor}>It has reached its limit for now, for everyone. What you typed is kept.</Ended>);
-  if (failed === 'closed' || failed === 'not_agreed') return wrap('Plan with me', <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>);
+  if (hurting || last?.kind === 'distress') return <><Distress onAbout={onAbout} onDone={() => void leave().then(close)} />{sheet}</>;
+  if (failed === 'today') return <><Ended title="That’s all for today" editor={editor} onAbout={onAbout}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>{sheet}</>;
+  if (failed === 'resting') return <><Ended title="The coach is resting" editor={editor} onAbout={onAbout}>It has reached its limit for now, for everyone. What you typed is kept.</Ended>{sheet}</>;
+  if (failed === 'closed' || failed === 'not_agreed') return <><Ended title="The coach is closed for now" editor={editor} onAbout={onAbout}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>{sheet}</>;
   if (plan && session && (last?.kind === 'plan' ? !talking : back)) {
-    return wrap('Your plan', (
-      <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
+    return (
+      <><CoachPlanEditor onAbout={onAbout} key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
-        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} report={reportOn(turns[planAt]!)} />
-    ));
+        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} report={reportOn(turns[planAt]!)} />{sheet}</>
+    );
   }
 
   const over = failed === 'ended' || (session !== null && session.turns_left <= 0);
@@ -296,45 +292,8 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
   // They wrote, and the coach had no answer. The same line as on Ended, in the same place: the foot of the screen.
   const unanswered = !sending && (Boolean(failed) || last?.kind === 'stuck');
   const quick = last?.kind === 'ask' && !sending ? last.choices : [];
-  return (
-    <div className={s.page}>
-      {header('Plan with me', () => (talking ? setTalking(false) : navigate('/goals')))}
-      <div className={`${g.body} ${s.chat}`}>
-        {first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} month={month} />}
-        <ol className={s.turns} aria-label="Your chat with the coach">
-          {turns.map((turn) => (
-            <li key={turn.id}>
-              <p className={s.said}><span className={s.hidden}>You: </span>{turn.said}</p>
-              <Bubble>
-                <p>{replyWords(turn.reply)}</p>
-                {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <div className={s.unsafe}><Danger /><p>{REFUSED_CONTACT}</p><Contact /></div>}
-              </Bubble>
-              {reportOn(turn)}
-            </li>
-          ))}
-          {sending && (
-            <li>
-              <p className={s.said}><span className={s.hidden}>You: </span>{sending.text}</p>
-              <Bubble><p className={s.thinking}>Thinking<span aria-hidden="true">…</span></p></Bubble>
-            </li>
-          )}
-          {aside && <li><Bubble><p>{aside}</p></Bubble></li>}
-        </ol>
-        {!over && !sending && (
-          <div className={s.picks}>
-            {quick.length > 0 && (
-              <div role="group" aria-label="Quick answers">
-                {quick.map((choice) => <button key={choice} type="button" className={s.pick} onClick={() => void send(choice)}>{choice}</button>)}
-              </div>
-            )}
-            {plan && !talking && <button type="button" className={s.pick} onClick={() => setBack(true)}>See your plan</button>}
-            {last?.kind === 'stuck' && !failed && <Link to={editor} className={s.pick}>Write the goal myself</Link>}
-          </div>
-        )}
-        <div ref={end} className={s.end} />
-      </div>
-      <p className={s.hidden} role="status">{tooLong > 0 ? 'Your message is too long to send.' : sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
-      <div ref={composer} className={`${g.saveBar} ${s.composer}`} data-save-bar="">
+  const foot = (
+    <>
         {over ? (
           <>
             <p className={s.note}>{plan ? 'That’s the end of this chat. Your plan is still here.' : 'That’s the end of this chat. Start again and your first message is kept, or write the goal yourself.'}</p>
@@ -363,9 +322,46 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsur
         )}
         {/* Too long to send: nobody has heard it, so the contact is there without a tap. */}
         {(unanswered || (tooLong > 0 && !over)) && <Quiet />}
-      </div>
+    </>
+  );
+  return (
+    <Page title={NAME} onBack={talking ? () => setTalking(false) : undefined} onAbout={onAbout} foot={foot} footRef={composer} footClass={s.composer}
+      sky={first && <h2>What would you like to work on in {monthName(month)}?</h2>}>
+        {first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} />}
+        <ol className={s.turns} aria-label="Your chat with the coach">
+          {turns.map((turn) => (
+            <li key={turn.id}>
+              <p className={s.said}><span className={s.hidden}>You: </span>{turn.said}</p>
+              <Bubble>
+                <p>{replyWords(turn.reply)}</p>
+                {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <div className={s.unsafe}><Danger /><p>{REFUSED_CONTACT}</p><Contact /></div>}
+              </Bubble>
+              {reportOn(turn)}
+            </li>
+          ))}
+          {sending && (
+            <li>
+              <p className={s.said}><span className={s.hidden}>You: </span>{sending.text}</p>
+              <Bubble thinking><p className={s.thinking}>Thinking<span aria-hidden="true">…</span></p></Bubble>
+            </li>
+          )}
+          {aside && <li><Bubble><p>{aside}</p></Bubble></li>}
+        </ol>
+        {!over && !sending && (
+          <div className={s.picks}>
+            {quick.length > 0 && (
+              <div role="group" aria-label="Quick answers">
+                {quick.map((choice) => <button key={choice} type="button" className={s.pick} onClick={() => void send(choice)}>{choice}</button>)}
+              </div>
+            )}
+            {plan && !talking && <button type="button" className={s.pick} onClick={() => setBack(true)}>See your plan</button>}
+            {last?.kind === 'stuck' && !failed && <Link to={editor} className={s.pick}>Write the goal myself</Link>}
+          </div>
+        )}
+        <div ref={end} className={s.end} />
+      <p className={s.hidden} role="status">{tooLong > 0 ? 'Your message is too long to send.' : sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
       {sheet}
-    </div>
+    </Page>
   );
 }
 
@@ -381,14 +377,13 @@ const replyWords = (reply: CoachReply): string => {
   return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
 };
 
-function Start({ areas, onAreas, goals, included, onIncluded, month }: {
-  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; month: string;
+function Start({ areas, onAreas, goals, included, onIncluded }: {
+  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void;
 }) {
   const [telling, setTelling] = useState(false);
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   return (
     <>
-      <h2 className={s.lead}>What would you like to work on in {monthName(month)}?</h2>
       <div className={s.areas} role="group" aria-label="Areas">
         {FOCUS.map((f) => <button key={f.id} type="button" className={s.area} aria-pressed={areas.includes(f.id)} onClick={() => onAreas(flip(areas, f.id))}><CoachIcon name={areaIcon(f.id)} />{f.label}</button>)}
       </div>
@@ -421,6 +416,16 @@ function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStoppe
   const api = useContext(CoachApiContext);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
+  const button = useCoachButton(useAuth().user?.id ?? null, true);
+  const { close } = useContext(CoachFrame);
+  const room = useRoom();
+  const navigate = useNavigate();
+  /** To the switch for the round button. On a phone, leaving the page closes the coach by itself; a window is closed first. */
+  function toButton() {
+    onClose();
+    if (room) close();
+    navigate('/you/settings#coach-button');
+  }
   async function stop() {
     setBusy(true);
     setBad(false);
@@ -435,6 +440,7 @@ function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStoppe
   }
   return (
     <Sheet title="About the coach" closeLabel="Close" closeRow onClose={onClose}><div className={s.look}>
+      {button.known && <div className={s.toButton}><Row title={button.off ? 'Show the coach button' : 'Hide the coach button'} subline="Opens Settings. Your chats stay." onClick={toButton} /></div>}
       <Button variant="secondary" block className={g.deleteButton} disabled={busy} onClick={() => void stop()}>{busy ? 'Stopping…' : 'Stop and delete my chats'}</Button>
       {bad && <p className={g.errors} role="alert">We couldn’t check that it went through. Try again.</p>}
       <p className={s.stopNote}>One tap. Goals you saved stay.</p>
@@ -444,13 +450,13 @@ function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStoppe
 }
 
 /** An ending: the title and first words on the sky, then the ways on. */
-function End({ title, lead, quiet = false, children }: { title: string; lead: ReactNode; quiet?: boolean; children: ReactNode }) {
-  return <div className={`${g.body} ${s.stack}`} role={quiet ? undefined : 'status'}><Sky title={title}><p>{lead}</p></Sky>{children}</div>;
+function End({ title, lead, quiet = false, onAbout, children }: { title: string; lead: ReactNode; quiet?: boolean; onAbout?: () => void; children: ReactNode }) {
+  return <Page title={NAME} onAbout={onAbout} sky={<div role={quiet ? undefined : 'status'}><h2>{title}</h2><p>{lead}</p></div>}><div className={s.stack}>{children}</div></Page>;
 }
 
 /** Any way the coach can't go on: always with the ordinary goal editor one tap away. */
-const Ended = ({ title, editor, children }: { title: string; editor: string; children: ReactNode }) => (
-  <End title={title} lead={children} quiet>
+const Ended = ({ title, editor, onAbout, children }: { title: string; editor: string; onAbout?: () => void; children: ReactNode }) => (
+  <End title={title} lead={children} quiet onAbout={onAbout}>
     <ButtonLink to={editor} block>Write my own goal</ButtonLink>
     <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
     <Quiet />
@@ -459,7 +465,7 @@ const Ended = ({ title, editor, children }: { title: string; editor: string; chi
 
 const Stopped = ({ editor }: { editor: string }) => (
   <End title="You’ve stopped the coach" lead="We’ve deleted your chats, and nothing more is sent.">
-    <ul className={`${s.card} ${s.shortFacts}`}>
+    <ul className={s.shortFacts}>
       <Fact icon="lock" title="In WMT">Copies in our encrypted backups go within 30 days. Goals you saved are still yours.</Fact>
       <Fact icon="out" title="At Anthropic">Anthropic deletes its copy within 30 days too, unless its safety checks flagged it.</Fact>
       <Fact icon="spark" title="If you come back">We’ll ask you to agree again.</Fact>
@@ -472,7 +478,7 @@ const Stopped = ({ editor }: { editor: string }) => (
 /** Written by us. They told the coach they're under 18. `shut`: for the second time, so it stays closed until somebody checks. */
 const Young = ({ deleted, shut }: { deleted: boolean; shut: boolean }) => (
   <End title="The coach is for adults" lead="You said you’re under 18, so the coach stops here and nothing more is sent.">
-    <div className={`${s.card} ${s.plain}`}>
+    <div className={s.plain}>
       <p>{deleted ? 'We’ve deleted your chats with it, and kept only that you told us, and when.' : 'We couldn’t delete your chats just now. Go to You › Settings and tap Stop and delete my chats.'}</p>
       <p>A parent, or an adult you trust, can help you plan. {shut
         ? 'You’ve told us this twice, so the coach stays closed for you. If we got your age wrong, tell us in You › Settings › Report a problem.'
@@ -514,15 +520,15 @@ const Quiet = () => (
 );
 
 /** Written by us, never the model: plain and calm, with no picture. Danger now comes first, then the person Muheez chose. */
-function Distress({ onDone }: { onDone: () => void }) {
+function Distress({ onDone, onAbout }: { onDone: () => void; onAbout: () => void }) {
   return (
-    <div className={`${g.body} ${s.stack}`} role="alert">
+    <Page title={NAME} onAbout={onAbout}><div className={s.stack} role="alert">
       <h2 className={s.lead}>Let’s leave the plan for now</h2>
       <p className={s.text}>What you wrote sounds very heavy, and you matter more than any goal. This coach is only an AI, so it isn’t the right help for this. Please talk to a person today.</p>
       <div className={s.danger}><Danger /></div>
       <Contact />
       <p className={s.text}>If {DISTRESS_CONTACT.who} doesn’t answer, talk to someone else you trust. Please don’t stay alone with this.</p>
       <TextButton onClick={onDone}>Close the coach</TextButton>
-    </div>
+    </div></Page>
   );
 }

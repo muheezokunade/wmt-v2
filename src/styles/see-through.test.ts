@@ -22,6 +22,8 @@ const SEE_THROUGH: Record<string, { looks: Look[]; measured: string }> = {
   'src/routes/goals/Goals.module.css .saveBar': { looks: ['dawn', 'dusk'], measured: 'goal editor: 3% and 6% on average (6% and 14% at most); its button 15.6:1 and 17.4:1' },
   'src/routes/welcome/Welcome.module.css .read': { looks: ['dawn', 'dusk'], measured: "Welcome's last step, blurred 10px: 4% and 9% (6% and 14% at most); its words 4.95:1 and 9.9:1" },
   'src/routes/adhkaar/Adhkaar.module.css .foot': { looks: ['dawn', 'dusk'], measured: 'the counting button\'s bar: only its top 18px fades, and solid below (2 January); Back and Skip start 40px down or more, and the button is solid itself' },
+  'src/routes/goals/GoalSteps.module.css .foot': { looks: ['dawn', 'dusk'], measured: 'setting a goal: only its top 14px fades, and solid below (2 January); its words and button start 16px down' },
+  'src/routes/goals/GoalSteps.module.css .done::before': { looks: ['dawn', 'dusk'], measured: "the sky behind the saved goal's own words: it's under the page, not over it" },
   // Beside the page in their own column (laptop widths): nothing scrolls under them, so only the page's own colour comes through.
   'src/app/AppShell.module.css .adminNav': { looks: ['dawn', 'dusk'], measured: "admin menu at 1280: 14% and 91% of the page's own colour; its words 5.1:1 and 8.5:1" },
   'src/routes/admin/Admin.module.css .split .detail': { looks: ['dawn', 'dusk'], measured: 'Members and Missed days detail at 1280: 11% and 93%; its words (enabled) 5.1:1 and 8.5:1' },
@@ -29,6 +31,7 @@ const SEE_THROUGH: Record<string, { looks: Look[]; measured: string }> = {
   'src/routes/store/Store.module.css .bigPicture': { looks: ['dawn', 'dusk'], measured: "a product's picture from 820px, with no words of its own; the product's text is in the next column and never passes under it" },
   // Scrims: they dim the page on purpose and hold no words. The sheet over each is solid (0.1% comes through, words 8:1 and up).
   'src/components/ui/Sheet.module.css .backdrop': { looks: ['dawn', 'dusk'], measured: 'scrim under every Sheet' },
+  'src/routes/goals/CoachPanel.module.css .over': { looks: ['dawn', 'dusk'], measured: "scrim under the coach's panel, or on a laptop its place in the corner; the panel in it is solid (31 Dec: 0.0% at 390 and 1280)" },
   'src/routes/today/BeltSheet.module.css .backdrop': { looks: ['dawn', 'dusk'], measured: 'scrim under the belt sheet' },
   'src/routes/today/TickSheet.module.css .backdrop': { looks: ['dawn', 'dusk'], measured: 'scrim under the tick sheet' },
 };

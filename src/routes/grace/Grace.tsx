@@ -8,7 +8,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { bookLeave, cancelLeave, graceKey, graceMessage, requestPardon, useGrace, votePardon } from '../../lib/grace';
 import { isoDate } from '../../lib/goals';
-import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { apartOn, usePrayersApartFrom, usePrayersCompulsory } from '../../lib/prayersApartDay';
 import { BAIL_COST, naira, useMyMissItems } from '../../lib/missed';
 import { clockLabel, useSpaceRules, type SpaceRules } from '../../lib/onboarding';
 import { addDays, dayOptions, pauseDates } from '../../lib/pauseRequests';
@@ -34,6 +34,7 @@ const STATUS: Record<string, { word: string; tone: 'ok' | 'bad' | '' }> = {
 export function Component() {
   const space = useSpace();
   const apartFrom = usePrayersApartFrom(space.id);
+  const compulsory = usePrayersCompulsory(space.id);
   const auth = useAuth();
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
@@ -226,8 +227,8 @@ export function Component() {
         </RuleRow>
         {sleptOff.data?.enabled && (
           <RuleRow title="I slept off" summary="Once a month, reopen a missed day.">
-            Slept through and missed a day? Once a calendar month you can reopen one missed day and tick it as if it were before 11pm.
-            {apartOn(apartFrom.data, isoDate(new Date())) ? 'If you tick all five prayers and get your own actions above 80%' : 'If you get the day above 80%'}, anything still owed for it (voice notes, a donation) is cleared and any coins you paid to
+            Slept through and missed a day? Once a calendar month you can reopen one missed day and tick it as if it were before 11pm.{' '}
+            {apartOn(apartFrom.data, isoDate(new Date())) ? `If you ${compulsory ? 'tick all five prayers and ' : ''}get your own actions above 80%` : 'If you get the day above 80%'}, anything still owed for it (voice notes, a donation) is cleared and any coins you paid to
             clear it come back. If not, it&apos;s still owed, but it doesn&apos;t count against the day you use this on. Your
             buddy is told. It doesn&apos;t carry over to the next month.
           </RuleRow>

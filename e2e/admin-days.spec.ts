@@ -95,6 +95,37 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
   });
 }
 
+// Muheez, 2 Jan: "the confirmed and the cleared ones in tabs of their own".
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`MISSED-TABS: to do, confirmed and cleared in ${look}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    await page.goto('/dev/you/missed-days');
+    const shown = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    if (process.env.LOOKS_ON === '1') expect(shown).toBe(look);
+    else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    const tab = (name: RegExp) => page.getByRole('radio', { name });
+    await expect(tab(/^To do 3$/)).toBeChecked();
+    for (const [name, words] of [[/^Confirmed 4$/, /^Confirmed \w{3} \d/], [/^Cleared 5$/, /^Cleared by an admin \w{3} \d/]] as const) {
+      await tab(name).click();
+      expect((await tab(name).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByText(words).first()).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Item to confirm' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^To confirm/ })).toHaveCount(0);
+      await checkScreen(page, testInfo, seen, `missed-tab-${name.source.slice(1, 8).toLowerCase()}-${look}`, 'Missed days');
+      await noViolations(page);
+    }
+    await tab(/^Cleared 5$/).focus();
+    await page.keyboard.press('ArrowRight'); // round to the first
+    await expect(tab(/^To do 3$/)).toBeFocused();
+    await page.goto('/dev/you/missed-days?settled');
+    await expect(page.getByText('Nothing to do. Every missed day is dealt with.')).toBeVisible();
+    await checkScreen(page, testInfo, seen, `missed-tab-none-${look}`, 'Missed days');
+    await noViolations(page);
+    expect(seen.pageErrors).toEqual([]);
+  });
+}
+
 // The Auditor's walk, 23 Dec: after Clear on a short phone the line that says what was cleared was below the screen, and
 // at 200% text the due time left the words 119px.
 for (const big of [false, true]) {

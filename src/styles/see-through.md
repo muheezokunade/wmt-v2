@@ -20,6 +20,8 @@ page, then over plain black and plain white with its own words hidden.
 | Welcome's last step (`Welcome .read`, blurred 10px) | 9% / 4% (14 / 6 at most) | 9.9 / 4.95 | readable |
 | Goal editor's bar (`Goals .saveBar`) | 6% / 3% (14 / 6 at most) | 17.4 / 15.6 | readable |
 | Adhkaar's counting bar (`Adhkaar .foot`, 2 January) | only its top 18px fades; 0% below | on the solid part | readable: Back and Skip start 40px down or more (390 by 844 and by 640), and the round button is solid itself |
+| Setting a goal, its bar (`GoalSteps .foot`, 2 January) | only its top 14px fades; 0% below | on the solid part | readable: its words and button start 16px down |
+| The saved goal's sky (`GoalSteps .done::before`) | under the page, not over it | none of its own | nothing is behind it but the page's own colour |
 | A product's picture, from 820px (`Store .bigPicture`) | not measured | none of its own | a picture; the product's text is in the next column |
 | Scrims under the shared Sheet, the tick sheet and the belt sheet (`.backdrop`) | dim the page on purpose | none of their own | the sheets over them are solid: 0.1%, words 12.0 / 8.1 |
 
@@ -27,13 +29,13 @@ page, then over plain black and plain white with its own words hidden.
 - the shared Sheet (tick, belt, Clear), the video player;
 - the family write bar, a post's reply bar, Welcome's next bar;
 - the Store header, the week story;
-- the admin settings bar, the New post bar.
+- the admin settings bar, the New post bar;
+- the coach's panel (#1016), measured on 31 December at 390 and 1280: `CoachPanel .over` is only the scrim round it.
 
 **Close my day's bar** is in the page, not over it, in Dawn and Dusk.
 
 **Read from their CSS, not opened:**
 - **the Quran sheet:** a solid layer under it in both looks;
-- **the coach's panel (#1016):** its own paper;
 - **the update bar and the skip link:** their own solid colours.
 
 **How to add one:** something new over a page must be painted solid in both looks. If it can't be, measure it the same way

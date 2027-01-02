@@ -5,12 +5,13 @@ import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { graceKey } from '../../lib/grace';
-import { isoDate, monthStart, useGoals } from '../../lib/goals';
+import { isoDate, lastDay, monthStart, useGoals } from '../../lib/goals';
 import { useMembership } from '../../lib/membership';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, PRAYERS_COUNT, PRAYERS_TOO, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, pauseMovesFee, requestPause,
+  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, PRAYERS_TOO, prayersStay, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, pauseMovesFee, requestPause,
   useBookedPauses, useMyPauseRequests, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
+import { usePrayersCompulsory } from '../../lib/prayersApartDay';
 import s from './Grace.module.css';
 
 /** How far ahead the list of start days goes. */
@@ -68,6 +69,7 @@ function BookedCard({ p, today, onCancel, busy }: { p: BookedPause; today: strin
  */
 export function Component() {
   const space = useSpace();
+  const compulsory = usePrayersCompulsory(space.id);
   const auth = useAuth();
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
@@ -92,14 +94,17 @@ export function Component() {
   const end = addDays(start || tomorrow, days - 1);
   // Her actions in the month the pause starts, grouped by goal.
   const goals = useGoals(space.id, userId, monthStart(new Date(`${start || tomorrow}T12:00:00`)));
-  const groups = useMemo(() => (goals.data ?? []).filter((g) => g.actions.some((a) => a.id)), [goals.data]);
+  // GOAL-STEPS: one whose last day is before the pause has nothing to pause.
+  const from = start || tomorrow;
+  const live = useMemo(() => (goals.data ?? []).map((g) => ({ ...g, actions: g.actions.filter((a) => (lastDay(a) ?? from) >= from) })), [goals.data, from]);
+  const groups = useMemo(() => live.filter((g) => g.actions.some((a) => a.id)), [live]);
   const list = requests.data ?? [];
   const reasonOk = reason.trim().length >= MIN_REASON;
   const ready = Boolean(start) && start >= tomorrow && reasonOk && (scope === 'all' || chosen.length > 0);
   // An action without an id (never the case for saved actions, which this page reads) counts as not chosen.
-  const allActions = (goals.data ?? []).flatMap((g) => g.actions);
+  const allActions = live.flatMap((g) => g.actions);
   const everyAction = scope === 'all' || (allActions.length > 0 && allActions.every((a) => Boolean(a.id) && chosen.includes(a.id as string)));
-  const prayersLine = everyAction ? PRAYERS_TOO : scope === 'some' && chosen.length > 0 ? PRAYERS_COUNT : null;
+  const prayersLine = everyAction ? PRAYERS_TOO : scope === 'some' && chosen.length > 0 ? prayersStay(compulsory, 'Your') : null;
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);

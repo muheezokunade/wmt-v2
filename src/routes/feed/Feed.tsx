@@ -11,7 +11,7 @@ import {
   type CommunityFeed,
   type CommunityWrite,
 } from '../../lib/community';
-import { FlagIcon, FollowIcon, HideIcon, MuteIcon, PhotoIcon, RepostIcon, SaveIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
+import { FlagIcon, FollowIcon, HideIcon, MuteIcon, PhotoIcon, RepostIcon, SaveIcon, ShareIcon, TrashIcon } from '../../components/ui/feedIcons';
 import { PostMedia } from './PostMedia';
 import type { PostKind } from '../../components/ui';
 import { HIDDEN_WORDS, hideWords, useHiding } from './useHiding';

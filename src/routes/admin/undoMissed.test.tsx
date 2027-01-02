@@ -66,6 +66,19 @@ describe('UNDO-MISS: Admin › Missed days › Undo a missed day', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('That day no longer counts as missed. Refresh and look again.');
   });
 
+  it('Undone lately: an undo gives its reason and who, and a day the app put right says only that', async () => {
+    const view = renderApp('/admin/missed-days/undo', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    const row = (id: string, more: Partial<undo.UndoneDay>): undo.UndoneDay =>
+      ({ day: '2027-03-10', reason: 'The app was down.', followed: false, undone_at: '2027-03-12T09:00:00Z', by: 'Amina', member: { id, first_name: id }, ...more });
+    view.queryClient.setQueryData(undo.undoMissedKey(TEST_SPACE.id), { missed: [], undone: [
+      row('Halimah', {}), row('Zainab', { followed: true, by: null }), row('Yusuf', { reason: null, followed: true, by: null }),
+    ] } satisfies undo.MissedDays);
+    expect(await screen.findByText('“The app was down.” · Amina')).toBeTruthy();
+    expect(screen.getByText('Followed from another day · “The app was down.” · an admin')).toBeTruthy();
+    expect(screen.getByText('Put right by the app').parentElement?.textContent).toMatch(/^Yusuf · Wed,? 10 MarPut right by the app$/);
+    expect(document.body.textContent).not.toMatch(/null/);
+  });
+
   it('members can\'t open it', async () => {
     open([], 'member');
     expect(await screen.findByText('Only the group\'s owner and admins can undo a missed day.')).toBeTruthy();

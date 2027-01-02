@@ -1,6 +1,9 @@
 import { prayersApartKey } from '../../lib/prayersApartDay';
 import { seedMissedDay } from './missedDaySample';
 import { useState } from 'react';
+import { AppShell } from '../../app/AppShell';
+import { CoachApiContext, coachKey } from '../../lib/coach';
+import { pretend } from './CoachPreview';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
@@ -37,6 +40,7 @@ import { addDays } from '../../lib/excused';
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
  * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
+ * COACH-BUTTON: ?coach=<a state of /dev/coach> has the whole app frame round it, with the coach's button.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * FEE-DEADLINE: ?feedue is the fee due 2 days ago, unpaid, with its deadline (11pm Lagos) 3 days from now.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
@@ -129,6 +133,7 @@ function sample(): MyDay {
       ],
     },
     has_goals: true,
+    ...(params.has('upnext') ? { up_next: { id: 'p2', title: 'Build the prototype', day: new Date(Date.parse(`${day}T12:00:00Z`) + 4 * 86_400_000).toISOString().slice(0, 10) } } : {}), // GOAL-STEPS: ?upnext
     prayers_first: params.has('prayersfirst'), // FIRST-PRAYERS: ?prayersfirst, the first day the prayers count
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
     // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.
@@ -200,7 +205,8 @@ function withPrayersApart(d: MyDay): MyDay {
   const excused = Boolean(d.excused);
   const left = excused ? [] : prayers.filter((t) => !t.done).map((t) => t.builtin as string);
   const block = { due: excused ? 0 : prayers.length, done: excused ? 0 : prayers.filter((t) => t.done).length, left,
-    compulsory: !excused && !d.prayers_first && prayers.length > 0, own_total: own.length, own_done: own.filter((t) => t.done).length };
+    // SOLAH-WORDS: WMT's setting is off; ?must is a group with it on.
+    compulsory: params.has('must') && !excused && !d.prayers_first && prayers.length > 0, own_total: own.length, own_done: own.filter((t) => t.done).length };
   // As the server sends it, for yesterday's app: an unticked compulsory prayer is a MUST (today's app ignores it).
   const tasks = d.tasks.map((t) => (t.builtin && block.compulsory && !t.done ? { ...t, must: true } : t));
   return { ...d, tasks, prayers: block };
@@ -365,6 +371,8 @@ export function TodayPreview() {
         { id: 'r4', title: '90-minute deep work', must: true, builtin: null, done: false },
         { id: 'r5', title: 'Evening muhasabah', must: false, builtin: null, done: false },
       ],
+      // SOLAH-WORDS: ?apart, the prayers stood apart that day.
+      ...(params.has('apart') ? { prayers: { due: 5, done: 3, left: ['asr', 'isha'], compulsory: params.has('must'), own_total: 5, own_done: 2 } } : {}),
     } satisfies SleptOffDay);
     seedMissedDay(qc, SPACE.id, params); // MISSED-DAY-PAGE
     // M-28: any other day at /dev/today/slept-off/<day> isn't open, as the server says for a closed day.
@@ -379,13 +387,22 @@ export function TodayPreview() {
     });
     return qc;
   });
+  const [coach] = useState(() => {
+    const state = new URLSearchParams(window.location.search).get('coach');
+    if (!state) return null;
+    const made = pretend(state);
+    void made.state().then((now) => client.setQueryData(coachKey(USER.id), now));
+    return made;
+  });
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
-          </div>
+          {coach ? <CoachApiContext.Provider value={coach}><AppShell /></CoachApiContext.Provider> : (
+            <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+              <Outlet />
+            </div>
+          )}
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

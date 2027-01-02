@@ -1,0 +1,10 @@
+/* GOAL-WINDOW-OWNER: what's open now, and the form under it. */
+.open { display: grid; gap: 12px; margin-top: 12px; padding: 16px 18px; border-radius: var(--look-card-radius, var(--radius-card)); background: var(--look-card, var(--tint-today)); }
+.open h3 { margin: 0; font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+.open p { margin: 2px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.does { display: flex; flex-wrap: wrap; gap: 8px; }
+.open .does > button { flex: 1 1 8rem; border-color: transparent !important; background: rgb(127 127 127 / 16%) !important; }
+.note { margin: 16px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.when { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 10px 12px; margin: 18px 0 0; padding: 0; border: 0; }
+.when legend { padding: 0; }
+.who { margin-top: 18px; }

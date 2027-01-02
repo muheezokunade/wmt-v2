@@ -1,0 +1,13 @@
+.orb { position: relative; display: block; flex: none; overflow: hidden; border-radius: 50%; isolation: isolate;
+  background: linear-gradient(180deg, #1d3f66 0%, #5f7fa6 30%, #f2a878 58%, #ffd27a 76%); }
+/* The sun, half up. */
+.orb i { position: absolute; left: 50%; bottom: 20%; width: 40%; height: 40%; margin-left: -20%; border-radius: 50%;
+  background: radial-gradient(circle, #fffdf0 30%, #ffe9a3 72%, #ffdc86); box-shadow: 0 0 18px 5px rgba(255, 226, 140, .75); }
+/* The ground. */
+.orb b { position: absolute; left: -20%; right: -20%; bottom: -46%; height: 80%; border-radius: 50%; background: linear-gradient(180deg, #14304a, #0c1c30 60%); }
+/* A thin light on the rim, so it holds on a dark page and a light one. */
+.orb::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .14); }
+@media (prefers-reduced-motion: no-preference) {
+  .orb[data-rising] i { animation: rise 2.4s cubic-bezier(.4, 0, .3, 1) infinite; }
+}
+@keyframes rise { 0% { transform: translateY(105%); } 55%, 72% { transform: translateY(-38%); } 100% { transform: translateY(105%); } }

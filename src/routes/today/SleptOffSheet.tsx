@@ -8,10 +8,10 @@ import s from './TickSheet.module.css';
  * as the tick confirmation (D-17). Nothing changes until "Yes, I genuinely slept off"; "Cancel",
  * Escape or a tap outside change nothing. Focus stays in the sheet.
  */
-/** PRAYERS-APART: `apart` when the prayers stood apart on the day it reopens (that day's date). */
-type Props = { dayName: string; apart?: boolean; busy?: boolean; error?: string | null; onYes: () => void; onNo: () => void };
+/** PRAYERS-APART: `apart` when the prayers stood apart on the day it reopens (that day's date); `compulsory` while all five are needed for it to count. */
+type Props = { dayName: string; apart?: boolean; compulsory?: boolean; busy?: boolean; error?: string | null; onYes: () => void; onNo: () => void };
 
-export function SleptOffSheet({ dayName, apart = false, busy = false, error = null, onYes, onNo }: Props) {
+export function SleptOffSheet({ dayName, apart = false, compulsory = false, busy = false, error = null, onYes, onNo }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export function SleptOffSheet({ dayName, apart = false, busy = false, error = nu
         </h2>
         <p id="slept-off-text" className={s.text}>
           <strong>Allaah is witness to what you say.</strong> You can use “I slept off” once a month. It reopens {dayName} so you can tick it
-          as if it were before 11pm. {apart ? 'If you tick all five prayers and get your own actions above 80%' : 'If you get it above 80%'}, anything still owed for it (voice notes, a donation) is cleared.
+          as if it were before 11pm. {apart ? `If you ${compulsory ? 'tick all five prayers and ' : ''}get your own actions above 80%` : 'If you get it above 80%'}, anything still owed for it (voice notes, a donation) is cleared.
         </p>
         {error && (
           <p className={s.text} role="alert">

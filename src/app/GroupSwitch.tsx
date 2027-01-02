@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sheet } from '../components/ui';
+import { Sheet } from '../components/ui/Sheet';
 import { useAuth } from '../lib/auth';
 import { forgetLeft, justLeft, openGroup } from '../lib/openGroup';
 import { useMySpaces } from '../lib/spaces';

@@ -5,7 +5,7 @@ import { Button } from '../../components/ui';
 import { graceKey } from '../../lib/graceKey';
 import { missItemsKey } from '../../lib/missed';
 import { sleptOffKey, sleptOffDayName, sleptOffMessage, spendSleptOff } from '../../lib/sleptOff';
-import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { apartOn, usePrayersApartFrom, usePrayersCompulsory } from '../../lib/prayersApartDay';
 
 /** The question's own code comes when it's asked, not with every opening of Today. */
 const loadSheet = () => import('../today/SleptOffSheet');
@@ -30,6 +30,7 @@ export function SleptOffButton({ spaceId, userId, day, to, variant = 'soft' }: P
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const apartFrom = usePrayersApartFrom(spaceId);
+  const compulsory = usePrayersCompulsory(spaceId);
   const ask = () => { setFailed(false); void loadSheet().then(() => setOpen(true), () => setFailed(true)); };
 
   async function yes() {
@@ -61,6 +62,7 @@ export function SleptOffButton({ spaceId, userId, day, to, variant = 'soft' }: P
         <Suspense fallback={null}><SleptOffSheet
           dayName={sleptOffDayName(day)}
           apart={apartOn(apartFrom.data, day)}
+          compulsory={compulsory}
           busy={busy}
           error={error}
           onYes={() => void yes()}

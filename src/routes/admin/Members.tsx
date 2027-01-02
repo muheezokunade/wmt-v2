@@ -46,6 +46,7 @@ import {
 import { MemberGender } from "./MemberGender";
 import { useAuth } from "../../lib/auth";
 import { DeactivateMember, ReactivateMember } from "./MemberActive";
+import { useCanDeactivate } from "../../lib/deactivate";
 import { ROLE_WORD } from "../../lib/memberRole";
 import { MemberRole } from "./MemberRole";
 import { MemberFee } from "./MemberFee";
@@ -87,13 +88,15 @@ export function Component() {
   // MEMBERS-FILTERS: the owner's list carries each member's WhatsApp number (the read is logged).
   const owner = space.role === "owner";
   const members = useAdminMembers(space.id, true, owner);
+  const canDeactivate = useCanDeactivate(space.id, space.role);
   const lock = useSpaceRules(space.id).data?.lockTime;   // PAID-UP-TO: "access until" by the group's own lock
   const families = useFamiliesAdmin(space.id);
   const me = useAuth().user?.id;
   // N-119: /admin/members?member=… (from Problems) opens that member. ADMIN-WAITING: ?show=unpaired (from Admin home) opens on "No buddy".
   const [params] = useSearchParams();
   // NEWCOMERS: ?show=setup (from Admin home) opens on those who haven't finished setting up.
-  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : params.get("show") === "setup" ? "setup" : "all"));
+  // ADMIN-WORDS: ?show=blocked (from Admin home and Missed days) opens on "Blocked".
+  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : params.get("show") === "setup" ? "setup" : params.get("show") === "blocked" ? "blocked" : "all"));
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);
@@ -303,7 +306,7 @@ export function Component() {
                 everyone={all}
                 spaceId={space.id}
                 me={current.user_id === me}
-                mayDeactivate={space.role === "owner" && current.user_id !== me && current.role !== "owner"}
+                mayDeactivate={canDeactivate && current.user_id !== me && (owner ? current.role !== "owner" : current.role !== "owner" && current.role !== "admin")}
                 owner={space.role === "owner"}
                 canSetRole={space.role === "owner"}
                 families={families.data?.families ?? []}
@@ -404,7 +407,7 @@ function MemberDetail({
   spaceId: string;
   /** HIDE-ALL: nobody hides everything of their own. */
   me: boolean;
-  /** DEACTIVATE, OWNER-ONLY: the owner's to do, never to themselves. */
+  /** DEACTIVATE: the owner's, and an admin's the owner named (NAMED-DEACTIVATE). Never to themselves. Bringing back is the owner's. */
   mayDeactivate: boolean;
   /** OWNER-ONLY: the owner sees every email and number; an admin shows one number at a time. */
   owner: boolean;
@@ -661,9 +664,9 @@ function MemberDetail({
         </p>
       )}
       {!me && <MemberPosts member={m} spaceId={spaceId} />}
-      {active && mayDeactivate && <DeactivateMember member={m} spaceId={spaceId} onChanged={onChanged} />}
+      {active && mayDeactivate && <DeactivateMember member={m} spaceId={spaceId} owner={owner} onChanged={onChanged} />}
       {m.membership_status === "deactivated" && (
-        <ReactivateMember member={m} spaceId={spaceId} families={families} allowed={mayDeactivate} onChanged={onChanged} />
+        <ReactivateMember member={m} spaceId={spaceId} families={families} allowed={mayDeactivate && owner} onChanged={onChanged} />
       )}
     </section>
   );

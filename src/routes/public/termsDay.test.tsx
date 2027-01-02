@@ -5,6 +5,8 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Component as Terms } from './Terms';
+// SOLAH-WORDS: these are the words while a prayer left unticked makes the day missed (solahWords.test.tsx has the live ones).
+vi.mock('../../lib/prayersApart', async (real) => ({ ...(await real<object>()), PRAYERS_COMPULSORY: true }));
 
 const NEW = /you have ticked all five daily prayers that are due that day/;
 const show = (at: string) => {
