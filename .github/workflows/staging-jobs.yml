@@ -199,10 +199,17 @@ jobs:
           bash scripts/staging/drill/await-tail.sh "$RUNNER_TEMP/drain-cpu.jsonl" \
             "https://wmt-notify-staging.${sub}.workers.dev/v1/drill/${TAG}/0"
           kill -0 "$tail_pid" || { echo "::error::Staging tail unavailable"; exit 1; }
+          # The queue's own count beside the tail, which drops lines in a burst.
+          if [ "$TOTAL" = 150 ]; then bash scripts/staging/drill/queue-count.sh watch > "$RUNNER_TEMP/queue-count.jsonl" & count_pid=$!; fi
           SUPABASE_SERVICE_KEY="$service" \
           NOTIFY_URL="https://wmt-notify-staging.${sub}.workers.dev" \
           SINK_URL="https://wmt-push-sink-staging.${sub}.workers.dev" \
             bash scripts/staging/drill/run-drill.sh
+          if [ "$TOTAL" = 150 ]; then
+            wait "$count_pid" || true
+            cat "$RUNNER_TEMP/queue-count.jsonl"
+            SINCE=$(cat scripts/staging/drill/queued-at.txt) bash scripts/staging/drill/queue-count.sh totals
+          fi
       - name: "F-02 drill: report"
         if: always() && inputs.job == 'notify-drill'
         env:
