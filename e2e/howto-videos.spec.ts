@@ -46,11 +46,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.getByRole('link', { name: /^How-to videos/ }).click();
     await expect(page).toHaveURL(/\/dev\/you\/how-to$/);
 
-    // A member sees the 32 guide films under seven headings, no admin ones.
+    // A member sees the 31 guide films under seven headings, no admin ones.
     await page.goto('/dev/you/how-to?member');
     const list = page.locator('section[aria-labelledby^="howto-"]');
     await expect(list).toHaveCount(7);
-    await expect(list.getByRole('listitem')).toHaveCount(32);
+    await expect(list.getByRole('listitem')).toHaveCount(31);
     await expect(page.getByRole('list', { name: 'How-to videos for admins' })).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `howto-list-${look}`, 'How-to videos');
     await noAxeFailures(page, 'list');
@@ -72,7 +72,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     // An admin sees them all, the two admin ones last under "For admins" (P-42), and the admin home has the two
     // admin videos.
     await page.goto('/dev/you/how-to?admin');
-    await expect(page.locator('section[aria-labelledby^="howto-"]').getByRole('listitem')).toHaveCount(34);
+    await expect(page.locator('section[aria-labelledby^="howto-"]').getByRole('listitem')).toHaveCount(33);
     await expect(page.getByRole('list', { name: 'How-to videos for admins' }).getByRole('listitem')).toHaveCount(2);
     await page.goto('/dev/you/admin?admin');
     await page.getByRole('button', { name: 'Watch: managing members (37s)' }).click();

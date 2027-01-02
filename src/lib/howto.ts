@@ -68,7 +68,7 @@ export const HOWTOS: readonly HowTo[] = [
   film('Every day', '07-your-day-on-today', 'Your day on Today', 47.0),
   film('Every day', '08-how-a-day-counts', 'How a day counts', 37.1),
   film('Every day', '10-close-your-day', 'Close your day', 37.0),
-  film('Every day', '43-when-you-have-no-network', 'When you have no network', 25.5),
+  // '43-when-you-have-no-network' is out until the app opens a day with no network (aim 15 January). Its files stay.
   film('Your goals', '11-set-a-goal-that-sticks', 'Set a goal that sticks', 57.9),
   film('Your goals', '13-change-your-goals', 'Change your goals', 39.1),
   film('Your goals', '14-look-back-so-you-can-look-ahead', 'Look back, so you can look ahead', 54.4),

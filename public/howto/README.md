@@ -2,7 +2,7 @@
 
 The guide films (31 December 2026): the real app with sample members only, no real data, in Muheez's own voice. 1280x720, H.264 + AAC, faststart. The number is the guide's chapter. They took the place of the six first member videos.
 
-Left out until members can use what they show: 9, 12, 15, 28 to 33 and 41. Left out because they show ayat, and the Qur'an's text never goes in this public repository: 26 and 27.
+Left out until members can use what they show: 9, 12, 15, 28 to 33 and 41. Left out because they show ayat, and the Qur'an's text never goes in this public repository: 26 and 27. Here but out of the list until offline mode is live: 43.
 
 The two admin videos are the first ones (19 December), with a computer voice, 720x1280.
 
