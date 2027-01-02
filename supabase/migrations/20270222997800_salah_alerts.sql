@@ -331,9 +331,12 @@ grant execute on function public.prayer_days_wanted(integer), public.save_prayer
 -- 6. The claim: salah alerts first, outside the daily limit, checked again, never late; and their kind for the Worker ------
 -- p_others_first (Reviewer, #830 27 Dec 01:12): the cron's own run takes the other notices before salah alerts while the
 -- queue's runs take the salah alerts, so everything else keeps moving at prayer time too.
+-- It takes one person at a time, so runs side by side lock only who they are about to send to: a claim that locked a page of
+-- people and sent to three left the others for a later minute.
+-- seconds_left: a salah alert's 20 minutes, less how late it already is, so a phone that was off never shows it after them.
 drop function public.claim_notification_batch(integer);
 create function public.claim_notification_batch(p_budget integer default 50, p_others_first boolean default false)
-returns table (id uuid, user_id uuid, title text, body text, url text, urgent boolean, devices jsonb, kind text)
+returns table (id uuid, user_id uuid, title text, body text, url text, urgent boolean, devices jsonb, kind text, seconds_left integer)
 language plpgsql
 security definer
 set search_path = ''
@@ -347,17 +350,22 @@ declare
   v_devices jsonb;
   v_cost integer;
   v_omitted integer := 0;
+  v_seen uuid[] := '{}';
 begin
-  for n in
-    select x.* from public.notifications x
-     where (x.push_status = 'queued' and x.send_after <= v_now)
-        or (x.push_status = 'sending'
-            and coalesce(x.push_claimed_at, x.send_after) <= v_now - interval '10 minutes')
-     order by case when p_others_first then x.kind = 'salah' else not (x.urgent or x.kind = 'salah') end, x.urgent desc, x.send_after, x.id
-     limit 100
-     for update skip locked
   loop
-    exit when v_calls >= v_budget;
+    exit when v_calls >= v_budget or cardinality(v_seen) >= 100;
+    select x.* into n from public.notifications x
+     where ((x.push_status = 'queued' and x.send_after <= v_now)
+         or (x.push_status = 'sending'
+             and coalesce(x.push_claimed_at, x.send_after) <= v_now - interval '10 minutes'))
+       and x.id <> all (v_seen)
+       -- Once someone is in, only people whose devices still fit.
+       and (v_calls = 2 or (select count(*) from public.push_subscriptions p where p.user_id = x.user_id) <= v_budget - v_calls)
+     order by case when p_others_first then x.kind = 'salah' else not (x.urgent or x.kind = 'salah') end, x.urgent desc, x.send_after, x.id
+     limit 1
+     for update skip locked;
+    exit when not found;
+    v_seen := v_seen || n.id;
     -- SALAH-ALERTS: a time, not a nudge. Never late, and checked again now: what no longer applies leaves no row.
     if n.kind = 'salah' then
       if n.send_after < v_now - interval '20 minutes' then
@@ -418,6 +426,7 @@ begin
      where x.id = n.id;
     id := n.id; user_id := n.user_id; title := n.title; body := n.body; url := n.url; urgent := n.urgent; devices := v_devices;
     kind := n.kind;
+    seconds_left := case when n.kind = 'salah' then floor(extract(epoch from n.send_after + interval '20 minutes' - v_now))::integer end;
     if v_omitted > 0 then
       raise log 'AUD-03: omitted % older push subscriptions', v_omitted;
     end if;
@@ -430,7 +439,8 @@ grant execute on function public.claim_notification_batch(integer, boolean) to s
 
 -- 7. More runs in a prayer's minute (Reviewer, #830 27 Dec 01:12): the notify Worker puts one "run once" message on a
 -- Cloudflare queue for every three devices with a salah alert due, up to 60, and each queued run does one ordinary run.
--- This says how many messages to put in, and keeps the day's count under the free plan's operations (about 3 a message):
+-- A run never splits a person, so this counts runs: one for everyone with two or more devices, and one for every three people
+-- with one. That is always enough, whoever shares a run; a spare run finds nobody and ends. This says how many messages to put in, and keeps the day's count under the free plan's operations (about 3 a message):
 -- 2,000 messages a UTC day, so 6,000 operations. Past that, the Worker's own extra runs carry on, as before.
 create table private.salah_queue_days (
   day      date primary key,
@@ -444,18 +454,18 @@ returns integer language plpgsql security definer set search_path = '' as $$
 declare
   v_now timestamptz := private.rules_now();
   v_day date := (private.rules_now() at time zone 'UTC')::date;
-  v_devices integer;
+  v_runs integer;
   v_used integer;
   v_messages integer;
 begin
-  select coalesce(sum(d.n), 0)::integer into v_devices
+  select (count(*) filter (where d.n >= 2) + ceil(count(*) filter (where d.n = 1) / 3.0))::integer into v_runs
     from public.notifications x
     cross join lateral (select count(*) as n from public.push_subscriptions p where p.user_id = x.user_id) d
    where x.kind = 'salah' and x.push_status = 'queued' and x.send_after <= v_now and x.send_after > v_now - interval '20 minutes';
-  if v_devices = 0 then return 0; end if;
+  if v_runs = 0 then return 0; end if;
   insert into private.salah_queue_days (day) values (v_day) on conflict (day) do nothing;
   select q.messages into v_used from private.salah_queue_days q where q.day = v_day for update;
-  v_messages := greatest(0, least(coalesce(p_most, 60), ceil(v_devices / 3.0)::integer, coalesce(p_day_cap, 2000) - v_used));
+  v_messages := greatest(0, least(coalesce(p_most, 60), v_runs, coalesce(p_day_cap, 2000) - v_used));
   if v_messages > 0 then update private.salah_queue_days set messages = messages + v_messages where day = v_day; end if;
   delete from private.salah_queue_days where day < v_day - 7;
   return v_messages;

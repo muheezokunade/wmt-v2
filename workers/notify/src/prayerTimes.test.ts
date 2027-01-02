@@ -108,4 +108,14 @@ describe('salah alert times (SALAH-ALERTS)', () => {
     expect(calls[1]!.slice(3)).toEqual([false]);
     expect(JSON.parse(calls[1]![1] as string).kind).toBeUndefined();
   });
+
+  it('a late salah alert gets only what is left of its 20 minutes', async () => {
+    const device = { endpoint: 'https://push.example.test/1', p256dh: 'k', auth: 'a' };
+    const alert = (id: string, seconds_left: number | null) => ({ id, user_id: id, title: 'Asr', body: 'x', url: '/today', urgent: false, devices: [device], kind: 'salah', seconds_left });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url.endsWith('/rpc/claim_notification_batch')
+      ? JSON.stringify([alert('on-time', 1200), alert('late', 90), alert('at-the-end', 0), alert('not-said', null)]) : '')));
+    const push = vi.fn(async () => 201);
+    await run({ ...ENV, SEND_ENABLED: 'true', VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'q' }, push as never, 50);
+    expect((push.mock.calls as unknown as unknown[][]).map((c) => c[5])).toEqual([1200, 90, 0, 1200]);
+  });
 });

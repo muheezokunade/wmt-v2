@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(58);
+select plan(65);
 
 select set_config('wmt.test_now', '2027-03-10 08:00+00', true);
 insert into auth.users (id, email)
@@ -197,6 +197,41 @@ select is(public.salah_fanout(2, 2000), 2, 'SA-43: never more than asked for');
 select is(public.salah_fanout(60, 6), 1, 'SA-44: and never past the day''s cap (5 used of 6)');
 select is((select kind from public.claim_notification_batch(5, true) limit 1), 'system',
   'SA-45: the cron''s own run takes the other notices before salah alerts');
+
+-- One run takes up to three phones and never splits a person. People due at Maghrib: e1, e2 and e3 with two phones each, e4, e5 and e6 with one.
+delete from public.notifications;
+delete from private.salah_queue_days;
+delete from public.notification_settings where user_id = pg_temp.u(4);
+delete from public.memberships where space_id = '5a1a0000-0000-4000-8000-0000000000a3';
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+select pg_temp.u(n), 'https://push.example.test/second-' || n, 'synthetic-key', 'synthetic-auth' from generate_series(1, 3) n;
+create temp table ready (user_id uuid, run integer, seconds_left integer, kind text);
+create function pg_temp.due(p_at timestamptz) returns void language sql as $$
+  delete from public.notifications;
+  insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, send_after, topic)
+  select '5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(n), 'salah', 'Maghrib · 6:50pm', 'Fixture', 'salah:2027-03-12:maghrib', p_at, 'salah'
+    from generate_series(1, 6) n;
+$$;
+-- This part is about the counting: everyone here may be sent to (the checks themselves are SA-29 to SA-36).
+delete from public.pauses where user_id::text like '5a1a0000-%';
+delete from public.excused_periods where user_id::text like '5a1a0000-%';
+select pg_temp.due('2027-03-12 17:50+00');
+select is(public.salah_fanout(60, 2000), 4, 'SA-56: three people with two phones and three with one: a run each for the three, and one for the rest');
+select is((select count(*)::int from public.notifications n where private.salah_may_send(n.space_id, n.user_id, '2027-03-12', 'maghrib')), 6, 'SA-57: all six may be sent to');
+insert into ready select user_id, 1, seconds_left, kind from public.claim_notification_batch(5);
+insert into ready select user_id, 2, seconds_left, kind from public.claim_notification_batch(5);
+insert into ready select user_id, 3, seconds_left, kind from public.claim_notification_batch(5);
+insert into ready select user_id, 4, seconds_left, kind from public.claim_notification_batch(5);
+select is((select count(distinct user_id)::int from ready), 6, 'SA-58: and four runs reach all six, whoever shares one');
+select is((select count(*)::int from ready), 6, 'SA-59: nobody twice');
+select is((select array_agg(distinct seconds_left) from ready), array[1200], 'SA-60: on time, an alert has its whole 20 minutes');
+select pg_temp.due('2027-03-12 17:31:30+00');
+select is((select array_agg(distinct seconds_left) from public.claim_notification_batch(50)), array[90], 'SA-61: 18 and a half minutes late, it has 90 seconds left');
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, send_after)
+values ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(4), 'system', 'Other', 'Fixture', 'sa-other-4', '2027-03-12 17:49+00');
+select ok((select seconds_left is null from public.claim_notification_batch(50) where title = 'Other'), 'SA-62: an ordinary notice has no such limit');
+delete from public.push_subscriptions where endpoint like 'https://push.example.test/second-%';
+insert into public.notification_settings (user_id, topic, enabled) values (pg_temp.u(4), 'salah', false);
 
 -- A new place at noon (Reviewer, 27 Dec 12:07): what hasn't gone yet comes from the new place's times.
 delete from public.notifications;
