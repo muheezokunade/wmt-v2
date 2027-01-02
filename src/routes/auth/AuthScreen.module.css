@@ -323,6 +323,7 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .photo {
   background-image: var(--look-sky);
+  background-color: var(--look-base);   /* under the look's own ink if the picture doesn't come (a weak line) */
   background-position: center 78%;
 }
 /* The whole screen is the sky here, so it keeps its colour; the foot fades into the page for the last line. */
