@@ -9,9 +9,9 @@ const root = process.cwd();
 const readme = readFileSync(join(root, 'public/howto/README.md'), 'utf8');
 
 describe('HOWTO-VIDEOS catalogue', () => {
-  it('has the 32 guide films and the two admin videos, each with its video, poster and subtitles on disk', () => {
-    expect(HOWTOS).toHaveLength(34);
-    expect(new Set(HOWTOS.map((h) => h.id)).size).toBe(34);
+  it('has the 31 guide films and the two admin videos, each with its video, poster and subtitles on disk', () => {
+    expect(HOWTOS).toHaveLength(33);
+    expect(new Set(HOWTOS.map((h) => h.id)).size).toBe(33);
     for (const h of HOWTOS) {
       for (const path of Object.values(howToFiles(h.id))) expect(existsSync(join(root, 'public', path)), path).toBe(true);
       expect(readFileSync(join(root, 'public', howToFiles(h.id).subtitles), 'utf8').startsWith('WEBVTT')).toBe(true);
@@ -19,7 +19,7 @@ describe('HOWTO-VIDEOS catalogue', () => {
   });
 
   it('has nothing else in public/howto/, and no file too big for the host or for a phone on data', () => {
-    const wanted = HOWTOS.flatMap((h) => Object.values(howToFiles(h.id)).map((p) => p.replace('/howto/', '')));
+    const wanted = [...HOWTOS.map((h) => h.id), '43-when-you-have-no-network' as const].flatMap((id) => Object.values(howToFiles(id)).map((p) => p.replace('/howto/', '')));
     expect(readdirSync(join(root, 'public/howto')).filter((f) => f !== 'README.md').sort()).toEqual(wanted.sort());
     // About 90 KB for each second: a film of 40 seconds stays under 4 MB.
     for (const h of HOWTOS) expect(statSync(join(root, 'public', howToFiles(h.id).video)).size, h.id).toBeLessThan(h.seconds * 90_000);
@@ -32,7 +32,8 @@ describe('HOWTO-VIDEOS catalogue', () => {
 
   it('NEW-GUIDE: leaves out films of what members can’t use yet, and the two that show ayat', () => {
     const chapters = HOWTOS.filter((h) => !h.admins).map((h) => Number(h.id.slice(0, 2)));
-    for (const off of [9, 12, 15, 26, 27, 28, 29, 30, 31, 32, 33, 41]) expect(chapters).not.toContain(off);
+    for (const off of [9, 12, 15, 26, 27, 28, 29, 30, 31, 32, 33, 41, 43]) expect(chapters).not.toContain(off);
+    expect(howTo('43-when-you-have-no-network')).toBeNull(); // An old link opens the list.
   });
 
   it('NEW-GUIDE: the first videos’ links and files go to the film that took their place', () => {
@@ -59,8 +60,8 @@ describe('HOWTO-VIDEOS catalogue', () => {
   it('shows the admin videos to owners and admins only', () => {
     expect(howTosFor(false).map((h) => h.id)).not.toContain('07-admin-daily-round');
     expect(howTosFor(false).map((h) => h.id)).not.toContain('08-admin-members');
-    expect(howTosFor(false)).toHaveLength(32);
-    expect(howTosFor(true)).toHaveLength(34);
+    expect(howTosFor(false)).toHaveLength(31);
+    expect(howTosFor(true)).toHaveLength(33);
   });
 
   it('writes lengths the way people say them', () => {

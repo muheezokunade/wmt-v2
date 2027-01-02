@@ -11,7 +11,7 @@ import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_COUNT, PRAYERS_TOO_ADMIN, addDays, adminCreatePause, adminEndPause, adminPauseRequestsKey, useEndPreview, useMemberTicks, decidePauseRequest, pauseDates, pauseLength, pauseMessage, pauseMovesFee,
+  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_TOO_ADMIN, prayersStay, addDays, adminCreatePause, adminEndPause, adminPauseRequestsKey, useEndPreview, useMemberTicks, decidePauseRequest, pauseDates, pauseLength, pauseMessage, pauseMovesFee,
   useAdminPauseRequests, waitingPauseRequestsKey, type AdminPauseRequest,
 } from '../../lib/pauseRequests';
 import {
@@ -22,6 +22,7 @@ import { capital, pronouns } from '../../lib/pronouns';
 import { BeforeAfter } from '../goals/ChangeRequest';
 import { MemberFinder } from './MemberFinder';
 import { ConfirmPauseSheet, EndPauseSheet } from './PauseSheets';
+import { usePrayersCompulsory } from '../../lib/prayersApartDay';
 import s from './Admin.module.css';
 
 /** Pictures only: /dev/you/requests?end=<id> opens that pause's End sheet, ?confirm the check before a pause is saved. */
@@ -59,6 +60,7 @@ function History({ h }: { h: AdminPauseRequest['history'] }) {
 function Request({ r }: { r: AdminPauseRequest }) {
   const queryClient = useQueryClient();
   const space = useSpace();
+  const compulsory = usePrayersCompulsory(space.id);
   const name = r.member.first_name ?? 'A member';
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,7 +89,7 @@ function Request({ r }: { r: AdminPauseRequest }) {
       <p className={s.detailLine}>{pauseDates(r.start_day, r.end_day)} · {days === 1 ? '1 day' : `${days} days`}</p>
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       {/* PAUSE-PRAYERS */}
-      {r.prayers_too !== undefined && <p className={s.detailLine}>{r.prayers_too ? PRAYERS_TOO_ADMIN : PRAYERS_COUNT}</p>}
+      {r.prayers_too !== undefined && <p className={s.detailLine}>{r.prayers_too ? PRAYERS_TOO_ADMIN : prayersStay(compulsory, 'Their')}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
       <Overdue kinds={r.overdue ?? []} />

@@ -394,6 +394,22 @@ AGREED.push(
     admin: ['Members, one open', 'Members, long name open'], // states/admin.mjs
   },
 );
+AGREED.push(
+  { // Saturday 2 January's join (#1126): ADMIN-WORDS (approved with pictures, 29 Dec). Missed days' first tile says how many
+    // members can't tick, and under it how many things are overdue. The lists at 390 and 820 show it; one open doesn't.
+    // MISSED-TABS (Muheez, 2 January): the same pages, with To do, Confirmed and Cleared in tabs, and three tiles.
+    // LEADERBOARD (Muheez, 2 January): its line on Community, and what the name switch says in Settings, a season, Privacy and Terms.
+    pr: 1126, states: ['offline and errors: Community, not in a family yet'],
+    pages: ['community', 'member-community', 'settings', 'member-settings', 'season-running', 'season-ended', 'terms-excluded', 'public-excluded'],
+    admin: ['Missed days, overdue', 'Missed days, all', 'Missed days, donations',
+      '1440 Missed days, to confirm', '1440 Missed days, note playing'], // states/admin.mjs
+  },
+  { // ANON-COMMENTS (Muheez, 2 January): the switch by the comment box, in every look, and its line on the privacy page.
+    pr: 1142, states: ['long text: a post and reply', 'voice: voice rant, ready', 'voice: voice rant, playing', 'photo: 1 in a post', 'photo: 2 in a post',
+      'photo: 4 in a post', 'photo: photo that can’t open'], // run.mjs
+    pages: ['community-post', 'public-excluded'], // check.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

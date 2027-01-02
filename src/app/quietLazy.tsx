@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { Button } from '../components/ui';
+import { Button } from '../components/ui/Button';
 import { Waiting } from '../routes/auth/Waiting';
 
 /** While a part's file is refused, it is asked for again this often (and as soon as the phone says it's back online). */

@@ -77,7 +77,7 @@ describe('HOWTO-VIDEOS', () => {
     await screen.findByRole('button', { name: /Join and sign in/ });
     expect(screen.queryByRole('button', { name: /daily round/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'For admins' })).toBeNull();
-    expect(screen.getAllByRole('listitem')).toHaveLength(32);
+    expect(screen.getAllByRole('listitem')).toHaveLength(31);
     // N-81: each row says how long, in words, and has a play mark and "Watch".
     expect(screen.getByRole('button', { name: /^Join and sign in ?54 sec/ })).toBeTruthy();
     member.unmount();

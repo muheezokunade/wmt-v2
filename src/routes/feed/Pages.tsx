@@ -29,7 +29,7 @@ import { HIDDEN_WORDS, useHiding } from './useHiding';
 import { fileLink } from '../../lib/files';
 import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
-import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
+import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/feedIcons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { FeedCard, SheetRow, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
@@ -377,6 +377,11 @@ export function DetailView({
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // ANON-COMMENTS: a comment on a rant or a du'a starts without her name, as the post does (N-42). Once she chooses, the
+  // page keeps her choice. Under her own anonymous post a name would give the post away, so there is nothing to choose.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const ownAnonymous = detail.post.me && detail.post.anonymous;
+  const nameless = ownAnonymous || (chosen ?? (detail.post.kind === 'rant' || detail.post.kind === 'dua'));
   // DELETE-MY-POST: your own comment, asked once.
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<CommunityReply | null>(null);
@@ -407,6 +412,7 @@ export function DetailView({
         p_id: id,
         p_parent: parent?.id ?? null,
         p_body: draft,
+        p_anonymous: nameless,
       });
       setDraft('');
       setParent(null);
@@ -452,10 +458,20 @@ export function DetailView({
             </div>
           )}
           {error && <p role="alert">{error}</p>}
+          {ownAnonymous ? <p className={c.note}>This is your anonymous post, so your comments here don’t show your name.</p> : (
+            <label className={`${c.who} ${s.nameless}`}>
+              <span>
+                <b id="comment-name">Comment without my name</b>
+                {detail.post.family && <small id="comment-name-help">Your family may still guess who it is.</small>}
+              </span>
+              <input type="checkbox" role="switch" className={c.switch} aria-labelledby="comment-name"
+                aria-describedby={detail.post.family ? 'comment-name-help' : undefined} checked={nameless} disabled={busy} onChange={(e) => setChosen(e.target.checked)} />
+            </label>
+          )}
           <div className={s.writeRow}>
-            <span className={s.startAvatar} aria-hidden="true">{initials || <PersonIcon />}</span>
+            <span className={s.startAvatar} aria-hidden="true">{(!nameless && initials) || <PersonIcon />}</span>
             <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}
-              aria-label={parent ? 'Reply to ' + parent.author : 'Write a comment'}
+              aria-label={parent ? 'Reply to ' + (parent.author === 'Anonymous' ? 'Anonymous member' : parent.author) : 'Write a comment'}
               placeholder={parent ? 'Write a reply…' : 'Write a comment…'} />
             <button type="submit" className={s.send} aria-label="Send" disabled={busy || draft.trim().length < 2}><ShareIcon /></button>
           </div>
@@ -487,7 +503,7 @@ export function Post() {
         </div>
       </TabletColumn>
     );
-  return <DetailView detail={query.data} write={write} initials={myInitials} />;
+  return <DetailView key={id} detail={query.data} write={write} initials={myInitials} />;
 }
 
 const reportDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));

@@ -30,7 +30,7 @@ export function WelcomePreview() {
     const lastStep = window.location.pathname.endsWith('/whatsapp');
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: lastStep ? '2026-12-26T09:00:00Z' : null } satisfies Onboarding);
     qc.setQueryData(['goals', 'titles', SPACE.id, USER.id, startingGoalMonths(PROFILE.time_zone).join()], ["Read Qur'an every day", 'Walk every day', 'Sleep earlier']); // what she chose on step 4
-    qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
+    qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true, prayersMust: false } satisfies SpaceRules);
     qc.setQueryData(['rules-accepted', SPACE.id, USER.id], new Date().toISOString());
     // NEWCOMERS: ?practise, a first counted day on 1 January (the season's first day); else none (their days count).
     qc.setQueryData(['first-counted-day', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('practise') ? '2027-01-01' : null);

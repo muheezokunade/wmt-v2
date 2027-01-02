@@ -46,7 +46,7 @@ export function setForNow(now: Date): 'morning' | 'evening' {
  * said that day, and it stays so while they're said again, which counts on its own.
  */
 export type Place = { day: string; at: string | null; counts: Record<string, number>; touched: number; done?: true };
-type Kept = Partial<Record<AdhkaarSet, Place>>;
+type Kept = Partial<Record<AdhkaarSet, Place>> & { counter?: number };
 const keyFor = (user: string) => `wmt.adhkaar.${user}`;
 /** Where the phone won't keep it (private browsing), it's kept for this visit. */
 let memory: { user: string; kept: Kept } | undefined;
@@ -79,8 +79,15 @@ export function placeIn(user: string, set: AdhkaarSet, now: Date, ended = false)
   return place;
 }
 
-export function keepPlace(user: string, set: AdhkaarSet, place: Place) {
-  const kept = { ...read(user), [set]: place };
+export const keepPlace = (user: string, set: AdhkaarSet, place: Place) => keep(user, { [set]: place });
+/** The plain counter's number: theirs until they start again, whatever the day. */
+export function counterAt(user: string): number {
+  const count = read(user).counter;
+  return Number.isInteger(count) && count! > 0 ? count! : 0;
+}
+export const keepCounter = (user: string, counter: number) => keep(user, { counter });
+function keep(user: string, more: Kept) {
+  const kept = { ...read(user), ...more };
   try {
     window.localStorage.setItem(keyFor(user), JSON.stringify(kept));
     memory = undefined;

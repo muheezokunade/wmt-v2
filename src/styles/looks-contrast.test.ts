@@ -143,3 +143,12 @@ describe('Sign in, in Dusk on a wide window', () => {
     expect(reads(under(shade))).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+// Reviewer, 2 Jan: on a weak line the sky picture hadn't come, and Dawn's dark words stood on the plain page's dark photo colour.
+describe('Sign in and Reconnecting, when the sky picture doesn’t come', () => {
+  it('with a look on, the look’s own colour is behind its words', () => {
+    const auth = readFileSync('src/routes/auth/AuthScreen.module.css', 'utf8');
+    const photo = /data-look="dawn"\], \[data-look="dusk"\]\)\) \.photo \{([^}]*)\}/.exec(auth)?.[1];
+    expect(photo).toContain('background-color: var(--look-base);');
+  });
+});

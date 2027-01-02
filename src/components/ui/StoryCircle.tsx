@@ -20,12 +20,14 @@ type StoryCircleProps = {
   word?: string;
   /** SAYS-OTHERWISE 8: from the prayers' start date "reached 80%" in place of "on track" (a prayer may still be open). */
   onTrackWord?: string;
+  /** FAMILY-FIRST-TICK: from the prayers' start date "no actions ticked yet" in place of "no ticks yet" (a prayer may be ticked). */
+  noneWord?: string;
 };
 
 /** A person as a story circle with a coloured ring (07 A3). The ring never carries meaning alone. */
-export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me, word, onTrackWord }: StoryCircleProps) {
+export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me, word, onTrackWord, noneWord }: StoryCircleProps) {
   const cls = [s.story, s[status], size !== 'md' ? s[size] : '', me ? s.me : ''].filter(Boolean).join(' ');
-  const statusWord = status === 'onTrack' && onTrackWord ? onTrackWord : STORY_WORD[status];
+  const statusWord = status === 'onTrack' && onTrackWord ? onTrackWord : status === 'none' && noneWord ? noneWord : STORY_WORD[status];
   const label = [name, status === 'none' && word ? null : statusWord, word].filter(Boolean).join(', ');
   // A link whose name and status are both on screen is read by those words, so what's said is what's shown. With a word of
   // its own (Today's %), only the ring's colour shows the status, so the label says both.

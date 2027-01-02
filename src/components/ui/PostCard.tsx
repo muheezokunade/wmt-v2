@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { POST_KINDS, REACTION_PATHS, reactionLine, type PostKind } from './constants';
 import { initials } from '../../lib/families';
-import { PersonIcon, ReplyIcon, ShareIcon } from './icons';
+import { PersonIcon, ReplyIcon, ShareIcon } from './feedIcons';
 import s from './Social.module.css';
 
 type PostCardProps = {

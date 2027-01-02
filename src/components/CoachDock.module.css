@@ -1,0 +1,27 @@
+.button { --foot: calc(var(--tab-bar, 0px) + 14px); position: fixed; z-index: 9; bottom: calc(var(--foot) + var(--lift, 0px)); max-width: calc(100vw - 28px); display: flex; align-items: center; min-width: 54px; height: 54px; padding: 4px; box-sizing: border-box; border: 0; border-radius: 27px;
+  background: linear-gradient(var(--look-post, #fff), var(--look-post, #fff)), var(--surface); color: var(--ink); font: inherit; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(20, 30, 50, .10), 0 10px 28px -6px rgba(20, 30, 50, .34); transition: opacity .18s; }
+.button[hidden] { display: none; }
+/* The edge of the phone column, or of the screen when there's room beside it. */
+.button[data-side='right'] { right: max(14px, calc((100vw - 600px) / 2 - 70px)); }
+.button[data-side='left'] { left: max(14px, calc((100vw - 600px) / 2 - 70px)); }
+.name { padding: 0 16px 0 10px; font-size: var(--fs-body); font-weight: 700; white-space: nowrap; }
+.button[data-plain] .name { display: none; }
+.news { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--look-orange, var(--danger)); box-shadow: 0 0 0 3px var(--look-post, #fff); }
+/* "New version ready" has its place while it's there. */
+@media (max-width: 1023px) { .button[data-raised] { --foot: calc(env(safe-area-inset-bottom, 0px) + 80px + var(--tap) + 24px); } }
+/* The page is moving, or nowhere is clear: out of sight, and a tap goes to the page. */
+.button[data-away] { opacity: 0; pointer-events: none; transition: none; }
+.button:focus-visible { opacity: 1; pointer-events: auto; outline: 3px solid var(--accent); outline-offset: 3px; }
+.button:active { transform: scale(.94); }
+/* The last thing on a page can always be scrolled out from under it. */
+:global(#main):has(~ .button:not([hidden])) { padding-bottom: max(88px, 5.5rem); }
+/* While they type on the page, the keyboard takes that room. */
+:global(html):has(:global(#main) :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'])):focus) .button { opacity: 0; pointer-events: none; }
+@media (min-width: 1024px) { .button { --foot: 24px; } .button[data-side='right'] { right: 24px; } .button[data-side='left'] { left: 264px; } }
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+@media print { .button { display: none; } }
+:global(html[data-look='dusk']) .button { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 12px 30px -4px rgba(0, 0, 0, .7); }
+.late { position: fixed; z-index: 45; left: 14px; right: 14px; bottom: calc(var(--tab-bar, 66px) + 14px); max-width: 420px; margin-inline: auto; padding: 16px; box-sizing: border-box; border-radius: 20px; background: var(--look-post, #fff); color: var(--ink); box-shadow: 0 16px 48px rgba(20, 30, 50, .3); }
+.late p { margin: 0 0 12px; }
+.late div { display: flex; gap: 10px; }

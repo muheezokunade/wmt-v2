@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Sheet } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { clearErrorMessage, clearMissedDay, itemState, leftWords, owedWords, queueKey, type QueueItem } from '../../lib/adminMissed';
+import { clearErrorMessage, clearMissedDay, itemState, leftWords, owedWords, settleInQueue, type QueueItem } from '../../lib/adminMissed';
 import { formatDateTimeIn } from '../../lib/time';
 import { shortDay } from './missedWords';
 import s from './Admin.module.css';
@@ -35,7 +35,7 @@ export function ClearOwedSheet({ name, items, own, onClose, onDone }: {
     setError(null);
     try {
       await clearMissedDay(space.id, member, day, off.length ? chosen.map((i) => i.id) : undefined);
-      await queryClient.invalidateQueries({ queryKey: queueKey(space.id) });
+      settleInQueue(queryClient, space.id, chosen.map((i) => i.id), 'cleared');
       onDone(left ? `Cleared for ${shortDay(day)}: ${chosen.map((i) => owedWords(i, userId)).join(', ')}. ${left}` : `Cleared. Nothing more is owed for ${name}’s missed day on ${shortDay(day)}.`);
     } catch (err) {
       setError(clearErrorMessage(err));

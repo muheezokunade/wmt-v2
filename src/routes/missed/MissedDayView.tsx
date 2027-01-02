@@ -1,6 +1,7 @@
 import { ButtonLink, Hero, Tag } from '../../components/ui';
 import { AGREEMENT_LINE, clockOn, isApartPrayer, isCompulsoryForm, leftUndone, missedDayName, whyLine, type MissedDayPage, type MissedDayTask } from '../../lib/missedDay';
 import { noteVerb } from '../../lib/missed';
+import { PRAYER_KEYS, type PrayerName } from '../../lib/prayersApartDay';
 import s from './MissedDay.module.css';
 
 /**
@@ -8,12 +9,17 @@ import s from './MissedDay.module.css';
  * admin's are the same page; what only the member may see comes only in their own answer. `items` is where a voice note
  * still owed is recorded: only on the member's own page, since an admin's is to read.
  */
+/** Where a prayer falls in the day: Fajr first, Isha last. */
+const prayerOrder = (t: MissedDayTask) => PRAYER_KEYS.indexOf(t.builtin as PrayerName);
+
 export function MissedDayView({ page, items }: { page: MissedDayPage; items?: string }) {
   const left = leftUndone(page);
   const done = page.tasks.filter((t) => t.state === 'done' && !isApartPrayer(page, t));
   // PRAYERS-APART: on her own page, the prayers as their own short list; an admin never sees them.
-  // The ones left first, each with "Not ticked" where the time goes (Reviewer, c679).
-  const prayers = page.prayers ? page.tasks.filter((t) => isApartPrayer(page, t)).sort((a, b) => Number(a.state === 'done') - Number(b.state === 'done')) : [];
+  // The ones left first, each with "Not ticked" where the time goes (Reviewer, c679); within each, the day's own order,
+  // Fajr to Isha, not the order the page's answer happens to give (ADMIN-WORDS: it came alphabetical).
+  const prayers = page.prayers ? page.tasks.filter((t) => isApartPrayer(page, t))
+    .sort((a, b) => Number(a.state === 'done') - Number(b.state === 'done') || prayerOrder(a) - prayerOrder(b)) : [];
   const compulsory = isCompulsoryForm(page);
   const aside = page.set_aside ?? [];
   const pardoned = page.status === 'pardoned';
@@ -28,7 +34,7 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
       </div>
       <div className={s.body}>
         {why && <p className={s.why}>{why}</p>}
-        {pardoned && <p className={s.since}>{page.undone ? 'An admin undid this since, so it no longer counts as missed.' : 'It was pardoned since, so it no longer counts as missed.'}</p>}
+        {pardoned && <p className={s.since}>{page.undone ? 'This was put right since, so it no longer counts as missed.' : 'It was pardoned since, so it no longer counts as missed.'}</p>}
 
         {prayers.length > 0 && (
           <section aria-labelledby="prayers-h">

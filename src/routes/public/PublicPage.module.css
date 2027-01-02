@@ -55,7 +55,7 @@
   margin-top: 16px;
   padding: 18px 20px;
   background: #1c2e46;
-  border-radius: var(--radius-button);
+  border-radius: var(--pub-radius);
 }
 .callout p:first-child {
   margin-top: 0;

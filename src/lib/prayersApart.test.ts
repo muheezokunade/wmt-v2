@@ -23,7 +23,8 @@ describe('PRAYERS-APART: the start date for the words', () => {
 
   it('"Every day counts": the old line before the date, the new one from it, each saying it once', () => {
     expect(everyDayLine(new Date('2026-12-31T12:00:00Z'))).toBe('Small tasks around your five prayers.\nTick off 80% by 11pm.');
-    expect(everyDayLine(new Date('2027-01-01T12:00:00Z'))).toBe('Your five prayers, and small tasks around them.\nTick all five, and 80% of your tasks, by 11pm.');
+    expect(everyDayLine(new Date('2027-01-01T12:00:00Z'), undefined, true)).toBe('Your five prayers, and small tasks around them.\nTick all five, and 80% of your tasks, by 11pm.');
+    expect(everyDayLine(new Date('2027-01-03T12:00:00Z'))).toBe('Your five prayers, and small tasks around them.\nTick off 80% of your tasks by 11pm.');
   });
 
   it('the excused line names nobody and no reason beyond the switch itself', () => {

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, EmptyState, Hero, Row, skyEnd } from '../../components/ui';
-import { doneToday, entriesOf, isDone, placeIn, saidCount, setForNow, SET_NAME, type AdhkaarSet } from '../../lib/adhkaar';
+import { counterAt, doneToday, entriesOf, isDone, placeIn, saidCount, setForNow, SET_NAME, type AdhkaarSet } from '../../lib/adhkaar';
+import { findDuas } from '../../lib/adhkaarSearch';
 import { adhkaarOwnerOnly } from '../../lib/adhkaarOpen';
 import { useAdhkaarAyat } from '../../lib/adhkaarAyat';
 import type { readerContent } from '../../lib/quranReader';
@@ -63,7 +64,7 @@ export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load, alo
               {...(set !== 'everyday' && doneToday(entriesOf(set, live), placeIn(user, set, now)) ? { tag: 'done' as const } : {})} onClick={() => go(`${base}/${set}`)} />
           ))}
         </section>
-        {alone && <p className={s.source}>Only you can see Adhkaar for now. A person of knowledge hasn’t checked these texts yet.</p>}
+        {alone && <p className={s.source}>Only a few people can see Adhkaar for now, to check it. If something isn’t right, tell Muheez which one and what it should say.</p>}
       </div>
     </div>
   );
@@ -71,15 +72,37 @@ export function Adhkaar({ user, base = '/grow/adhkaar', now: at, live, load, alo
 
 /**
  * Everyday du'as, by what they're for. Which one somebody opens ("When in debt") isn't in the address, so it's in no report of
- * a fault either.
+ * a fault either, and nor is what was typed to find it: that's kept with this page's place in the history, so it's still there on the way back.
  */
-export function Everyday({ base, live }: { base: string; live?: boolean }) {
+export function Everyday({ user, base, live }: { user: string; base: string; live?: boolean }) {
   const go = useNavigate();
+  const { state } = useLocation() as { state: { find?: string } | null };
+  const [typed, setTyped] = useState(state?.find ?? '');
+  const box = useRef<HTMLInputElement>(null);
+  const find = typed.trim();
+  const counted = counterAt(user);
+  const found = find ? findDuas(find, live) : entriesOf('everyday', live);
+  const see = (dua: string) => {
+    if (find) go('.', { replace: true, state: { find } });
+    go(`${base}/everyday/one`, { state: find ? { dua, find } : { dua } });
+  };
+  /** Out of this page's place in the history too, so it isn't back after the counter. */
+  const clear = () => { setTyped(''); if (state?.find) go('.', { replace: true, state: null }); box.current?.focus(); };
   return (
     <div className={s.body}>
-      <section className={`${s.panel} ${s.list}`} aria-label={SET_NAME.everyday}>
-        {entriesOf('everyday', live).map((entry) => <Row key={entry.id} title={entry.title} onClick={() => go(`${base}/everyday/one`, { state: { dua: entry.id } })} />)}
-      </section>
+      <div className={s.search} role="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500" /><path d="M16 16l4.500 4.500" /></svg>
+        <input ref={box} type="search" aria-label="Search the du’as" placeholder="Search: sleep, travel, rain" value={typed} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+          onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        {typed && <button type="button" aria-label="Clear" onClick={clear}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
+      </div>
+      {!find && <section className={s.panel} aria-label="Counter">
+        <Row leading={<Icon><circle cx="12" cy="12" r="8.500" /><path d="M12 8.500v7M8.500 12h7" /></Icon>} title="Counter" subline={counted ? `You’re at ${counted}` : 'Count any dhikr you say'} chevron onClick={() => go(`${base}/everyday/counter`)} />
+      </section>}
+      <p className={s.found} role="status">{!find ? '' : found.length === 0 ? 'Nothing found. Try one word, like “sleep” or “rain”.' : `${found.length} found`}</p>
+      {found.length > 0 && <section className={`${s.panel} ${s.list}`} aria-label={SET_NAME.everyday}>
+        {found.map((entry) => <Row key={entry.id} title={entry.title} onClick={() => see(entry.id)} />)}
+      </section>}
     </div>
   );
 }

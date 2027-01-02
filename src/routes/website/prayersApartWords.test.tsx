@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../../test/renderApp';
 import { Component as Terms } from '../public/Terms';
+// SOLAH-WORDS: these are the words while a prayer left unticked makes the day missed (solahWords.test.tsx has the live ones).
+vi.mock('../../lib/prayersApart', async (real) => ({ ...(await real<object>()), PRAYERS_COMPULSORY: true }));
 
 vi.mock('../../lib/publicEvents', () => ({ useUpcoming: () => [] }));
 const signedOut = { auth: { status: 'signed-out' as const, user: null } };

@@ -26,6 +26,19 @@ export function useDeactivation(spaceId: string, userId: string) {
   });
 }
 
+/** NAMED-DEACTIVATE (Muheez, 2 Jan): the owner can let an admin deactivate members. Asked for an admin only; no answer means no. */
+export function useCanDeactivate(spaceId: string, role: string): boolean {
+  const named = useQuery({
+    queryKey: ['can-deactivate', spaceId], enabled: role === 'admin', retry: false,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase().rpc('can_deactivate_members', { p_space: spaceId });
+      if (error) throw error;
+      return data === true;
+    },
+  });
+  return role === 'owner' || (role === 'admin' && named.data === true);
+}
+
 /** The groups the signed-in member is deactivated in: asked only when they have no other group to open. */
 export const inactiveSpacesRead = (userId: string | null) => ({
   queryKey: inactiveSpacesKey(userId ?? 'none'),
@@ -51,7 +64,7 @@ export async function reactivateMember(spaceId: string, userId: string, familyId
 }
 
 const FAILURES: Record<string, string> = {
-  not_allowed: 'Only the group’s owner and admins can do that.',
+  not_allowed: 'Only the group’s owner, or an admin they choose, can do that.',
   owner_only: 'Only the group’s owner can do that for an admin.',
   yourself: 'You can’t do that to your own membership.',
   owner_not_here: 'The owner can’t be deactivated.',

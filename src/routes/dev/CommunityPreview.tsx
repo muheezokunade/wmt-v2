@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { SpaceContext } from '../../app/space';
+import { WithCoach } from './CoachPreview';
 import { BottomNav, LoadError } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
@@ -16,6 +18,8 @@ import type { FamilySpaceData } from '../../lib/familySpace';
 import { AuthContext } from '../../lib/auth';
 import { starredKey, voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
+import { LeaderboardPreview } from './LeaderboardPreview';
+import { LeaderboardLine } from '../community/LeaderboardLine';
 import s from '../feed/Feed.module.css';
 
 const base = '/dev/community';
@@ -83,6 +87,7 @@ export function Component() {
   };
   const stored = useRef<Blob[]>([]);
   const [hidden, setHidden] = useState(false);
+  const qc = useQueryClient();
   const params = new URLSearchParams(window.location.search);
   // HIDE: ?admin may hide things; ?hidden is what the author of a hidden post and comment sees; ?family a reported family message.
   const mine = params.has('hidden');
@@ -112,8 +117,11 @@ export function Component() {
   };
   return (
     <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+      <div id={params.has('coach') ? 'main' : undefined}>
       {screen === 'photos' ? (
         <PhotoRantsPreview />
+      ) : screen === 'leaderboard' ? (
+        <LeaderboardPreview />
       ) : screen === 'voices' ? (
         <VoiceNotesPreview />
       ) : screen === 'new' ? (
@@ -156,7 +164,7 @@ export function Component() {
         <DetailView
           detail={{
             // DELETE-MY-POST: ?own is the member's own post, with a comment of theirs.
-            post: { ...post, can_hide, hidden: params.get('hidden') === 'post', me: params.has('own') },
+            post: { ...post, can_hide, hidden: params.get('hidden') === 'post', me: params.has('own'), family: params.has('family'), ...(params.get('kind') === 'wins' ? { ...named, id: post.id } : {}) },
             replies: [
               {
                 id: 'reply',
@@ -164,7 +172,9 @@ export function Component() {
                 author: 'Aisha',
                 body: 'What about blocking ten minutes in your calendar?',
               },
-              ...(params.has('own') ? [{ id: 'r5', parent_id: null, author: 'Aisha', body: 'My own made-up comment, to show Delete.', me: true }] : []),
+              // ANON-COMMENTS: ?sent is the member's own comment without a name; ?kind=wins is a post by name.
+              ...(params.has('sent') ? [{ id: 'r6', parent_id: null, author: 'Anonymous', body: 'I pray right after my lunch break. It helped me a lot.', me: true }] : []),
+              ...(params.has('own') ? [{ id: 'r5', parent_id: null, author: 'Anonymous', body: 'My own made-up comment, to show Delete.', me: true }] : []),
               ...(mine ? [
                 { id: 'r2', parent_id: null, author: 'Yusuf', body: 'A made-up comment that was hidden.', hidden: true, me: true },
                 { id: 'r3', parent_id: null, author: null, body: null, hidden: true },
@@ -181,7 +191,7 @@ export function Component() {
         <>
           <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
           {/* ?dayfailed: the family's day couldn't be loaded. */}
-          <FeedColumns family={new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" apart={new URLSearchParams(window.location.search).has('apart')} />}
+          <FeedColumns family={<>{new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" apart={new URLSearchParams(window.location.search).has('apart')} />}<LeaderboardLine to={base + '/leaderboard'} /></>}
             pinned={<PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} />}
             feed={(pinned) => <FeedView
             kind={wall}
@@ -203,7 +213,10 @@ export function Component() {
           </CommunityHead>
         </>
       )}
-      <BottomNav />
+      </div>
+      {params.has('coach') ? <div style={{ position: 'sticky', bottom: 0, zIndex: 10 }}><BottomNav /></div> : <BottomNav />}
+      {/* COACH-BUTTON: ?coach=<state> has the coach's button here too. */}
+      {params.has('coach') && <AuthContext.Provider value={{ status: 'signed-in', user: VOICE_USER }}><SpaceContext.Provider value={{ id: 'sample', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' }}><WithCoach client={qc} user={VOICE_USER.id}>{null}</WithCoach></SpaceContext.Provider></AuthContext.Provider>}
     </div>
   );
 }

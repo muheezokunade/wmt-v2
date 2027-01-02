@@ -67,6 +67,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `request_account_deletion`, `set_my_time_zone` | none needed | self | OK |
 | `request_extension` | from the item; caller owns it | self | OK (no membership check, low) |
 | `request_move` (MG-04) | `is_member`, and only the WMT Space (the old app's); own request only, one open at a time | self | OK |
+| `reply_community_post` (ANON-COMMENTS) | `p_post`: one the caller may read; `p_id`, `p_parent`, `p_body`, `p_anonymous` | any active member who may read the post; a `p_id` that is somebody else's changes nothing; a name can come off one's own, never back on | OK: no reader says who wrote one without a name, the owner included |
+| `private.tell_nameless`, `private.untell_named` (ANON-COMMENTS) | the post's row, passed in by `reply_community_post` or the comments' trigger after their checks | nobody can call them: revoked from public, anon and authenticated | OK: they write only the post author's own notifications, and the nameless one says nothing about who |
 | `delete_my_community_post`, `delete_my_community_reply` (DELETE-MY-POST) | from the row; the caller is an active member there | the author only, the same answer as for a missing post to anyone else (an unnamed post's author is never revealed) | OK |
 | `delete_voice_note` | from the row; the caller is an active member there | the note's author; owner or admin for a note the Space can hear. Only the two missed-day kinds | OK |
 | `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
@@ -96,6 +98,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `move_store_order` (G-05b) | from the order | the same; one step forward at a time, never to paid or refunded | OK |
 | `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
+| `can_deactivate_members` (NAMED-DEACTIVATE) | p_space; the caller's own role there | answers yes to the owner, or an active admin the owner named; `deactivate_member` asks it | OK |
+| `my_adhkaar` (ADHKAAR-PEOPLE) | p_space; the caller's own row only | answers yes to an active member the owner named to check the adhkaar | OK |
 | `set_fee_free` (NO-FEE, 930000) | p_space; the target is active there, row locked after A-05's lock | owner (second step); never an owner or admin; never while a payment is on its way | OK |
 | `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
 | `vote_pardon` | from the request | an active panel row; no membership check | R2 |
