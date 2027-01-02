@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MushafReader } from './Reader';
 import { ReaderPageUnavailable, wordAt, type readerContent, type ReaderProgress } from '../../lib/quranReader';
 import * as ayahCard from '../../lib/ayahCard';
@@ -290,4 +290,61 @@ it('shows the matching translation in QPC verse mode when the recited page omits
   await user.click(screen.getByRole('button', { name: 'Reading settings' }));
   await user.click(screen.getByLabelText('Show translation'));
   expect(screen.queryByText('Second translation')).toBeNull();
+});
+
+describe('PAGES-READ: their place, their count, and going back', () => {
+  const pageLoad: typeof load = async <T,>(path: string) => {
+    if (path === '/v1/reciters') return [] as T;
+    const page = Number(/mushaf\/(\d+)/.exec(path)![1]);
+    return { page, juz: 1, verses: [{ key: `2:${page}`, text: `Ayah fixture ${page}`, audio: null }] } as T;
+  };
+  function open(khatm: number, place?: { page: number; browse?: boolean }) {
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const onSave = vi.fn(async () => undefined);
+    const onPlace = vi.fn();
+    const progress = { ...data.progress, page: khatm };
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+      <MushafReader data={{ ...data, progress }} backTo="/today" load={pageLoad} onSave={onSave} onPlace={onPlace} onSettings={vi.fn()}
+        onLink={vi.fn()} onReload={vi.fn()} resume={place && { ...place, trackedTo: '/read?track=1' }} />
+    </MemoryRouter></QueryClientProvider>);
+    return { onSave, onPlace, progress, user: userEvent.setup() };
+  }
+  const on = (page: number) => screen.findByText(new RegExp(`· Page ${page}$`));
+  const press = (name: string) => screen.getByRole('button', { name });
+
+  it('counts from where the khatm stopped when their place is ahead of it', async () => {
+    const { onSave, onPlace, progress, user } = open(3, { page: 17 });
+    await on(17);
+    expect(screen.getByText('Pages 3 to 17, from where your khatm stopped')).toBeTruthy();
+    await user.click(press('Next page'));
+    await on(18);
+    await user.click(press('Done reading · log 16 pages'));
+    expect(await screen.findByText('Reading saved.')).toBeTruthy();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(progress, expect.any(String), 16);
+    expect(onPlace).toHaveBeenLastCalledWith(19);
+  });
+  it.each([[17, undefined], [3, { page: 17 }]] as const)('goes back from page 17 to check a page, and keeps their place (khatm at %s)', async (khatm, place) => {
+    const { onSave, onPlace, user } = open(khatm, place);
+    await on(17);
+    for (const page of [16, 15]) { await user.click(press('Previous page')); await on(page); }
+    expect(screen.queryByRole('button', { name: /Done reading/ })).toBeNull();
+    expect(onPlace.mock.calls.every(([page]) => page === 17)).toBe(true);
+    await user.click(press('Back to page 17'));
+    await on(17);
+    expect(screen.getByRole('button', { name: /Done reading/ })).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+  it('stops at page 1', async () => {
+    const { user } = open(2);
+    await on(2);
+    await user.click(press('Previous page'));
+    await on(1);
+    expect(press('Previous page')).toHaveProperty('disabled', true);
+  });
+  it.each([[{ page: 17, browse: true }], [{ page: 562 }]])('counts nothing for a page looked up, or a place far ahead: %o', async (place) => {
+    open(3, place);
+    await on(place.page);
+    expect(screen.queryByRole('button', { name: /Done reading/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Resume at page 3' })).toBeTruthy();
+  });
 });

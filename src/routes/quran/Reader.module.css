@@ -565,3 +565,5 @@
 }
 .printHeading[data-kind='surah']::before { right: -2.35rem; }
 .printHeading[data-kind='surah']::after { left: -2.35rem; }
+/* PAGES-READ: which pages Done reading counts, when it starts before the page on screen. */
+.catchUp { width: 100%; margin: 0; text-align: center; font-size: 0.875rem; line-height: 1.25rem; }
