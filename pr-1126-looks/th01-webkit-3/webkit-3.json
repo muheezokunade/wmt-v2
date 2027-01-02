@@ -56,14 +56,6 @@
     "gap": 1
   },
   {
-    "state": "close",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 1.5
-  },
-  {
     "state": "notifications",
     "width": 390,
     "look": "dawn",
@@ -72,12 +64,12 @@
     "gap": 0.6
   },
   {
-    "state": "invite",
+    "state": "close",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
-    "gap": 0.6
+    "gap": 1.5
   },
   {
     "state": "signin-code",
@@ -86,6 +78,14 @@
     "problems": [],
     "mainToo": [],
     "gap": 1
+  },
+  {
+    "state": "invite",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.6
   },
   {
     "state": "sheet",
@@ -104,20 +104,20 @@
     "gap": 0.9
   },
   {
-    "state": "quran-reader",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 2.8
-  },
-  {
     "state": "money",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.8
+  },
+  {
+    "state": "quran-reader",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 2.8
   },
   {
     "state": "money-goals",
@@ -152,20 +152,20 @@
     "gap": 0.6
   },
   {
-    "state": "community-new",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 6.4
-  },
-  {
     "state": "community-moderation",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.8
+  },
+  {
+    "state": "community-new",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 6.4
   },
   {
     "state": "membership",
@@ -248,17 +248,17 @@
     "gap": 0.6
   },
   {
-    "state": "auth-no-space",
+    "state": "auth-deleting",
     "width": 390,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.7
   },
   {
-    "state": "auth-deleting",
+    "state": "auth-no-space",
     "width": 390,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.7
@@ -352,17 +352,17 @@
     "gap": 1.6
   },
   {
-    "state": "not-found-menu",
+    "state": "coach-agree",
     "width": 390,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.2
   },
   {
-    "state": "coach-agree",
+    "state": "not-found-menu",
     "width": 390,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.2
@@ -440,20 +440,20 @@
     "gap": 1.7
   },
   {
-    "state": "coach-report-owner",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 1.3
-  },
-  {
     "state": "coach-saved",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
+  },
+  {
+    "state": "coach-report-owner",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 1.3
   },
   {
     "state": "coach-report-thanks",
@@ -464,20 +464,20 @@
     "gap": 3.1
   },
   {
-    "state": "quran-grow-error",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.9
-  },
-  {
     "state": "quran-grow-form",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 1
+  },
+  {
+    "state": "quran-grow-error",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.9
   },
   {
     "state": "quran-grow-browse",
@@ -488,20 +488,20 @@
     "gap": 1
   },
   {
-    "state": "quran-grow-failed",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.3
-  },
-  {
     "state": "quran-grow-empty",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.9
+  },
+  {
+    "state": "quran-grow-failed",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.3
   },
   {
     "state": "quran-grow-long",
@@ -552,20 +552,20 @@
     "gap": 0.5
   },
   {
-    "state": "quran-reader-verses",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 3.6
-  },
-  {
     "state": "quran-ayah-sheet",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
+  },
+  {
+    "state": "quran-reader-verses",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 3.6
   },
   {
     "state": "quran-ayah-words",
@@ -608,20 +608,20 @@
     "gap": 1
   },
   {
-    "state": "learn-course-error",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 1.2
-  },
-  {
     "state": "learn-course-long",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 2.2
+  },
+  {
+    "state": "learn-course-error",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 1.2
   },
   {
     "state": "learn-empty",
@@ -632,6 +632,14 @@
     "gap": 0.7
   },
   {
+    "state": "learn-missing",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.2
+  },
+  {
     "state": "learn-loading",
     "width": 390,
     "look": "dusk",
@@ -640,12 +648,12 @@
     "gap": 0.4
   },
   {
-    "state": "learn-missing",
+    "state": "money-over",
     "width": 390,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
-    "gap": 0.2
+    "gap": 0.8
   },
   {
     "state": "money-loading",
@@ -662,14 +670,6 @@
     "problems": [],
     "mainToo": [],
     "gap": 0.4
-  },
-  {
-    "state": "money-over",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.8
   },
   {
     "state": "money-new",
@@ -696,6 +696,14 @@
     "gap": 1.9
   },
   {
+    "state": "money-goals-open",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 2
+  },
+  {
     "state": "money-zakat",
     "width": 390,
     "look": "dawn",
@@ -710,14 +718,6 @@
     "problems": [],
     "mainToo": [],
     "gap": 1.2
-  },
-  {
-    "state": "money-goals-open",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 2
   },
   {
     "state": "grace-pick",
@@ -776,20 +776,20 @@
     "gap": 1.5
   },
   {
-    "state": "grace-pause-some",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 1.9
-  },
-  {
     "state": "missed-voice",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 13.9
+  },
+  {
+    "state": "grace-pause-some",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 1.9
   },
   {
     "state": "missed-buddy",
@@ -824,20 +824,20 @@
     "gap": 0.3
   },
   {
-    "state": "donations-history-loading",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.2
-  },
-  {
     "state": "donations-history-real",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.8
+  },
+  {
+    "state": "donations-history-loading",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.2
   },
   {
     "state": "donations-history-failed",
@@ -872,20 +872,20 @@
     "gap": 0.7
   },
   {
-    "state": "season-running",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.7
-  },
-  {
     "state": "certificate-withdrawn",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.4
+  },
+  {
+    "state": "season-running",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.7
   },
   {
     "state": "season-ended",
@@ -928,14 +928,6 @@
     "gap": 2.2
   },
   {
-    "state": "membership-unpaid",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.9
-  },
-  {
     "state": "feed-new-record",
     "width": 390,
     "look": "dawn",
@@ -944,12 +936,12 @@
     "gap": 0.5
   },
   {
-    "state": "you-move-error",
+    "state": "membership-unpaid",
     "width": 390,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
-    "gap": 0.8
+    "gap": 0.9
   },
   {
     "state": "membership-more-time",
@@ -966,6 +958,14 @@
     "problems": [],
     "mainToo": [],
     "gap": 1.2
+  },
+  {
+    "state": "you-move-error",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.8
   },
   {
     "state": "you-move-queued",
@@ -1000,17 +1000,17 @@
     "gap": 1.4
   },
   {
-    "state": "admin-free-day-error",
+    "state": "admin-member-open",
     "width": 390,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.9
   },
   {
-    "state": "admin-member-open",
+    "state": "admin-free-day-error",
     "width": 390,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.9
@@ -1024,6 +1024,14 @@
     "gap": 1.1
   },
   {
+    "state": "admin-missed-cleared",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 1
+  },
+  {
     "state": "admin-extensions-admin",
     "width": 390,
     "look": "dawn",
@@ -1032,12 +1040,14 @@
     "gap": 1.3
   },
   {
-    "state": "admin-payments-open",
+    "state": "admin-missed-none",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "looks different from Chromium (10.2) (first: div. at 0, 688 tall; Chromium 0, 706)"
+    ],
     "mainToo": [],
-    "gap": 0.9
+    "gap": 10.2
   },
   {
     "state": "admin-payments-check",
@@ -1046,6 +1056,14 @@
     "problems": [],
     "mainToo": [],
     "gap": 1.5
+  },
+  {
+    "state": "admin-payments-open",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.9
   },
   {
     "state": "admin-payments-check-empty",
@@ -1128,20 +1146,20 @@
     "gap": 1.1
   },
   {
-    "state": "photo: one photo, before posting",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.7
-  },
-  {
     "state": "voice: voice rant, ready",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 1.1
+  },
+  {
+    "state": "photo: one photo, before posting",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.7
   },
   {
     "state": "photo: four photos, before posting",
@@ -1160,20 +1178,20 @@
     "gap": 0.6
   },
   {
-    "state": "photo: photo that can’t open",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.4
-  },
-  {
     "state": "photo: 2 in a post",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
+  },
+  {
+    "state": "photo: photo that can’t open",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.4
   },
   {
     "state": "photo: donation proof chosen",
@@ -1184,20 +1202,20 @@
     "gap": 1.4
   },
   {
-    "state": "recitation: couldn’t play",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 2.5
-  },
-  {
     "state": "recitation: playing, word marked",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 2.7
+  },
+  {
+    "state": "recitation: couldn’t play",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 2.5
   },
   {
     "state": "recitation: listening settings",
@@ -1264,20 +1282,20 @@
     "gap": 1.3
   },
   {
-    "state": "recap: year Wrapped",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.8
-  },
-  {
     "state": "recap: year Wrapped, big numbers",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 1.2
+  },
+  {
+    "state": "recap: year Wrapped",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.8
   },
   {
     "state": "long text: goals",
@@ -1424,20 +1442,20 @@
     "gap": 0.5
   },
   {
-    "state": "sheet",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.8
-  },
-  {
     "state": "signin",
     "width": 820,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
+  },
+  {
+    "state": "sheet",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.8
   },
   {
     "state": "invite",
@@ -1448,20 +1466,20 @@
     "gap": 0.4
   },
   {
-    "state": "quran-index",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.9
-  },
-  {
     "state": "quran-check",
     "width": 820,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
+  },
+  {
+    "state": "quran-index",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.9
   },
   {
     "state": "learn",
@@ -1520,20 +1538,20 @@
     "gap": 0.5
   },
   {
-    "state": "membership",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.5
-  },
-  {
     "state": "renewal",
     "width": 820,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
+  },
+  {
+    "state": "membership",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.5
   },
   {
     "state": "admin-payments",
@@ -1544,17 +1562,17 @@
     "gap": 0.8
   },
   {
-    "state": "admin-families",
+    "state": "admin-free-days",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
   },
   {
-    "state": "admin-free-days",
+    "state": "admin-families",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
@@ -1565,7 +1583,7 @@
     "look": "dusk",
     "problems": [],
     "mainToo": [],
-    "gap": 1.4
+    "gap": 0.7
   },
   {
     "state": "not-found",
@@ -1584,7 +1602,7 @@
     "gap": 0.3
   },
   {
-    "state": "auth-no-space",
+    "state": "signin-error",
     "width": 820,
     "look": "dawn",
     "problems": [],
@@ -1600,17 +1618,9 @@
     "gap": 0.6
   },
   {
-    "state": "signin-error",
+    "state": "auth-no-space",
     "width": 820,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.4
-  },
-  {
-    "state": "auth-not-configured",
-    "width": 820,
-    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.4
@@ -1632,6 +1642,22 @@
     "gap": 0.3
   },
   {
+    "state": "auth-not-configured",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.4
+  },
+  {
+    "state": "welcome-1",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.7
+  },
+  {
     "state": "welcome-2",
     "width": 820,
     "look": "dusk",
@@ -1648,14 +1674,6 @@
     "gap": 0.6
   },
   {
-    "state": "welcome-1",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.7
-  },
-  {
     "state": "welcome-5",
     "width": 820,
     "look": "dusk",
@@ -1664,17 +1682,17 @@
     "gap": 1.4
   },
   {
-    "state": "welcome-1-moved",
+    "state": "welcome-1-empty",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
   },
   {
-    "state": "welcome-1-empty",
+    "state": "welcome-1-moved",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
@@ -1688,20 +1706,20 @@
     "gap": 0.6
   },
   {
-    "state": "welcome-6-long",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 6.3
-  },
-  {
     "state": "welcome-4-error",
     "width": 820,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
+  },
+  {
+    "state": "welcome-6-long",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 6.3
   },
   {
     "state": "welcome-6-waiting",
@@ -1808,14 +1826,6 @@
     "gap": 0.5
   },
   {
-    "state": "quran-grow-form",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.6
-  },
-  {
     "state": "coach-report-thanks",
     "width": 820,
     "look": "dusk",
@@ -1824,12 +1834,12 @@
     "gap": 0.3
   },
   {
-    "state": "quran-grow-circle",
+    "state": "quran-grow-form",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
-    "gap": 0.5
+    "gap": 0.6
   },
   {
     "state": "quran-grow-browse",
@@ -1840,7 +1850,7 @@
     "gap": 0.6
   },
   {
-    "state": "quran-grow-loading",
+    "state": "quran-grow-circle",
     "width": 820,
     "look": "dawn",
     "problems": [],
@@ -1848,9 +1858,9 @@
     "gap": 0.5
   },
   {
-    "state": "quran-grow-failed",
+    "state": "quran-grow-loading",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
@@ -1864,7 +1874,7 @@
     "gap": 0.4
   },
   {
-    "state": "quran-revision-real",
+    "state": "quran-grow-failed",
     "width": 820,
     "look": "dusk",
     "problems": [],
@@ -1872,17 +1882,9 @@
     "gap": 0.5
   },
   {
-    "state": "quran-check-real",
+    "state": "quran-revision-real",
     "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.3
-  },
-  {
-    "state": "quran-index-none",
-    "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
@@ -1894,6 +1896,22 @@
     "problems": [],
     "mainToo": [],
     "gap": 0.8
+  },
+  {
+    "state": "quran-index-none",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.5
+  },
+  {
+    "state": "quran-check-real",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.3
   },
   {
     "state": "quran-reader-settings",
@@ -2080,20 +2098,20 @@
     "gap": 1.4
   },
   {
-    "state": "grace-error",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 1.2
-  },
-  {
     "state": "grace-empty",
     "width": 820,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 1
+  },
+  {
+    "state": "grace-error",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 1.2
   },
   {
     "state": "grace-long",
@@ -2128,17 +2146,17 @@
     "gap": 0.9
   },
   {
-    "state": "grace-paused",
+    "state": "missed-voice",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.8
   },
   {
-    "state": "missed-voice",
+    "state": "grace-paused",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.8
@@ -2152,20 +2170,20 @@
     "gap": 0.9
   },
   {
-    "state": "missed-gone",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.5
-  },
-  {
     "state": "missed-again",
     "width": 820,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 1
+  },
+  {
+    "state": "missed-gone",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.5
   },
   {
     "state": "missed-loading",
@@ -2176,17 +2194,17 @@
     "gap": 0.5
   },
   {
-    "state": "donations-history-loading",
+    "state": "donations-history-empty",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
   },
   {
-    "state": "donations-history-empty",
+    "state": "donations-history-loading",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
@@ -2216,17 +2234,17 @@
     "gap": 0.6
   },
   {
-    "state": "certificate-long",
+    "state": "certificate-missing",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
   },
   {
-    "state": "certificate-missing",
+    "state": "certificate-long",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.5
@@ -2368,6 +2386,22 @@
     "gap": 0.6
   },
   {
+    "state": "admin-missed-confirmed",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.6
+  },
+  {
+    "state": "admin-missed-cleared",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.7
+  },
+  {
     "state": "admin-extension-error",
     "width": 820,
     "look": "dawn",
@@ -2392,20 +2426,20 @@
     "gap": 0.9
   },
   {
-    "state": "admin-problems",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.6
-  },
-  {
     "state": "admin-payments-exit",
     "width": 820,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.3
+  },
+  {
+    "state": "admin-problems",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.6
   },
   {
     "state": "admin-problems-long",
@@ -2416,20 +2450,20 @@
     "gap": 1
   },
   {
-    "state": "admin-problems-empty",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.5
-  },
-  {
     "state": "admin-problems-error",
     "width": 820,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
+  },
+  {
+    "state": "admin-problems-empty",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.5
   },
   {
     "state": "admin-problems-failed",
@@ -2504,14 +2538,6 @@
     "gap": 0.3
   },
   {
-    "state": "photo: photo that can’t open",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.6
-  },
-  {
     "state": "photo: 1 in a post",
     "width": 820,
     "look": "dusk",
@@ -2523,6 +2549,14 @@
     "state": "photo: 4 in a post",
     "width": 820,
     "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.6
+  },
+  {
+    "state": "photo: photo that can’t open",
+    "width": 820,
+    "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.6
