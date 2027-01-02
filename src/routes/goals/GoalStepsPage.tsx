@@ -10,6 +10,7 @@ import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget
 import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionRequests';
 import { useAuth } from '../../lib/auth';
 import { useFirstCountedDay } from '../../lib/firstDayQuery';
+import { openingStarts, untilWords, useGoalOpening, type GoalOpening } from '../../lib/goalOpening';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal } from '../../lib/goalDrafts';
 import { addSteps, asSteps, blankSteps, readyMade, refusal, saveSteps, setAgain, stepsSpan, timeWords, type StepAction, type StepsDraft } from '../../lib/goalSteps';
 import {
@@ -34,13 +35,15 @@ export function Component() {
   const zone = useProfile(userId).data?.time_zone;
   useMinute();
   const month = params.get('month') ?? (id ? monthStart(new Date()) : newGoalMonth(zone));
+  const opening = useGoalOpening(space.id, id ? userId : null);
   const again = id ? null : params.get('again');
   const goals = useGoals(space.id, userId, month);
   const last = useGoals(space.id, userId, isoDate(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1)), Boolean(again));
   if (again && !last.data) return <Waiting title="Set a goal" backTo="/goals/plan" reads={last} />;
   if (!id) return <NewGoal key={params.get('template') ?? again ?? ''} month={month} goals={goals.data} before={last.data?.find((x) => x.id === again)} />;
   const goal = goals.data?.find((x) => x.id === id);
-  if (goal) return <SavedGoal goal={goal} />;
+  // Known first, so the page opens as what it is: to change, or only to add.
+  if (goal && !opening.isLoading) return <SavedGoal goal={goal} opening={opening.data} />;
   return <Waiting title="Edit goal" backTo="/goals" reads={goals} />;
 }
 
@@ -109,51 +112,59 @@ function NewGoal({ month, goals, before }: { month: string; goals: Goal[] | unde
   );
 }
 
-function SavedGoal({ goal }: { goal: Goal }) {
+function SavedGoal({ goal, opening }: { goal: Goal; opening: GoalOpening | null | undefined }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const space = useSpace();
   const userId = useAuth().user?.id ?? null;
   const profile = useProfile(userId).data;
   const now = new Date();
-  const change = goalChange(now, goal.month, goal);
+  const opened = openingStarts(opening, now, goal.month);
+  const change = goalChange(now, goal.month, goal, opened);
+  // Once it has opened to change, it stays so until they leave: closed meanwhile, the database refuses, and what they wrote is here.
+  const [editing, setEditing] = useState(change.allowed);
+  if (change.allowed && !editing) setEditing(true);
   const win = goalWindow(now);
   const addFrom = change.allowed ? null : addStarts(now, goal.month);
   const keepAs = userId ? goalDraftKey(userId, space.id, goal.id) : null;
   // The goal as it is on the server when the page opens: read again later, it doesn't take away what they're writing.
-  const [opened] = useState(goal);
+  const [before] = useState(goal);
   const [kept] = useState(() => { const before = keepAs ? keptGoalEdit(keepAs, goal) : null; return before && asSteps(before); });
-  const start = useMemo(() => asSteps(opened), [opened]);
+  const start = useMemo(() => asSteps(before), [before]);
   // ADD-ACTION: outside the window what's set is shown as it's saved, and only what's new is theirs.
-  const shown = (draft: StepsDraft): StepsDraft => (change.allowed ? draft : { ...asSteps(goal), actions: [...asSteps(goal).actions, ...draft.actions.filter((a) => !a.id)], ...(draft.open && !draft.open.id ? { open: draft.open } : {}) });
-  const span = { today: isoDate(now), first: isoDate(change.allowed ? change.starts : addFrom ?? now), end: stepsSpan(goal.month, profile?.time_zone).end };
+  const shown = (draft: StepsDraft): StepsDraft => (editing ? draft : { ...asSteps(goal), actions: [...asSteps(goal).actions, ...draft.actions.filter((a) => !a.id)], ...(draft.open && !draft.open.id ? { open: draft.open } : {}) });
+  const seen = kept && shown(kept);
+  const starts = change.allowed ? change.starts : addFrom;
+  const span = { today: isoDate(now), first: isoDate(starts ?? now), end: stepsSpan(goal.month, profile?.time_zone).end };
 
   const leave = (said?: string) => navigate('/goals', { replace: Boolean(said), state: said ? { said } : null });
   return (
-    <GoalSteps key={String(change.allowed)} kept={kept && shown(kept)} start={shown(start)} span={span} goal={goal} adding={!change.allowed} canAdd={change.allowed || addFrom !== null}
+    <GoalSteps key={String(editing)} kept={seen && written(seen) !== written(shown(start)) ? seen : null} start={shown(start)} span={span} goal={goal} adding={!editing} canAdd={starts !== null}
       sister={profile?.gender === 'sister'}
-      note={change.allowed ? <>Your changes start {startDay(change.starts, now)}.</> : (
+      note={editing && !change.allowed ? <>Goal setting has closed, so changes can’t be saved now. What you wrote is still here.</> : editing ? <>{opened && opening ? `Goal setting is open until ${untilWords(opening.until)}. ` : ''}Your changes start {startDay(change.starts, now)}.</> : (
         <>{lockedLine(now, goal.month)}{addFrom ? ' You can still add an action.' : ''}{win.open && win.month !== goal.month && <> <Link to="/goals/plan" className={s.inline}>Plan {monthName(win.month)}</Link></>}</>
       )}
       about={(action) => <About goal={goal} action={action} />}
-      onDrop={change.allowed ? async () => {
+      onDrop={editing ? async () => {
         try { await dropGoal(goal.id); } catch (error) { throw new Error(refusal(error, [], goal.month)); }
         await queryClient.invalidateQueries({ queryKey: ['goals'] });
         leave('Deleted. Your history stays.');
       } : undefined}
       onKeep={(draft) => {
         if (!keepAs) return;
-        if (!draft || written(draft) === written(shown(start))) dropGoalDraft(keepAs); else keepGoalDraft(keepAs, draft, goal);
+        // Only new actions show here. What they'd changed before it closed stays on the phone too, until they save or start again.
+        const now = draft && !editing && kept ? { ...kept, actions: [...kept.actions.filter((a) => a.id), ...draft.actions.filter((a) => !a.id)], open: draft.open } : draft;
+        if (!now || written(now) === written(shown(start))) dropGoalDraft(keepAs); else keepGoalDraft(keepAs, now, goal);
       }}
       onSave={async (draft) => {
         const fresh = draft.actions.filter((a) => !a.id);
         try {
-          if (change.allowed) await saveSteps(space.id, draft);
+          if (editing) await saveSteps(space.id, draft);
           else await addSteps(goal.id, fresh);
-        } catch (error) { throw new Error(refusal(error, change.allowed ? draft.actions : fresh, goal.month)); }
+        } catch (error) { throw new Error(refusal(error, editing ? draft.actions : fresh, goal.month)); }
         if (keepAs) dropGoalDraft(keepAs);
         await queryClient.invalidateQueries({ queryKey: ['goals'] });
-        leave(change.allowed ? `Saved. Your changes start ${startDay(change.starts, now)}.` : 'Added. Each action shows on Today when it’s time for it.');
+        leave(editing ? `Saved. Your changes start ${startDay(change.starts, now)}.` : 'Added. Each action shows on Today when it’s time for it.');
       }}
       onLeave={() => leave()} />
   );

@@ -99,6 +99,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'membership', lazy: () => import('../routes/you/Membership') },
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
+      { path: 'goal-setting', lazy: () => import('../routes/admin/GoalSetting') }, // GOAL-WINDOW-OWNER
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') }, // MISSED-DAY-PAGE
       { path: 'missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') }, // UNDO-MISS

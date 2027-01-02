@@ -6,7 +6,7 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { planningYear, shareCardsKey, yearGoalsKey } from '../../lib/shareCards';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
-import { goalProgressKey, goalsKey, goalsWithActions, monthEnd, monthStart, nextMonthStart, type Goal, type TaskRow } from '../../lib/goals';
+import { goalProgressKey, goalsKey, goalsWithActions, isoDate, tomorrowOf, monthEnd, monthStart, nextMonthStart, type Goal, type TaskRow } from '../../lib/goals';
 import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
 import { coachKey, type CoachState } from '../../lib/coach';
 import { WithCoach } from './CoachPreview';
@@ -27,6 +27,7 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
  * COACH: ?coach shows "Plan with me" as if the coach were open; ?coach=<a state of /dev/coach> has the coach itself, and its button.
  * GOAL-STEPS: /dev/goals/steps/new and /dev/goals/steps/g5/edit are the three steps; ?steps adds g5, a goal with a plan.
+ * GOAL-WINDOW-OWNER: ?open, goal setting is open in the middle of the month.
  * GOAL-SAVED: ?ahead=2 has two goals saved for next month; ?none has none this month.
  * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
@@ -145,6 +146,9 @@ export function GoalsPreview() {
       !big ? g : g.id === 'g1' ? { ...g, title: 'Save for the house', pillar: 'work' as const, target_value: 100_000_000, target_unit: 'naira saved' }
         : g.id === 'g2' ? { ...g, title: 'Walk 10,000 steps a day', target_value: 300_000, target_unit: 'steps', actions: g.actions.map((a) => ({ ...a, amount: 10_000 })) } : g));
     if (new URLSearchParams(window.location.search).has('steps')) qc.setQueryData<Goal[]>(goalsKey(SPACE.id, USER.id, monthStart(today)), (all) => [plannedGoal(monthStart(today)), ...(all ?? [])]);
+    // GOAL-WINDOW-OWNER: ?open, the owner has opened goal setting for two days.
+    qc.setQueryData(['goal-opening', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('open')
+      ? { until: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 2, 21).toISOString(), month: monthStart(today), starts: isoDate(tomorrowOf(today)) } : null);
     // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.
     qc.setQueryData(profileKey(USER.id), {
       id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',

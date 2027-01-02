@@ -1,12 +1,15 @@
 // GOAL-STEPS with its switch on: saving a new goal, changing a saved one, adding mid-month, asking for a change, and setting a goal again.
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { myActionRequestsKey } from '../../lib/actionRequests';
-import { goalProgressKey, goalsKey, goalsWithActions, type Goal, type TaskRow } from '../../lib/goals';
+import { GOAL_TEMPLATES, goalProgressKey, goalsKey, goalsWithActions, type Goal, type TaskRow } from '../../lib/goals';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 const db = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('../../lib/supabase', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/supabase')>()), supabase: () => db }));
+
+const coach = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock('../../lib/coach', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/coach')>()), useCoach: () => ({ data: coach.data }) }));
 
 const JAN = '2027-01-01', FEB = '2027-02-01';
 const row = (n: number, title: string, from: string, to: string | null, for_days: number | null, after: number | null, rest: Partial<TaskRow> = {}): TaskRow => ({
@@ -20,7 +23,7 @@ const PLAN = goalOf(JAN, [
 ]);
 
 let leave = () => undefined as void;
-function visit(path: string, months: Record<string, Goal[]> = {}, firstDay: string | null = null) {
+function visit(path: string, months: Record<string, Goal[]> = {}, firstDay: string | null = null, opening: object | null = null) {
   leave();
   const view = renderApp(path);
   const q = view.queryClient;
@@ -29,6 +32,7 @@ function visit(path: string, months: Record<string, Goal[]> = {}, firstDay: stri
     q.setQueryData(goalProgressKey(TEST_SPACE.id, TEST_USER.id, m), new Map<string, number>());
   }
   q.setQueryData(['first-counted-day', TEST_SPACE.id, TEST_USER.id], firstDay);
+  q.setQueryData(['goal-opening', TEST_SPACE.id, TEST_USER.id], opening);
   q.setQueryData(myActionRequestsKey(TEST_SPACE.id), []);
   vi.spyOn(q, 'invalidateQueries').mockResolvedValue(undefined);
   leave = () => { view.unmount(); leave = () => undefined; };
@@ -44,6 +48,7 @@ const text = (el: Element | null) => (el?.textContent ?? '').replace(/\u00a0/g, 
 beforeEach(() => {
   vi.stubEnv('VITE_GOAL_STEPS', 'true');
   window.localStorage.clear();
+  coach.data = undefined;
   vi.useFakeTimers({ toFake: ['Date'] });
   clock(2);
   db.rpc.mockReset().mockImplementation((name: string) => Promise.resolve({ data: name === 'save_goal' ? 'new' : null, error: null, status: 200 }));
@@ -196,6 +201,87 @@ describe('a saved goal, while the window is open', () => {
     db.rpc.mockResolvedValueOnce({ data: null, error: { message: 'plan_no_days', code: '22023', details: '2', hint: '1' }, status: 400 });
     press('Save my changes');
     expect((await screen.findByRole('alert')).textContent).toBe('February ends before “Research” is done, so nothing can follow it. Give it fewer days.');
+  });
+});
+
+describe('the coach, above a new goal', () => {
+  const line = 'Not sure yet? Plan it with the coach';
+  it.each([['/goals/new', true, 1], ['/goals/new', false, 0], ['/goals/new?from=welcome', true, 0], [`/goals/new?template=${GOAL_TEMPLATES[0]!.key}`, true, 0]] as const)('%s, with the coach %s', async (path, open, times) => {
+    coach.data = { open, agreed: null, full: false, session: null };
+    visit(path);
+    await heading('Set your big goal');
+    expect(screen.queryAllByRole('button', { name: line })).toHaveLength(times);
+  });
+});
+
+describe('a database without the updates yet', () => {
+  it('Goals says it couldn’t load, with a way to try again', async () => {
+    const view = visit('/goals');
+    act(() => view.queryClient.getQueryCache().find({ queryKey: goalsKey(TEST_SPACE.id, TEST_USER.id, JAN) })!
+      .setState({ data: undefined, status: 'error', error: Object.assign(new Error('column goals.target_auto does not exist'), { code: '42703' }), fetchStatus: 'idle' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('We couldn\'t load your goals. Check your connection and try again.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(view.container.textContent).not.toContain('target_auto');
+  });
+});
+
+describe('goal setting opened by the owner, mid-month', () => {
+  const OPEN = { until: new Date(2027, 0, 14, 21).toISOString(), month: JAN, starts: '2027-01-13' };
+  const open = async () => {
+    clock(12);
+    const view = visit('/goals/g1/edit', { [JAN]: [PLAN] }, null, OPEN);
+    await heading('Break it into actions');
+    return view;
+  };
+  const longer = async () => {
+    press(/^2?Build/);
+    await heading('Change this action');
+    press('One day more');
+    press('Save action');
+    await heading('Break it into actions');
+  };
+
+  it('Goals says until when, and that changes start tomorrow', async () => {
+    clock(12);
+    visit('/goals', { [JAN]: [PLAN] }, null, OPEN);
+    expect(await screen.findByText('Goal setting is open until Thu 14 Jan, 9:00pm. You can change your goals, and your changes start tomorrow, Wed 13 Jan.')).toBeTruthy();
+    expect(screen.queryByText(/between noon on/)).toBeNull();
+  });
+
+  it('a change moves what follows, and what has ended stays and is still sent', async () => {
+    await open();
+    expect(screen.getByText('Goal setting is open until Thu 14 Jan, 9:00pm. Your changes start tomorrow, Wed 13 Jan.')).toBeTruthy();
+    press(/^1?Research/);
+    await heading('Research');
+    expect(text(screen.getByText(/Ended:/))).toBe('2 hours, every day. Ended: Mon 4 Jan to Fri 8 Jan.');
+    press('Done');
+    await heading('Break it into actions');
+    await longer();
+    expect(text(screen.getByRole('button', { name: /^3?Test/ }))).toContain('Wed 20 Jan');
+    press('Next: see my plan');
+    await heading('Here’s your plan');
+    press('Save my changes');
+    await waitFor(() => expect(sent('save_goal')).toHaveLength(1));
+    expect(sent('save_goal')[0]!.p.actions.map((a) => [a.id, a.for_days])).toEqual([['t1', 5], ['t2', 11], ['t3', 5]]);
+  });
+
+  it('closed while they write: the page keeps what they wrote, and a refusal says so', async () => {
+    const view = await open();
+    await longer();
+    act(() => { view.queryClient.setQueryData(['goal-opening', TEST_SPACE.id, TEST_USER.id], null); });
+    expect(await screen.findByText('Goal setting has closed, so changes can’t be saved now. What you wrote is still here.')).toBeTruthy();
+    expect(text(screen.getByRole('button', { name: /^2?Build/ }))).toContain('for 11 days');
+    press('Next: see my plan');
+    await heading('Here’s your plan');
+    db.rpc.mockResolvedValueOnce({ data: null, error: { message: 'edit_window_closed', code: 'P0001' }, status: 400 });
+    press('Save my changes');
+    expect((await screen.findByRole('alert')).textContent).toContain('What you wrote is still here.');
+    // Opened again later, closed, the goal shows as it's saved; what they wrote is back once it's open again.
+    visit('/goals/g1/edit', { [JAN]: [PLAN] });
+    await heading('Break it into actions');
+    expect(text(screen.getByRole('button', { name: /^2?Build/ }))).toContain('for 10 days');
+    await open();
+    expect(text(screen.getByRole('button', { name: /^2?Build/ }))).toContain('for 11 days');
   });
 });
 

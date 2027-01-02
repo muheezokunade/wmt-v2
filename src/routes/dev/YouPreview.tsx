@@ -188,6 +188,11 @@ export function YouPreview() {
       qc.setQueryData(planChoicesKey(SPACE.id, USER.id), { on: true, plans, mine: plans[0], next: null, first_payment: !params.has('paid') });
     }
     const ahead = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+    // GOAL-WINDOW-OWNER: nothing open, or ?open for everyone and one member.
+    qc.setQueryData(['goal-openings', SPACE.id], !params.has('open') ? [] : [
+      { id: 'o1', user_id: null, first_name: null, opened_at: '', until: new Date(new Date().setHours(21, 0, 0, 0) + 2 * 86_400_000).toISOString() },
+      { id: 'o2', user_id: 'm2', first_name: 'Halimah', opened_at: '', until: new Date(new Date().setHours(12, 0, 0, 0) + 86_400_000).toISOString() },
+    ]);
     qc.setQueryData(['free-days', SPACE.id], [
       { day: ahead(-20), reason: 'Independence Day', created_at: '' },
       { day: ahead(12), reason: 'Eid al-Fitr', created_at: '' },

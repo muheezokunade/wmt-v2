@@ -40,6 +40,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { to: '/admin/requests', label: 'Requests', subline: 'Pauses and action changes, with their history', show: admin },
       { to: '/admin/slept-off', label: 'Slept-off days', subline: 'Who reopened a missed day', show: admin },
       { to: '/admin/free-days', label: 'Free days', subline: 'Eid and other days that don’t count', show: owner },
+      { to: '/admin/goal-setting', label: 'Open goal setting', subline: 'Let members change this month’s goals', show: owner },
     ],
   },
   {

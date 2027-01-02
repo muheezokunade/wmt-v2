@@ -1,3 +1,4 @@
+import { openingStarts, untilWords, useGoalOpening } from '../../lib/goalOpening';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -84,6 +85,7 @@ export function Component() {
   const out = from === 'welcome' ? '/welcome/4' : from === 'plan' ? '/goals/plan' : '/goals';
   const month = params.get('month') ?? (id ? monthStart(today) : newGoalMonth(profile?.time_zone));
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
+  const opening = useGoalOpening(space.id, auth.user?.id ?? null).data;
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
   const template = GOAL_TEMPLATES.find((t) => t.key === params.get('template'));
@@ -189,7 +191,8 @@ export function Component() {
   }
   if (!written) return null;
 
-  const change = goalChange(today, written.month, written.id ? { id: written.id } : undefined);
+  const opened = openingStarts(opening, today, written.month); // GOAL-WINDOW-OWNER
+  const change = goalChange(today, written.month, written.id ? { id: written.id } : undefined, opened);
   // M-35: outside the window a saved goal reads as set, and only what still works stays a control.
   const locked = Boolean(written.id) && !change.allowed;
   // The window can close (noon on the 1st) with changes on the screen that were never saved. What is set is shown,
@@ -322,7 +325,7 @@ export function Component() {
   const subline = draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : 'Small actions. Meaningful progress.';
   const win = goalWindow(today);
   const day = starts.toDateString() === today.toDateString() ? `today, ${shortDay(starts)}` : starts.toDateString() === tomorrowOf(today).toDateString() ? `tomorrow, ${shortDay(starts)}` : `on ${shortDay(starts)}`;
-  const startLine = draft.id ? `Your changes start ${day}.` : `This goal starts ${day}.`;
+  const startLine = draft.id ? `${opened && opening ? `Goal setting is open until ${untilWords(opening.until)}. ` : ''}Your changes start ${day}.` : `This goal starts ${day}.`;
   const setTarget = (value: number) => update({ target_value: Math.min(TARGET_TOP, Math.max(0, value)) });
 
   return (

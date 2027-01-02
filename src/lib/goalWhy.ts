@@ -9,7 +9,7 @@ export const WHY: Record<string, string> = {
   network: 'No connection. Check your internet and try again.',
   server: "We couldn't save your goal just now. Everything you typed is still here. Try again.",
   not_signed_in: 'Your sign-in has run out. Please sign in again, then try.',
-  edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
+  edit_window_closed: 'Goal setting is closed, so this wasn’t saved. What you wrote is still here. Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
   already_there: 'That action is already on this goal.',
   no_days_left: 'This month has no days left. Add it when you plan next month.',
   plan_no_days: 'One of the actions has no days left this month. Use fewer days, or start it sooner.',

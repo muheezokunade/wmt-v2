@@ -91,6 +91,8 @@ const pages: RouteObject[] = [
           // D-12: free days (DEC-17).
           { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
           // A-01: the missed-day queue.
+          // GOAL-WINDOW-OWNER: the owner's alone. Its name isn't in the page title, which an admin would see.
+          { handle: { title: "Admin" }, path: '/admin/goal-setting', lazy: () => import('../routes/admin/GoalSetting') },
           { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
           // MISSED-DAY-PAGE: the same page for an owner or admin. Who and which day aren't in the address (as M-64).
           { handle: { title: "What happened · Admin" }, path: '/admin/missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') },

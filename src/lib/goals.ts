@@ -156,7 +156,7 @@ export function tomorrowOf(now: Date): Date {
 }
 
 /** Can this goal (or a new one, goal undefined) for `month` be saved now, and when would it start? */
-export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | undefined): { allowed: boolean; starts: Date } {
+export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | undefined, opened: Date | null = null): { allowed: boolean; starts: Date } {
   const [y = 1970, m = 1] = month.split('-').map(Number);
   const first = new Date(y ?? now.getFullYear(), (m ?? 1) - 1, 1);
   if (!goal) {
@@ -164,7 +164,9 @@ export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | un
     return { allowed: true, starts: first > tomorrow ? first : tomorrow };
   }
   const win = goalWindow(now);
-  return { allowed: win.open && win.month === month, starts: first };
+  if (win.open && win.month === month) return { allowed: true, starts: first };
+  // GOAL-WINDOW-OWNER: opened by the owner (openingStarts). From tomorrow, never the 1st or a day that has begun.
+  return opened ? { allowed: true, starts: opened } : { allowed: false, starts: first };
 }
 
 /**
