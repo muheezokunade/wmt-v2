@@ -50,9 +50,10 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
   });
 }
 
-test('LEADERBOARD: nothing runs off a small phone, at large text too', async ({ page }) => {
-  test.skip(test.info().project.name !== '390', 'sets its own sizes');
-  for (const [width, text] of [[320, 100], [320, 200], [360, 200], [390, 150]] as const) {
+// One test a size: eight pages each, which is as much as a slow runner loads in a test's time.
+for (const [width, text] of [[320, 100], [320, 200], [360, 200], [390, 150]] as const) {
+  test(`LEADERBOARD: nothing runs off a phone ${width} wide at ${text}% text`, async ({ page }) => {
+    test.skip(test.info().project.name !== '390', 'sets its own sizes');
     await page.setViewportSize({ width, height: 640 });
     for (const ask of ['tab=today', 'tab=today&admin', 'tab=today&day=2027-01-12', 'tab=today&day=2027-01-12&admin', 'tab=today&by=week&steps', 'tab=streak', 'tab=misses&day=2027-01-12', 'tab=defaulters']) {
       await page.goto(`/dev/community/leaderboard?people=80&${ask}`);
@@ -60,5 +61,5 @@ test('LEADERBOARD: nothing runs off a small phone, at large text too', async ({ 
       await page.evaluate((t) => { document.documentElement.style.fontSize = `${t}%`; }, text);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${ask} at ${width}, ${text}%`).toBeLessThanOrEqual(0);
     }
-  }
-});
+  });
+}
