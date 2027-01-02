@@ -290,10 +290,13 @@ export function clock(time: string): string {
  */
 export function startsLine(action: Pick<Action, 'starts' | 'for_days' | 'versions'>, now: Date): string {
   const say = (day: string) => shortDay(new Date(`${day}T12:00:00`)), today = isoDate(now);
-  if (action.starts && action.starts > today && !goalWindow(now).open) return ` · Starts ${say(action.starts)}`;
-  const last = lastDay(action);
-  return !last || (action.starts ?? '') > today ? '' : ` · ${last < today ? 'Ended' : 'Until'} ${say(last)}`;
+  const first = firstDay(action), last = lastDay(action);
+  if (first && first > today && !goalWindow(now).open) return ` · Starts ${say(first)}`;
+  return !last || (first ?? '') > today ? '' : ` · ${last < today ? 'Ended' : 'Until'} ${say(last)}`;
 }
+/** The action's first day in its goal. Changed part way, `starts` is only when it changed. */
+export const firstDay = (action: Pick<Action, 'starts' | 'versions'>) =>
+  (action.versions ?? []).reduce<string | undefined>((day, v) => (!day || v.from < day ? v.from : day), action.starts);
 /** GOAL-STEPS: the last day of an action that runs for some of the month; null, it runs to the month's end. */
 export const lastDay = (action: Pick<Action, 'for_days' | 'versions'>) =>
   (action.for_days ?? null) === null ? null : (action.versions ?? []).reduce<string | null>((day, v) => (v.to && (!day || v.to > day) ? v.to : day), null);

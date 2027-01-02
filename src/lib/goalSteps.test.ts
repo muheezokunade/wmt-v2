@@ -24,6 +24,13 @@ describe('a saved plan', () => {
     expect(PLAN.actions.map(lastDay)).toEqual(['2027-01-08', '2027-01-18', '2027-01-25', null]);
   });
 
+  it('changed part way, it still began when it began', () => {
+    const changed = goalOf([row(2, 'Build', '2027-01-09', '2027-01-12', null, null, { id: 'old' }), row(2, 'Build', '2027-01-13', '2027-01-20', 12, null)]);
+    expect(changed.actions).toHaveLength(1);
+    expect(startsLine(changed.actions[0]!, at('2027-01-12'))).toBe(' · Until Wed 20 Jan');
+    expect(withBegan(asSteps(changed), changed, '2027-01-13').actions[0]!.began).toEqual({ day: '2027-01-09', gone: 4 });
+  });
+
   it('opens with what each follows, and the days gone stay gone', () => {
     const draft = withBegan(asSteps(PLAN), PLAN, '2027-01-13');
     expect(draft.planned).toBe(true);

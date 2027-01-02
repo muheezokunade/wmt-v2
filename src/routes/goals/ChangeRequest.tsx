@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { amountOk, isoDate, lastDay, monthStart, tomorrowOf, useGoals, type Action } from '../../lib/goals';
+import { amountOk, firstDay, isoDate, lastDay, monthStart, tomorrowOf, useGoals, type Action } from '../../lib/goals';
 import { dayWords, daysWords, wouldMove } from '../../lib/goalSteps';
 import {
   CHANGE_PENDING_LINE, MIN_REASON, STATUS_WORD, cancelActionRequest, changeMessage, changes, dayWord, describe, myActionRequestsKey,
@@ -101,7 +101,7 @@ export function Component() {
   const ready = !waiting && reasonOk && (kind === 'delete' || diff.length > 0) && after.title.length >= 2 && (kind === 'delete' || amountOk(after));
 
   // GOAL-STEPS: its days and dates are to read here; what follows it can move with the change.
-  const ends = lastDay(action);
+  const first = firstDay(action), ends = lastDay(action);
   const moves = ends && action.series_id && (kind === 'delete' || after.schedule !== before.schedule || String(after.days) !== String(before.days))
     ? wouldMove(goal, action.series_id, kind === 'delete' ? null : after, isoDate(tomorrowOf(new Date()))) : [];
   const moving = moves.length > 0 && (
@@ -157,7 +157,7 @@ export function Component() {
           {describe(before).slice(1).map((row) => (
             <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>
           ))}
-          {ends && <div><dt>For</dt><dd>{daysWords(action.for_days!)}{action.starts ? `, ${dayWords(action.starts)} to ${dayWords(ends)}` : ''}</dd></div>}
+          {ends && <div><dt>For</dt><dd>{daysWords(action.for_days!)}{first ? `, ${dayWords(first)} to ${dayWords(ends)}` : ''}</dd></div>}
         </dl>
 
         {mine.length > 0 && (
