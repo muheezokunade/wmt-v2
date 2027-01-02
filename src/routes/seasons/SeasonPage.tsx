@@ -142,7 +142,7 @@ export function Component() {
         <section className={s.section} aria-label="Your name on leaderboards">
           <Toggle
             title="Show my name on leaderboards"
-            subline="Off: you still take part, shown as “A member”."
+            subline="Off: members don’t see your name, here or on the leaderboard. On the leaderboard, your group’s owner and admins still do."
             checked={hidden.data === false}
             disabled={busy || hidden.data === undefined}
             onChange={(show) => void toggleName(show)}

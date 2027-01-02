@@ -98,7 +98,8 @@ const problemsOf = (w, c, look) => {
 const explained = (name) => /^(quran-reader|recitation)/.test(name) ? 'the Qur’an font is blocked here, so each browser draws the page in its own stand-in'
   : name === 'welcome-5' ? 'a line breaks one word later, which moves the rest up'
   : /^welcome-4(-error)?$/.test(name) ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 and 26 Dec)'
-  : name === 'missed-voice' ? 'the fifth point fits on one line here; Chromium breaks before its last "…", which moves the rest down 24px (looked at on 23 Dec)' : '';
+  : name === 'missed-voice' ? 'the fifth point fits on one line here; Chromium breaks before its last "…", which moves the rest down 24px (looked at on 23 Dec)'
+  : name === 'admin-missed-none' ? 'the first tile\'s "0 voice notes · 0 buddy notes · 0 donations" takes a third line in the checks\' Chromium, which moves the rest down 18px (measured on 2 Jan)' : '';
 const rows = [];
 async function check(item, look, width) {
   const problems = [];

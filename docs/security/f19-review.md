@@ -97,6 +97,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
 | `open_goal_setting`, `close_goal_setting` (GOAL-WINDOW-OWNER) | p_space; the member, when one is named, is active there; the time is ahead and at most 7 days | owner; each writes to the audit log | OK |
+| `can_deactivate_members` (NAMED-DEACTIVATE) | p_space; the caller's own role there | answers yes to the owner, or an active admin the owner named; `deactivate_member` asks it | OK |
 | `set_fee_free` (NO-FEE, 930000) | p_space; the target is active there, row locked after A-05's lock | owner (second step); never an owner or admin; never while a payment is on its way | OK |
 | `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
 | `vote_pardon` | from the request | an active panel row; no membership check | R2 |

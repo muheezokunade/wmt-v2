@@ -17,7 +17,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta={`Last updated ${COACH && REPORT ? 31 : 29} December 2026.`}
+      meta="Last updated 2 January 2027."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -73,7 +73,19 @@ export function Component() {
         </p>
         <p>
           Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
-          or pause, and your actions on a day you missed. No other member can.
+          or pause, and your actions on a day you missed.
+        </p>
+        <p>
+          <strong>The leaderboard.</strong> From 2 January 2027, every member of your group can see, on Community › Leaderboard,
+          your name with your exact percentage for a day once it has closed (your own actions), your average for a week or a
+          month, your streak, how many days you missed, and that something you owe is overdue (never what or how much). While a
+          day is open, members see no names: only how many have started and finished, and where they are themselves.
+        </p>
+        <p>
+          You can hide your name from members in Settings. They then see a letter instead, like “Member A”, with the same
+          figures, and the letters are given afresh in each list. Someone who already knows your percentage, such as your
+          family, could still tell which one is you. Your group&apos;s owner and admins always see your name and percentage on
+          the leaderboard, while the day is open too.
         </p>
         <p>
           Your payments, your email address and your WhatsApp number are for your group&apos;s owner. Admins see only whether

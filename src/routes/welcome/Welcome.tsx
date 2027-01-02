@@ -776,6 +776,7 @@ export function Component() {
           <ShareRow icon="sees" title={solo ? 'Your buddy sees:' : 'Your family and buddy see:'}>your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
           <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
           <ShareRow icon="nobody" title="They don’t see:">your goals or actions. The owner and admins see your days, and your actions on a day you missed.</ShareRow>
+          <ShareRow icon="sees" title="The leaderboard:">once a day has closed, everyone in your group sees your name with your % for it, your streak and your missed days. You can hide your name from members in Settings. The owner and admins still see it.</ShareRow>
         </ul>
         {familyCard}
         <div className={s.spacer} />
