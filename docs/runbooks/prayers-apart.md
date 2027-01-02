@@ -27,6 +27,7 @@ From a start date, the five prayers are compulsory and are no longer part of the
   - A new date must come after every day already closed there (`prayers_apart_past`).
   - So even on Thursday 31 December at 23:10 Lagos (the way back and setting it again), 1 January can still be set, even though Kuala Lumpur has started it, because nobody has closed it yet. PA-52 to PA-55 test this with members in Lagos, London and Kuala Lumpur.
 - **The rule switch:** `space_settings.prayers_compulsory`, on by default. Switching it off affects only days closed after the change.
+  While it's off, a prayer left unticked costs nobody a perfect day either, and nobody is sent "Your five prayers stand on their own… Tick all five" (20270222997597).
 
 ## Checking
 - **The pretend day** (`scripts/pretend-day/run.sh`) runs the update asleep by default; with `PRETEND_APART=1` the pretend group gets the rule from 12 January. Three kinds check it: `prayer_left`, `only_prayers` and `excused_nothing`. Other kinds' answers switch to "own actions only" where the release has the update.
