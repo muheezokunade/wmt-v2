@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>WMT coin gifts</title>
+<meta name="claude:search" content="A phone-first design for WMT's coin shop in the app's own Dawn and Dusk colours: a sky with the member's coins, one main gift, then a clean grid priced in coins. Tap a gift to open its own screen with pictures, colours and coins to go. Tap the coins for a small pop-up on how they are earned.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Manrope;src:url(manrope.woff2) format("woff2");font-weight:200 800}
+:root{--base:#f6f1e8;--page:linear-gradient(180deg,#f6f1e8 0%,#f3ede3 50%,#f6f1e8 100%);--ink:#1c2433;--soft:rgba(28,36,51,.80);--muted:rgba(28,36,51,.66);--onsky:rgba(28,36,51,.90);--label:#8f4407;--card:rgba(255,255,255,.86);--edge:rgba(28,36,51,.07);--shadow:0 6px 22px rgba(70,55,30,.07);--field:rgba(28,36,51,.14);--btn:#1c2433;--btnink:#fff;--accent:#0c6d5b;--track:rgba(28,36,51,.10);--sheet:#fbf8f2;--round:rgba(255,255,255,.92);--glass:rgba(255,255,255,.62);
+--sky:linear-gradient(180deg,rgba(246,241,232,.55) 0%,rgba(246,241,232,.05) 40%,rgba(246,241,232,0) 80%,#f6f1e8 100%),linear-gradient(180deg,rgba(246,241,232,.34) 0%,rgba(246,241,232,.20) 66%,transparent 90%),url(img/dawn.webp);--tile:radial-gradient(circle at 50% 42%,#fff 0%,#fdf6f1 48%,#f6e5dd 100%);color-scheme:light}
+[data-look=dusk]{--base:#141118;--page:linear-gradient(180deg,#141118 0%,#1a1726 40%,#141118 100%);--ink:#fff;--soft:rgba(255,255,255,.85);--muted:rgba(255,255,255,.72);--onsky:rgba(255,255,255,.88);--label:#ffc27a;--card:rgba(255,255,255,.06);--edge:rgba(255,255,255,.12);--shadow:none;--field:rgba(255,255,255,.18);--btn:#fff;--btnink:#171a20;--accent:#7fe0cf;--track:rgba(255,255,255,.14);--sheet:#211e27;--round:rgba(20,17,24,.55);--glass:rgba(20,17,24,.42);
+--sky:linear-gradient(180deg,rgba(20,17,24,.62) 0%,rgba(20,17,24,.10) 46%,rgba(20,17,24,.45) 78%,#141118 100%),linear-gradient(180deg,rgba(20,17,24,.20) 0%,rgba(20,17,24,.34) 50%,transparent 80%),url(img/dusk.webp);--tile:radial-gradient(circle at 50% 46%,#d9a08c 0%,#a5747f 38%,#5f4a6b 76%,#3f3557 100%);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--page) fixed var(--base);color:var(--ink);font:400 16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:start}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}img{display:block;width:100%}
+h1,h2{margin:0;font-weight:700}
+.sky{position:relative;height:clamp(304px,80vw,380px);background:var(--sky) bottom -44px center/cover;text-align:center;padding:16px;margin-bottom:-28px}
+.sky h1{font-size:20px;text-align:start}
+.lab{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--label)}
+.num{font-size:64px;line-height:1.1;font-weight:300;letter-spacing:-.04em;font-variant-numeric:lining-nums}
+#coins{min-height:44px;padding:0 16px;border-radius:999px;background:var(--glass);font-size:14px;font-weight:600;margin-top:8px;color:var(--ink);backdrop-filter:blur(8px)}
+.w{max-width:960px;margin:auto;padding:0 16px 48px}
+#grid{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
+#grid button{display:block;width:100%;align-self:start}
+#grid span,.pic{display:block;border-radius:14px;overflow:hidden;background:var(--tile);box-shadow:inset 0 0 0 1px var(--edge),var(--shadow)}
+#grid img{aspect-ratio:1;object-fit:contain}
+#grid .big,#grid .wide{grid-column:1/-1}#grid .big img{aspect-ratio:13/9}#grid .wide img{aspect-ratio:13/8}
+#grid b{display:block;margin-top:10px;font-weight:600;line-height:22px}#grid .big b{font-size:20px;line-height:26px;font-weight:700}
+em{font-style:normal;color:var(--muted);font-variant-numeric:lining-nums tabular-nums}#grid em{font-size:14px}
+#one{max-width:960px;margin:auto;padding:16px 16px 48px}
+.pic{position:relative}
+.g{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.g::-webkit-scrollbar{display:none}
+.g img{flex:0 0 100%;aspect-ratio:1;object-fit:contain;scroll-snap-align:start}
+#back{display:flex;align-items:center;gap:10px;min-height:44px;font-size:20px;font-weight:700;margin-bottom:8px}
+#dots{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:center}
+#dots button{width:28px;height:32px;display:grid;place-items:center}#dots button::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--ink);opacity:.35}#dots [aria-current=true]::before{width:20px;opacity:1}
+.info{display:grid;gap:20px;padding-top:22px}.info h1{font-size:28px;line-height:1.15;letter-spacing:-.02em}.price{display:block;font-size:20px;margin-top:4px}
+#sw{display:flex;flex-wrap:wrap;gap:8px}#sw button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--field);font-size:14px}
+#sw i{width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 1px var(--field)}#sw [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink);font-weight:600}
+.go,.quiet{width:100%;min-height:50px;border-radius:14px;font-weight:600;text-align:center;background:var(--btn);color:var(--btnink)}
+.quiet{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--field)}.go+.quiet{margin-top:10px}
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden;margin-bottom:10px}.bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+dialog{border:0;padding:24px 20px 26px;width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;background:var(--sheet);color:var(--ink)}
+dialog::backdrop{background:rgba(20,17,24,.55)}dialog h2{font-size:22px;line-height:1.2;margin:0 0 14px}dialog p{margin:0 0 20px;color:var(--soft)}
+dialog ul{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:14px}dialog li{display:flex;justify-content:space-between;align-items:baseline;gap:16px}dialog li b{white-space:nowrap;font-weight:600}
+#look{display:flex;justify-content:center;gap:4px;padding:0 16px 28px;font-size:14px;color:var(--muted)}#look button{min-height:44px;padding:0 16px;border-radius:999px}#look [aria-pressed=true]{background:var(--card);box-shadow:inset 0 0 0 1px var(--field);color:var(--ink);font-weight:600}
+@media(min-width:760px){.sky{height:330px;background-position:0 0,0 0,center bottom -190px}#grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px}#grid .big{grid-column:span 2;grid-row:span 2}#grid .big img{aspect-ratio:.95}#grid .wide{grid-column:span 2}#grid .wide img{aspect-ratio:auto;height:100%}#grid .wide span{aspect-ratio:2.09}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center}.info{padding:0}dialog{width:420px;margin:auto;border-radius:22px}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:u .22s ease-out}@keyframes u{from{transform:translateY(40px);opacity:0}}}
+</style></head><body>
+<main id="shop"><div class="sky"><h1>Coin shop</h1><p class="lab">Your coins</p><div class="num" id="num"></div><button type="button" id="coins">How to earn coins</button></div><div class="w"><div id="grid"></div></div></main>
+<main id="one" hidden><button type="button" id="back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg>Coin shop</button>
+<div class="two"><div class="pic"><div class="g" id="g" tabindex="0" role="group" aria-label="Pictures"></div><div id="dots"></div></div>
+<div class="info"><div><h1 id="name"></h1><em class="price" id="price"></em></div><div id="sw" role="group" aria-label="Colour"></div><div id="act"></div></div></div></main>
+<div id="look" role="group" aria-label="See it in"><button type="button" data-l="dawn">Dawn</button><button type="button" data-l="dusk">Dusk</button></div>
+<dialog id="how" aria-labelledby="ht"><h2 id="ht">How to earn coins</h2><ul><li>A day on track <b>1 coin</b></li><li>A perfect day <b>3 coins</b></li><li>Your buddy's perfect day <b>1 coin</b></li><li>A friend you invite joins and pays <b>50 coins</b></li></ul><p>You can choose one gift a month. Coins can't be bought.</p><button type="button" class="quiet" data-x>Close</button></dialog>
+<dialog id="ask" aria-labelledby="at"><h2 id="at"></h2><p id="ap"></p><button type="button" class="go" id="yes"></button><button type="button" class="quiet" data-x>Not now</button></dialog>
+<script>{
+const HAVE=340,$=i=>document.getElementById(i),n=x=>x.toLocaleString('en'),c=x=>n(x)+' coins';
+// id, name, coins, grid picture, size in the grid, looks: [colour name, swatch, pictures]
+const G=[
+['bottle','Bottle',1500,'bottles','big',[['Olive','#647a35',['bottle-olive','bottle-two']],['Black','#222',['bottle-black','bottle-close']],['Rose','#df9196',['bottle-rose']],['Lilac','#cfa6e0',['bottle-lilac']],['Red','#c5283b',['bottle-red']]]],
+['stickers','Sticker pack',120,'stickers','',[['','',['stickers']]]],
+['journal','Journal and pen',1200,'journal','',[['','',['journal']]]],
+['mug','Mug',1200,'mug','',[['','',['mug']]]],
+['tote','Tote bag',1300,'tote','',[['','',['tote']]]],
+['cap','Cap',1400,'cap','',[['','',['cap']]]],
+['mat','Prayer mat',2400,'mat','',[['','',['mat']]]],
+['tee','Tee',1800,'tees','wide',[['Black','#161616',['tee','tee-back','tee-black']],['White','#fff',['tee-white']],['Olive','#56603f',['tee-olive']],['Lilac','#cdb5e3',['tee-lilac']]]]];
+$('num').textContent=n(HAVE);
+$('grid').innerHTML=G.map(g=>`<button type="button" class="${g[4]}" data-g="${g[0]}"><span><img src="img/${g[3]}.webp" alt=""></span><b>${g[1]}</b><em>${c(g[2])}</em></button>`).join('');
+const wear=l=>{document.documentElement.dataset.look=l;for(const b of document.querySelectorAll('#look button'))b.setAttribute('aria-pressed',b.dataset.l===l);try{localStorage.setItem('gift-look',l)}catch{}};
+let l0=null;try{l0=localStorage.getItem('gift-look')}catch{}const h=new Date().getHours();wear(l0||(h>=6&&h<18?'dawn':'dusk'));
+$('look').onclick=e=>{const b=e.target.closest('[data-l]');if(b)wear(b.dataset.l)};
+let at=null,y=0;
+const mark=()=>{const k=Math.round($('g').scrollLeft/$('g').clientWidth);[...$('dots').children].forEach((d,i)=>d.setAttribute('aria-current',i===k))};
+const look=k=>{const l=at[5][k];$('g').innerHTML=l[2].map((p,i)=>`<img src="img/${p}.webp" alt="${l[0]} ${at[1]}, picture ${i+1}">`).join('');$('g').scrollLeft=0;
+$('dots').innerHTML=l[2].length>1?l[2].map((p,i)=>`<button type="button" aria-label="Picture ${i+1}"></button>`).join(''):'';[...$('dots').children].forEach((d,i)=>d.onclick=()=>$('g').scrollTo({left:i*$('g').clientWidth,behavior:'smooth'}));
+[...$('sw').children].forEach((s,i)=>s.setAttribute('aria-pressed',i===k));mark()};
+const show=()=>{const g=G.find(x=>x[0]===location.hash.slice(1));if(!at&&g)y=scrollY;at=g||null;$('shop').hidden=!!g;$('one').hidden=!g;if(!g){scrollTo(0,y);return}
+$('name').textContent=g[1];$('price').textContent=c(g[2]);
+$('sw').hidden=g[5].length<2;$('sw').innerHTML=g[5].map(l=>`<button type="button"><i style="background:${l[1]}"></i>${l[0]}</button>`).join('');[...$('sw').children].forEach((s,i)=>s.onclick=()=>look(i));look(0);
+$('act').innerHTML=HAVE>=g[2]?'<button type="button" class="go">Get this gift</button>':`<div class="bar"><i style="width:${100*HAVE/g[2]}%"></i></div><em>${c(g[2]-HAVE)} to go</em>`;
+const b=$('act').querySelector('.go');if(b)b.onclick=()=>{$('at').textContent=`Use ${c(g[2])}?`;$('ap').textContent=`You'll have ${c(HAVE-g[2])} left.`;$('yes').hidden=false;$('yes').textContent='Yes, get it';$('ask').showModal()};scrollTo(0,0)};
+$('grid').onclick=e=>{const b=e.target.closest('[data-g]');if(b)location.hash=b.dataset.g};
+$('back').onclick=()=>{location.hash='all'};
+$('g').onscroll=mark;$('g').onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();$('g').scrollBy({left:d*$('g').clientWidth,behavior:'smooth'})}};
+$('coins').onclick=()=>$('how').showModal();
+$('yes').onclick=()=>{$('at').textContent='This is only the design';$('ap').textContent='Nothing was ordered and no coins were used.';$('yes').hidden=true};
+for(const d of document.querySelectorAll('dialog')){d.querySelector('[data-x]').onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()}}
+addEventListener('hashchange',show);show();
+}</script></body></html>
