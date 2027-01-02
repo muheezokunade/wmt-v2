@@ -1,8 +1,12 @@
 import type { QueueItem } from '../../lib/adminMissed';
+import { naira } from '../../lib/missed';
 import type { MissedReason } from '../../lib/today';
 
 /** The words the missed-day list and the open item share. */
 export const KIND: Record<QueueItem['kind'], string> = { reflection_note: 'Reflection voice note', buddy_note: 'Buddy voice note', donation: 'Donation' };
+/** "Buddy voice note from Zainab", "Donation ₦5,000", "Reflection voice note". */
+export const whatOwed = (i: Pick<QueueItem, 'kind' | 'amount_kobo' | 'owner'>) =>
+  i.kind === 'buddy_note' ? `Buddy voice note from ${i.owner.first_name ?? 'their buddy'}` : i.kind === 'donation' ? `Donation ${naira(i.amount_kobo ?? 0)}` : KIND[i.kind];
 export const shortDay = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** " (scored 90%)": "Missed · 90%" read as if both could not be true (N-114). */

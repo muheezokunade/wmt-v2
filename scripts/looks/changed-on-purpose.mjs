@@ -397,6 +397,7 @@ AGREED.push(
 AGREED.push(
   { // Saturday 2 January's join (#1126): ADMIN-WORDS (approved with pictures, 29 Dec). Missed days' first tile says how many
     // members can't tick, and under it how many things are overdue. The lists at 390 and 820 show it; one open doesn't.
+    // MISSED-TABS (Muheez, 2 January): the same pages, with To do, Confirmed and Cleared in tabs, and three tiles.
     pr: 1126, states: [], pages: [],
     admin: ['Missed days, overdue', 'Missed days, all', 'Missed days, donations',
       '1440 Missed days, to confirm', '1440 Missed days, note playing'], // states/admin.mjs

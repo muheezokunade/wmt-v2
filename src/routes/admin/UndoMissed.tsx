@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Row, ScreenSkeleton, Sheet, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { queueKey } from '../../lib/adminMissed';
+import { readAgain } from '../../lib/adminMissed';
 import { MIN_UNDO_REASON, shortDay, undoMessage, undoMissedDay, undoMissedKey, undoneWords, useMissedDays, whyMissed, type MissedDay } from '../../lib/undoMissed';
 import s from './Admin.module.css';
 import u from './UndoMissed.module.css';
@@ -25,7 +25,7 @@ function UndoSheet({ item, onClose, onDone }: { item: MissedDay; onClose: () => 
       const result = await undoMissedDay(space.id, item.member.id, item.day, reason);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: undoMissedKey(space.id) }),
-        queryClient.invalidateQueries({ queryKey: queueKey(space.id) }),
+        readAgain(queryClient, space.id),
       ]);
       onDone(undoneWords(result));
     } catch (err) {

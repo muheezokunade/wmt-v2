@@ -197,9 +197,10 @@ export function YouPreview() {
     const lagos = { time_zone: 'Africa/Lagos' };
     const item = (id: string, name: string, extra: Record<string, unknown>) => ({
       id, owner_id: id, member_id: id, day: ahead(-1), kind: 'reflection_note', due_at: hoursFromNow(-2), min_seconds: 300, amount_kobo: null,
-      status: 'open', note: null, submitted_at: null, bailed_at: null, confirmed_at: null, file_id: null, file: null,
+      status: 'open', note: null, submitted_at: null, bailed_at: null, confirmed_at: null, cleared_at: null, file_id: null, file: null,
       owner: { first_name: name, ...lagos }, member: { first_name: name }, pct: 52, ...extra,
     });
+    const gift = { kind: 'donation', min_seconds: null, amount_kobo: 500000 };
     qc.setQueryData(['admin-missed', SPACE.id], {
       items: [
         item('h', 'Halimah', { status: 'submitted', submitted_at: hoursFromNow(-1), file_id: 'f1', file: { duration_seconds: 312, mime: 'audio/webm' } }),
@@ -209,7 +210,14 @@ export function YouPreview() {
         ...(params.has('three') ? [item('hd', 'Halimah', { owner_id: 'h', member_id: 'h', kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(40) })] : []),
         item('t', 'Tunde', { day: ahead(-2), pct: 80, kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(6), status: 'submitted', submitted_at: hoursFromNow(-3), file_id: 'f2', file: { duration_seconds: null, mime: 'image/jpeg' } }),
         item('k', 'Kareem', { kind: 'donation', min_seconds: null, amount_kobo: 500000, status: 'bailed_out', bailed_at: hoursFromNow(-20) }),
-      ],
+        // MISSED-TABS: confirmed, and cleared by an admin (sent or not).
+        ...(params.has('three') ? [] : [item('hc', 'Halimah', { owner_id: 'h', member_id: 'h', ...gift, status: 'confirmed', confirmed_at: hoursFromNow(-3) })]),
+        item('c1', 'Aisha', { day: ahead(-3), status: 'confirmed', confirmed_at: hoursFromNow(-26) }),
+        item('c2', 'Ibrahim', { day: ahead(-3), ...gift, status: 'confirmed', confirmed_at: hoursFromNow(-30) }),
+        item('c3', 'Maryam', { day: ahead(-4), kind: 'buddy_note', min_seconds: 120, member_id: 'a', member: { first_name: 'Aisha' }, status: 'confirmed', confirmed_at: hoursFromNow(-51) }),
+        item('v1', 'Abdullah', { day: ahead(-4), status: 'void', cleared_at: hoursFromNow(-44) }),
+        item('v2', 'Sumayyah', { day: ahead(-6), ...gift, status: 'confirmed', confirmed_at: hoursFromNow(-75), cleared_at: hoursFromNow(-75) }),
+      ].filter((i) => !params.has('settled') || !['open', 'submitted'].includes(i.status)), // ?settled: nothing left to do
       blocked3: [{ user_id: 'k', first_name: 'Kareem' }],
     });
     // M-64: a made-up receipt, so the open donation shows a proof. ?noproof leaves it out, as when it can't be read.

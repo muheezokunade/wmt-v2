@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, TextButton } from '../../components/ui';
 import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { useSpace } from '../../app/space';
-import { isOwnItem, queueKey, reviewErrorMessage, reviewItem, type QueueItem } from '../../lib/adminMissed';
+import { isOwnItem, readAgain, reviewErrorMessage, reviewItem, settleInQueue, type QueueItem } from '../../lib/adminMissed';
 import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn, zoneName } from '../../lib/time';
@@ -72,7 +72,9 @@ export function MissItemDetail({ item, why, see, userId, onDone }: { item: Queue
     setError(null);
     try {
       await reviewItem(item.id, accept, accept ? undefined : note);
-      await queryClient.invalidateQueries({ queryKey: queueKey(space.id) });
+      // MISSED-TABS: confirmed, it leaves To do at once. Asked again, it has a new deadline, which only the database knows.
+      if (accept) settleInQueue(queryClient, space.id, [item.id], 'confirmed');
+      else await readAgain(queryClient, space.id);
       onDone(accept ? `Confirmed ${item.owner.first_name ?? 'the member'}'s ${KIND[item.kind].toLowerCase()}.` : 'Asked again.');
     } catch (err) {
       setError(reviewErrorMessage(err));
