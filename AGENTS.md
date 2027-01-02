@@ -1,8 +1,9 @@
-# How to work on WMT v2 (for every builder: Codex, Claude Code)
+# How to work on WMT v2 (for every builder)
 
 WMT v2 is the rebuild of the We Move Tomorrow app (React + Vite, Supabase, Cloudflare Pages and
-Workers, Paystack). Muheez owns it. **Two builders** work in parallel, **Codex** and **Claude Code**,
-and **Claude (reviewer)** reviews, tests and merges every pull request. Nobody else merges.
+Workers, Paystack). Muheez owns it. **Two builders** work in parallel, **Claude 8** and **Claude 9**,
+and the **Reviewer** reviews, tests, merges and releases every pull request. Nobody else merges.
+Who has which part: [docs/engineering/ownership.md](docs/engineering/ownership.md).
 
 ## Sources of truth (read before starting a task)
 - **Tracker** (Google Sheet "00 WMT Rebuild Tracker", ID `1zqS9ZXKLctWmAKFEF-4XyDWuJxBvKbpbLjLHySZDjcE`):
@@ -13,8 +14,9 @@ and **Claude (reviewer)** reviews, tests and merges every pull request. Nobody e
 - **Message board**: GitHub issue **#830**. Reports, questions and status go there. (#830 carries on from #27, the board until 23 December.)
 
 ## Who does what (lanes)
-Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code builder) or `Muheez`.
-- **Only work on tasks whose Owner is you.** To take an unowned task, post on #830 first ("Codex: taking G-07") and wait for the reviewer's OK.
+Each task has one owner: **Claude 8**, **Claude 9**, the **Reviewer** or **Muheez**. The tracker may still name an earlier builder;
+[ownership.md](docs/engineering/ownership.md) says who has that part now.
+- **Only work on tasks that are yours.** To take an unowned task, post on #830 first ("Claude 9: taking G-07") and wait for the reviewer's OK.
 - Don't edit another builder's open branch. If you need a change there, ask on #830.
 - If your work needs a change in a file the other lane is changing, say so on #830 before you start.
 
@@ -24,6 +26,8 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
 3. **Test**, all required:
    - DB: a pgTAP file in `supabase/tests/database/` proving the task's **Done when**; RLS for every new table; `01_space_isolation` covers new tables.
    - App: unit tests (Vitest) for logic and screens; a `/dev/...` preview with sample data for any new screen.
+   - Dates: a new test about dates, app or DB, is run with the clock at 00:30 on the 1st, 23:30 on the last day and 12:00 mid-month (Lagos) before it's called ready. If its days are made up, stamp every row by them, never by the real `now()`.
+   - Switches: the database tests also run on a restored copy, where a switch may be on and other rows exist. A test that says a switch is made off sets `wmt.live_on`, skips only that line when it's true, then sets the switch off (see `mt05_platform_console.test.sql`). Count only the test's own rows.
    - Screens must work at **390, 820 and 1440 px** with no sideways scroll and no console errors (e2e checks these).
 4. **Open the PR** with: what's in it, the Done when and how it's proven, anything for Muheez, and the merge order. Then add the label **`ready-for-review`** and post one line on #830.
 5. **Review:** the reviewer comments; `changes-requested` means fix it, then relabel `ready-for-review`. **Never merge your own PR.**
@@ -56,7 +60,7 @@ The repo and its Actions logs are public. Never put a member's name, email, phon
 - Ask Muheez only through #830 with the label `needs-muheez`. Batch your questions.
 
 ## Writing on #830
-- Start every comment with your name in bold: **`Codex:`** or **`Builder (Claude):`**. Everyone posts from Muheez's GitHub account, so this is the only way to tell who wrote it.
+- Start every comment with your name in bold: **Claude 8**, **Claude 9** or **Reviewer**. Everyone posts from Muheez's GitHub account, so this is the only way to tell who wrote it.
 - Keep it short: what's ready (PR links), what's blocked, what you need.
 
 ## Copy and UX

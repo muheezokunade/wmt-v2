@@ -7,6 +7,8 @@ name: Update rehearsal
 #
 #   Pull request  -> staging, with the migrations on `c4-launch` (only when this workflow or its script changes).
 #   Run workflow  -> staging or production (production only from main, and only when the Reviewer says Muheez agreed).
+#   walk: first-close (FRIDAY-CLOSE, off by default) -> in place of running each job once, walks the copy from Thu 31 Dec
+#   12:00 to Sat 2 Jan 07:00 Lagos and answers nine yes/no questions (scripts/rehearsal/first-close-walk.sh).
 #
 # Needs per environment: SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD; secrets.SUPABASE_ACCESS_TOKEN (as backups.yml).
 
@@ -30,6 +32,11 @@ on:
         description: "The night the scheduled jobs run at on the copy, e.g. 2026-12-24 23:15+01 (empty: the next 23:15 in Lagos)"
         type: string
         default: ""
+      walk:
+        description: "first-close: in place of the jobs once, walk the copy from Thu 31 Dec 12:00 to Sat 2 Jan 07:00 Lagos (FRIDAY-CLOSE)"
+        type: choice
+        options: [none, first-close]
+        default: none
 
 permissions:
   contents: read
@@ -57,6 +64,7 @@ jobs:
       TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
       UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.updates || 'c4-launch' }}
       REHEARSAL_NIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.night || '' }}
+      REHEARSAL_WALK: ${{ github.event_name == 'workflow_dispatch' && inputs.walk || 'none' }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
@@ -80,6 +88,15 @@ jobs:
           path: updates
           persist-credentials: false
           sparse-checkout: supabase/migrations
+      # FRIDAY-CLOSE: the date and evening scripts, from the same commit as the updates. Only with the walk.
+      - name: The walk's scripts
+        if: env.REHEARSAL_WALK == 'first-close'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.UPDATES }}
+          path: walk
+          persist-credentials: false
+          sparse-checkout: scripts/oneoff
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
@@ -117,7 +134,7 @@ jobs:
           unset SUPABASE_DB_PASSWORD SUPABASE_ACCESS_TOKEN DB_URL PROJECT_REF
           echo "Updates from \`$UPDATES\` ($(git -C updates rev-parse --short=8 HEAD)), on a copy of $TARGET." | tee -a "$GITHUB_STEP_SUMMARY"
           status=0
-          REHEARSAL_TARGET="$TARGET" bash scripts/rehearsal/update-rehearsal.sh "$RUNNER_TEMP/dump" "$RUNNER_TEMP/applied.txt" updates/supabase/migrations \
+          REHEARSAL_TARGET="$TARGET" REHEARSAL_WALK_ONEOFF="$GITHUB_WORKSPACE/walk/scripts/oneoff" bash scripts/rehearsal/update-rehearsal.sh "$RUNNER_TEMP/dump" "$RUNNER_TEMP/applied.txt" updates/supabase/migrations \
             > "$RUNNER_TEMP/report.md" || status=$?
           cat "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"

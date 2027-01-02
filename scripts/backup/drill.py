@@ -63,7 +63,7 @@ def local(sql):
         input=sql, text=True, stderr=subprocess.DEVNULL).splitlines()
 
 
-def compare(path):
+def compare(path, quiet=False):
     with (path / 'data.sql').open('rb') as stream:
         source = snapshot(stream)
     restored = Report()
@@ -80,7 +80,8 @@ def compare(path):
     queries = []
     for name, count in source.rows.items():
         if name not in tables and name.startswith(('auth.', 'storage.')) and not count:
-            print('Empty managed table absent locally:', name)
+            if not quiet:
+                print('Empty managed table absent locally:', name)
             restored.rows[name] = 0
             continue
         schema, table = name.split('.')
@@ -101,13 +102,23 @@ def compare(path):
     broken = local(Path(__file__).with_name('drill-fks.sql').read_text())
     if broken:
         raise ValueError(f'{len(broken)} foreign keys have orphaned rows')
-    print('Foreign keys with orphans: 0')
+    print('\n'.join(summary(source, restored, jobs, quiet)))
+
+
+def summary(source, restored, jobs, quiet):
+    """What the log says once everything matched. Quiet: production, whose numbers never go in a public log."""
+    if quiet:
+        return ['MATCH every table has the rows the backup has',
+                'MATCH every member has the coins and streaks the backup has',
+                'MATCH coin ledger totals and scheduled jobs', 'MATCH no reference points at a missing row']
+    lines = ['Foreign keys with orphans: 0']
     for name in sorted(source.rows):
-        print('MATCH', name, source.rows[name], restored.rows[name])
+        lines.append(f'MATCH {name} {source.rows[name]} {restored.rows[name]}')
     coins, current, best = (sum(col) for col in zip(*source.stats.values())) if source.stats else (0, 0, 0)
-    print(f'MATCH tables={len(source.rows)} rows={sum(source.rows.values())} jobs={jobs} '
+    lines.append(f'MATCH tables={len(source.rows)} rows={sum(source.rows.values())} jobs={jobs} '
           f'ledger={sum(source.ledger.values())} balances={coins} streaks={current} best={best}')
+    return lines
 
 
 if __name__ == '__main__':
-    compare(Path(sys.argv[1]))
+    compare(Path(sys.argv[1]), quiet='--quiet' in sys.argv[2:])

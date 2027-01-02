@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { juzAt, revisionBank } from '../../lib/quran';
+import { juzAt, revisionBank, type QuranWrite } from '../../lib/quran';
 import { CircleChecks } from './Circle';
 import { QuranPersonal } from './Personal';
 import { QuranRevision } from './Revision';
@@ -153,5 +153,31 @@ describe('Qur’an home: the Reviewer’s changes (#712)', () => {
     const revision = screen.getByRole('link', { name: /^Revision/ });
     expect(within(revision).getByText('DUE')).toBeTruthy();
     expect(revision.querySelector('svg')).toBeTruthy();
+  });
+});
+
+describe('PAGES-READ: pages read on without "Done reading"', () => {
+  const at = (page: number, reader_page: number | null, save: QuranWrite = async () => undefined) => render(<MemoryRouter>
+    <QuranPersonal save={save} revisionTo="/r" progress={{ ...progress, page }} place={{ reader_page, reader_ayah: null, reader_bookmarks: {} }} />
+  </MemoryRouter>);
+
+  it('offers to count them in one tap, from where the khatm stopped', async () => {
+    const save = vi.fn(async () => undefined);
+    at(3, 17, save);
+    expect(screen.getByRole('heading', { name: '14 pages aren’t counted yet' })).toBeTruthy();
+    expect(screen.getByText(/Did you read pages 3 to 16\?/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, count 14 pages' }));
+    expect(save).toHaveBeenCalledWith('complete_quran_reading', { p_session: expect.any(String), p_day: progress.today, p_start: 3, p_before: 0, p_pages: 14 });
+  });
+  it('or to go back to where the khatm is, counting nothing', async () => {
+    const save = vi.fn(async () => undefined);
+    at(3, 4, save);
+    expect(screen.getByRole('heading', { name: '1 page isn’t counted yet' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'No, go back to page 3' }));
+    expect(save).toHaveBeenCalledWith('save_quran_reader_place', { p_page: 3, p_ayah: null });
+  });
+  it.each([[3, 3], [3, 1], [3, null], [3, 24], [3, 562]])('offers nothing for a khatm at %s and a place at %s', (page, place) => {
+    at(page, place);
+    expect(screen.queryByText(/counted yet/)).toBeNull();
   });
 });

@@ -44,9 +44,13 @@ describe('share cards (CARD-02)', () => {
     expect(monthCard('2027-02-01', { ...r, goals: 0 }).stats).toEqual([{ value: '1', label: 'perfect day' }]); // no goals, and no days to find a run in
   });
   it('wraps a year month by month, from that year’s days only', () => {
-    const card = wrappedCard({ year: 2027, onTrack: 3, counted: 4, bestStreak: 2, perfect: 1, belt: 'Blue' }, [...days('2027-01-30', '1012'), ...days('2026-03-01', '1111')]);
+    const card = wrappedCard({ year: 2027, onTrack: 3, bestStreak: 2, perfect: 1, belt: 'Blue' }, [...days('2027-01-30', '1012'), ...days('2026-03-01', '1111')]);
     expect(card.visual).toMatchObject({ kind: 'bars' });
     expect((card.visual as { values: { pct: number }[] }).values.map((m) => m.pct)).toEqual([50, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+  it('says nothing of missed days on a year’s card: missing more in a month changes nothing on it', () => {
+    const w = { year: 2027, onTrack: 3, bestStreak: 2, perfect: 0 };
+    expect(wrappedCard(w, [...days('2027-01-01', '11'), ...days('2027-02-01', '1')])).toEqual(wrappedCard(w, [...days('2027-01-01', '1100000'), ...days('2027-02-01', '000001')]));
   });
   it('puts the week’s circles on the story card, and nothing about prayers', () => {
     const story = { week_start: '2026-12-07', week_end: '2026-12-13', days_on_track: 6, average: 88, best_day: null, prayers_done: 34, prayers_total: 35, family_average: 84, has_family: true, best_moment: 'Private gratitude.' };
@@ -102,9 +106,8 @@ describe('share cards (CARD-02)', () => {
 describe('WhatsApp status (N-54, N-56)', () => {
   it('keeps the first 220 and last 250 of the 1,920 clear of words', () => expect(STATUS).toEqual({ top: 220, bottom: 250 }));
   it('says each figure once', () => {
-    for (const card of [monthCard('2027-02-01', { onTrack: 22, counted: 30, perfect: 1, hit: 1, goals: 2 }), wrappedCard({ year: 2027, onTrack: 280, counted: 330, bestStreak: 2, perfect: 1 })]) {
+    for (const card of [monthCard('2027-02-01', { onTrack: 22, counted: 30, perfect: 1, hit: 1, goals: 2 }), wrappedCard({ year: 2027, onTrack: 280, bestStreak: 2, perfect: 1 })]) {
       expect(card.line).toBe('days on track.');
-      expect(card.unit).toMatch(/^\/3[03]0?$/);
     }
   });
 });

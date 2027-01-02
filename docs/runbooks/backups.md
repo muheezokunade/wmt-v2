@@ -82,10 +82,27 @@ seconds in the log. Record the run link, backup age and elapsed time after succe
 The pgTAP suite runs separately from the manifest's commit. If that commit is
 missing, stop and investigate. A PR dry run instead loads app data and applies pending migrations.
 
+**A run started by hand saves one project: the one chosen in `target`** (staging unless changed). The list of runs and the
+run's notice name it ("Saved production: production/…"), and a run that saved nothing fails.
+
+**"This backup is N update(s) behind its tests"** means it was saved after a merge and before that merge's updates were
+released. The tests of those updates then fail, so the run is red, and the restore itself can still be right. Make a new
+backup after the release and run the test again.
+
+Before anyone signs in, the restore is compared with the backup itself: the rows in every table, every member's
+coins, current and best streaks, coin ledger totals, the scheduled jobs, and every reference between tables. Any
+difference fails the run. For production the log says only whether they match. It never gives a number or a
+row, because this repo's logs are public. A failed run names the table, not the member.
+
 The drill requires a compatible local Auth schema. It rotates a synthetic QA
 password only in the disposable copy and checks the local Auth token belongs to
 the restored profile. Missing staging schema or QA identity fails the drill.
 An empty pre-launch production project produces a warning and proves no recovery.
+
+**Measured, 26 to 30 December 2026.** Fifteen production backups in a row succeeded. The usual gap was 6.4 hours and
+the longest was 10 hours, because GitHub starts scheduled runs late. So the most that could be lost today is about
+10 hours, not 6. The last timed production restores took 54 and 56 seconds (15 and 19 December), before members
+arrived; run it again for a figure with real data.
 
 A six-hour schedule cannot guarantee a 15-minute recovery point. Check the time
 of the last successful snapshot. After the planned Pro transfer, daily snapshots

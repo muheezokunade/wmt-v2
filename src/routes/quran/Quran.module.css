@@ -298,3 +298,6 @@
 }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero [role="progressbar"] { max-width: 240px; margin-inline: auto; }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero .lead { text-align: initial; }
+/* PAGES-READ: pages read on without "Done reading", offered once. */
+.notCounted { display: grid; gap: 10px; }
+.notCounted :is(h2, p) { margin: 0; }
