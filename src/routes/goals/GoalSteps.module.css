@@ -127,6 +127,51 @@ button.goal { cursor: pointer; }
 .page[data-keys] .extra { display: none; }
 .page[data-keys] { --button-h: 48px; }
 
+/* Same page, more life (Muheez, 2 Jan 2027): a warm light from the top, the goal in gold, and a colour of its own for each action and part of life. */
+.page { --go: #ffc62e; --go-ink: #1c2433; --on: #0b7a66; --glow: none; }
+:global(html[data-look='dawn']) .page {
+  --card: #fff; --lift: 0 1px 2px rgba(112, 66, 12, .07), 0 10px 26px rgba(150, 88, 16, .11);
+  --glow: radial-gradient(120% 21rem at 88% -5rem, #ffc46b 0%, rgba(255, 205, 128, .55) 42%, transparent 100%), radial-gradient(90% 17rem at 0 -4rem, rgba(255, 158, 122, .55), transparent 100%);
+  --goal: linear-gradient(118deg, #ffd766, #ffbf47); --goal-ink: #33230a; --goal-soft: #59400f;
+}
+:global(html[data-look='dusk']) .page {
+  --card: #25212f; --shade: #383345; --on: #1b9c84;
+  --glow: radial-gradient(120% 21rem at 88% -5rem, rgba(255, 140, 66, .50) 0%, rgba(214, 84, 90, .26) 45%, transparent 100%), radial-gradient(100% 19rem at 0 -4rem, rgba(104, 84, 220, .42), transparent 100%);
+  --goal: linear-gradient(118deg, #ffd766, #ffb547); --goal-ink: #33230a; --goal-soft: #59400f;
+}
+.page:not(.done) { background: var(--glow) top / 100% 24rem no-repeat; }
+.page [data-colour='0'] { --c: #08806b; --t: #0a6b5a; } .page [data-colour='1'] { --c: #d9580d; --t: #a8430a; } .page [data-colour='2'] { --c: #6a52e0; --t: #5640c4; }
+.page [data-colour='3'] { --c: #c02f8f; --t: #a02375; } .page [data-colour='4'] { --c: #1976cc; --t: #155ea3; }
+:global(html[data-look='dusk']) .page [data-colour='0'] { --c: #2fd3b2; --t: #6fe3cb; } :global(html[data-look='dusk']) .page [data-colour='1'] { --c: #ff9a4d; --t: #ffb27a; }
+:global(html[data-look='dusk']) .page [data-colour='2'] { --c: #a594ff; --t: #bdb0ff; } :global(html[data-look='dusk']) .page [data-colour='3'] { --c: #f58ad0; --t: #f9a9dc; }
+:global(html[data-look='dusk']) .page [data-colour='4'] { --c: #62b5ff; --t: #8fcaff; }
+
+.body > h1 { font-size: 1.9375rem; line-height: 2.25rem; font-weight: 800; letter-spacing: -.03em; }
+.steps li::before { height: 6px; }
+.steps li[data-on]::before { background: var(--on); }
+.page .foot > button:first-of-type:not(.soft, .link) { background: var(--go); color: var(--go-ink); font-weight: 800; }
+.part svg { width: 24px; height: 24px; color: var(--hue); }
+.part:nth-child(1) { --hue: #08806b; } .part:nth-child(2) { --hue: #5f7800; } .part:nth-child(3) { --hue: #1976cc; } .part:nth-child(4) { --hue: #6a52e0; }
+.part { min-height: 72px; gap: 5px; }
+.part:has(:checked) { background: var(--hue); color: #fff; }
+.page .part:has(:checked) svg { color: #fff; }
+:global(html[data-look='dusk']) .part svg { color: color-mix(in srgb, var(--hue) 55%, #fff); }
+.chip:has(:checked), .day[aria-pressed='true'] { background: var(--on); color: #fff; }
+:global(html[data-look='dusk']) :is(.chip:has(:checked), .day[aria-pressed='true']) { background: #137a67; }
+.opt:has(:checked) { background: color-mix(in srgb, var(--on) 13%, var(--card)); }
+.dot { width: 26px; height: 26px; }
+
+.goal { background: var(--goal); color: var(--goal-ink); }
+.goal :is(.cap, .reached) { color: var(--goal-soft); }
+.goal strong { font-size: 1.3125rem; line-height: 1.6875rem; font-weight: 800; letter-spacing: -.015em; }
+.act .n { min-width: 36px; height: 36px; border-radius: 18px; background: var(--c); color: #fff; font-size: 1rem; font-weight: 800; }
+:global(html[data-look='dusk']) .act .n { color: #17131f; }
+.actName { font-weight: 800; }
+.starts:not([data-done], [data-none], [data-half]) { color: var(--t); font-weight: 700; }
+.cal b { font-weight: 800; }
+.bar { height: 16px; }
+.bar[data-colour] i { background: var(--c); }
+
 /* Saved: the sky, and tomorrow's page. */
 .done { position: relative; isolation: isolate; }
 .done::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, color-mix(in srgb, var(--teal) 14%, var(--paper)), var(--paper) 60%); }

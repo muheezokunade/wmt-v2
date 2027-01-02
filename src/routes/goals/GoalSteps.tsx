@@ -218,7 +218,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
               const days = plan.get(a.key)!.days;
               return (
                 <li key={a.key}>
-                  <button type="button" className={s.act} data-action={a.key} onClick={() => (a.id && (adding || isDone(a)) ? go('about', a.key) : open(a))}>
+                  <button type="button" className={s.act} data-colour={i % 5} data-action={a.key} onClick={() => (a.id && (adding || isDone(a)) ? go('about', a.key) : open(a))}>
                     <span className={s.n} aria-hidden="true">{i + 1}</span>
                     <span>
                       <span className={s.actName}>{a.title.trim() || 'New action'}{a.must && <> <Tag kind="must" /></>}</span>
@@ -233,7 +233,7 @@ export function GoalSteps({ kept, start, span, sister, goal, adding = false, can
             })}
             {begunOnly.map((a, i) => (
               <li key={a.key}>
-                <button type="button" className={s.act} data-action={a.key} onClick={() => open(a)}>
+                <button type="button" className={s.act} data-colour={(draft.actions.length + i) % 5} data-action={a.key} onClick={() => open(a)}>
                   <span className={s.n} aria-hidden="true">{draft.actions.length + i + 1}</span>
                   <span><span className={s.actName}>{a.title.trim() || a.target?.trim()}</span><span className={s.starts} data-half="">Not finished</span></span>
                   <ChevronIcon size={18} />
