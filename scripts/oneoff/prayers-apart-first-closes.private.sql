@@ -25,6 +25,8 @@ select :'fc_released' <> '' as fc_released_given,
   do $$ begin raise exception 'FIRST-CLOSES: not in yet'; end $$;
 \endif
 \set fc_list 1
-begin read only;
+-- Not `begin read only`: Postgres refuses to fill even a temp table there. The body only reads, and it's all rolled back.
+begin;
+set local statement_timeout = '50s';
 \ir prayers-apart-first-closes-body.sql
 rollback;
