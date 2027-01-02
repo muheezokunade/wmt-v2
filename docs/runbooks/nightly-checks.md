@@ -11,6 +11,17 @@
 
 The restore test in Backups now runs every Sunday.
 
+## File retention
+
+`retention.yml` runs every night on staging and on production, with the same code. What happens to each kind of file is one line each in `scripts/retention/kinds.py`.
+
+**The switches:** each environment only counts until its own repository variable is `true`, `RETENTION_DELETE` for staging and `RETENTION_PRODUCTION_DELETE` for production (which needs Muheez's yes), and a run started by hand also needs "delete" ticked.
+
+- **To see what a first run would take:** Actions → File retention → Run workflow, pick the target, leave "delete" unticked. It prints how many are past their date and the oldest date; on staging, each kind too. The log is public, so production's kinds are never printed.
+- **At most 50 files go in a run**, the longest due first, unless "most" says otherwise. The rest go on the next nights.
+- **"Nobody has decided how long these kinds of file are kept":** the database allows a kind that has no line in `kinds.py`. Nothing was deleted. Decide, add the line, and it goes on.
+- **"Storage refused to delete a file":** its row is kept and the next run tries again. Look at the storage key if it happens twice.
+
 ## Slow queries, once a week
 
 `slow-queries.yml` runs on Mondays at 04:53 Lagos, on staging, and only reads. It lists the slowest things the app asked the database for since the counters were last reset, by our own function and table names. It never prints a query, because the log is public. It fails when:

@@ -73,7 +73,7 @@ downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200
   row per dedupe key; quiet hours; 3 in any 24 hours except urgent) → the notify Worker claims, pushes (VAPID web
   push) and reports. The inbox reads the same rows.
 - **Files** (voice notes, images): the app asks the files Worker for a signed upload to R2; rows in
-  `files`; 90-day retention unless starred (Dec-54).
+  `files`. How long each kind is kept: `scripts/retention/kinds.py` (Dec-54).
 - **Payments:** see Payments.
 - **The move from the old app:** `docs/migration-map.md` (MG-01/MG-02).
 

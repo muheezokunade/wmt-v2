@@ -1,12 +1,12 @@
 name: File retention
 
-# F-14 (01 Engineering Design 9): voice notes are deleted 90 days after upload unless starred;
-# donation proofs 90 days after an admin confirms them. Files go from R2 first, then their rows.
+# F-14 (01 Engineering Design 9): files past their date go from R2 first, then their rows.
+# scripts/retention/kinds.py says what happens to each kind, and whether it waits for the switch.
 #
-#   Nightly 03:15 UTC -> staging. A dry run (list only) until the repository variable
-#                        RETENTION_DELETE is "true". Production has an independent
-#                        RETENTION_PRODUCTION_DELETE switch, disabled by default.
-#   Run workflow      -> staging, dry run or delete (delete only if RETENTION_DELETE is "true").
+#   Nightly 03:15 UTC -> staging and production, the same code. Each only counts until its own repository variable
+#                        is "true": RETENTION_DELETE for staging, RETENTION_PRODUCTION_DELETE for production.
+#   Run workflow      -> staging or production: counts, and deletes only if "delete" is ticked too.
+#   At most 50 files a run, unless "most" says otherwise. docs/runbooks/nightly-checks.md
 #
 # Needs (staging environment): SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD, R2_ACCESS_KEY_ID,
 # R2_SECRET_ACCESS_KEY (scoped to wmt-v2-files-staging); secrets.SUPABASE_ACCESS_TOKEN;
@@ -30,6 +30,10 @@ on:
         description: "Delete only if the selected environment has approval. Otherwise count only."
         type: boolean
         default: false
+      most:
+        description: "The most files this run may delete (1 to 999). Empty: 50."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -55,9 +59,11 @@ jobs:
       group: retention-production
       cancel-in-progress: false
     env:
+      TARGET: production
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       APPROVED: ${{ vars.RETENTION_PRODUCTION_DELETE }}
       REQUESTED: ${{ inputs.delete }}
+      MOST: ${{ inputs.most }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,7 +79,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
-      - name: Count eligible files or apply approved retention
+      - name: Count the files past their date, or delete them
         env:
           R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -100,76 +106,79 @@ jobs:
         with:
           version: 2.122.1
       - run: supabase db start
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=":all:" --no-deps psycopg2-binary==2.9.10
       - name: A test file past its date, row and object
         run: |
-          key=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 <<'SQL'
+          FILE_ID=$(python -c 'import uuid; print(uuid.uuid4())')
+          echo "FILE_ID=$FILE_ID" >> "$GITHUB_ENV"
+          key=$(psql "$DB_URL" -qAt -v ON_ERROR_STOP=1 -v file="$FILE_ID" <<'SQL'
           insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000ce01', 'retention-ci@example.test');
           insert into public.spaces (id, slug, name) values ('00000000-0000-4000-8000-00000000ce02', 'retention-ci', 'Retention CI');
           insert into public.files (id, space_id, owner_id, kind, mime, size_bytes, duration_seconds)
-            values ('00000000-0000-4000-8000-00000000ce03', '00000000-0000-4000-8000-00000000ce02',
+            values (:'file', '00000000-0000-4000-8000-00000000ce02',
                     '00000000-0000-4000-8000-00000000ce01', 'reflection_note', 'audio/webm', 4, 1);
-          update public.files set retention_until = now() - interval '1 day' where id = '00000000-0000-4000-8000-00000000ce03';
-          select r2_key from public.files where id = '00000000-0000-4000-8000-00000000ce03';
+          update public.files set retention_until = now() - interval '1 day' where id = :'file';
+          select r2_key from public.files where id = :'file';
           SQL
           )
           key=$(echo "$key" | tail -1)
-          echo "TEST_KEY=ci-retention-test/${GITHUB_RUN_ID}/${key}" >> "$GITHUB_ENV"
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "update public.files set r2_key = 'ci-retention-test/${GITHUB_RUN_ID}/${key}' where id = '00000000-0000-4000-8000-00000000ce03'"
+          echo "TEST_KEY=${key}" >> "$GITHUB_ENV"
           printf 'test' > "$RUNNER_TEMP/test.webm"
           curl -fsS --aws-sigv4 "aws:amz:auto:s3" --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" \
             -X PUT --upload-file "$RUNNER_TEMP/test.webm" \
-            "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/ci-retention-test/${GITHUB_RUN_ID}/${key}" -o /dev/null
+            "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${key}" -o /dev/null
           echo "Uploaded the test object."
       - name: Run the retention job (delete on)
-        env:
-          RETENTION_DELETE: "true"
-        run: bash scripts/retention/run.sh
+        run: |
+          cd scripts/retention
+          python -B -c "import os, psycopg2, production as p; assert p.process(psycopg2.connect(os.environ['DB_URL']), list(p.KINDS), p.remover(os.environ['R2_BUCKET'])) == 0"
       - name: The object and the row are gone; the deletion is logged
         run: |
           status=$(curl -s -o /dev/null -w '%{http_code}' -I --aws-sigv4 "aws:amz:auto:s3" \
             --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" \
             "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${TEST_KEY}")
-          rows=$(psql "$DB_URL" -At -c "select count(*) from public.files where id = '00000000-0000-4000-8000-00000000ce03'")
-          logged=$(psql "$DB_URL" -At -c "select count(*) from public.audit_log where action = 'file.retention_delete' and target_id = '00000000-0000-4000-8000-00000000ce03'")
+          rows=$(psql "$DB_URL" -At -c "select count(*) from public.files where id = '${FILE_ID}'")
+          logged=$(psql "$DB_URL" -At -c "select count(*) from public.audit_log where action = 'file.retention_delete' and target_id = '${FILE_ID}'")
           echo "R2 object: HTTP ${status} · rows left: ${rows} · audit lines: ${logged}"
           [ "$status" = "404" ] && [ "$rows" = "0" ] && [ "$logged" = "1" ]
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Exercise production path with local Postgres and fake R2
-        run: |
-          python -m pip install --only-binary=":all:" --no-deps psycopg2-binary==2.9.10
-          python scripts/retention/rehearse.py
+      - name: Every kind, on a local database with no real storage
+        run: python -B scripts/retention/rehearse.py
 
   retention:
     name: Retention (staging)
+    needs: policy
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.target == 'staging')
     runs-on: ubuntu-latest
     environment: staging
+    timeout-minutes: 15
     concurrency:
       group: retention-staging
       cancel-in-progress: false
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      TARGET: staging
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      R2_BUCKET: wmt-v2-files-staging
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      RETENTION_DELETE: ${{ vars.RETENTION_DELETE == 'true' && (github.event_name == 'schedule' || inputs.delete) }}
+      APPROVED: ${{ vars.RETENTION_DELETE }}
+      REQUESTED: ${{ inputs.delete }}
+      MOST: ${{ inputs.most }}
     steps:
       - uses: actions/checkout@v4
-      - name: Database address (session pooler)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=":all:" --no-deps psycopg2-binary==2.9.10
+      - name: Resolve database address
         env:
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: |
-          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
-            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
-            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
-          hostport_db=${pooler%%|*}
-          user=${pooler##*|}
-          echo "::add-mask::${DB_PASSWORD}"
-          echo "DB_URL=postgresql://${user}:$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')@${hostport_db}?sslmode=require" >> "$GITHUB_ENV"
-      - name: Delete files past their date
-        run: bash scripts/retention/run.sh
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Count the files past their date, or delete them
+        env:
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python scripts/retention/production.py
