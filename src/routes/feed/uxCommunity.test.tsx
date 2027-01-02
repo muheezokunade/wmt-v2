@@ -201,7 +201,7 @@ describe('ANON-COMMENTS: a comment without a name', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     const calls = (write as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[1] as Record<string, unknown>);
     expect(calls.map((c) => c.p_anonymous)).toEqual([false, true]);
-    expect(calls[1].p_id).toBe(calls[0].p_id); // The same comment: the database takes the name off if the first did arrive.
+    expect(calls[1]?.p_id).toBe(calls[0]?.p_id); // The same comment: the database takes the name off if the first did arrive.
   });
 
   it('under her own anonymous post there is nothing to choose, and it says so', async () => {
