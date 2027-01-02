@@ -31,7 +31,7 @@ function useChange(onChanged: () => Promise<void>) {
 }
 
 /** DEACTIVATE: the last thing on an active member's panel. */
-export function DeactivateMember({ member: m, spaceId, onChanged }: { member: AdminMember; spaceId: string; onChanged: () => Promise<void> }) {
+export function DeactivateMember({ member: m, spaceId, owner, onChanged }: { member: AdminMember; spaceId: string; owner: boolean; onChanged: () => Promise<void> }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -43,7 +43,7 @@ export function DeactivateMember({ member: m, spaceId, onChanged }: { member: Ad
   return (
     <div className={s.lastAction}>
       <Button variant="secondary" onClick={() => { clear(); setOpen(true); }}>Deactivate {m.first_name ?? 'member'}</Button>
-      <p className={s.muted}>For someone taking a break or gone quiet. You can bring them back any time.</p>
+      <p className={s.muted}>For someone taking a break or gone quiet. {owner ? 'You' : 'The group’s owner'} can bring them back any time.</p>
       {open && (
         <Sheet title={`Deactivate ${m.first_name ?? 'this member'}?`} onClose={() => setOpen(false)} closeLabel="Keep active">
           <ul className={s.effects}>

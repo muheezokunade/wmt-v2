@@ -17,7 +17,7 @@ vi.mock('../../lib/families', async (importOriginal) => {
 });
 vi.mock('../../lib/deactivate', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/deactivate')>();
-  return { ...real, deactivateMember: vi.fn(), reactivateMember: vi.fn(), useDeactivation: vi.fn(), useInactiveSpaces: vi.fn(() => ({ isLoading: false, data: [] })) };
+  return { ...real, deactivateMember: vi.fn(), reactivateMember: vi.fn(), useDeactivation: vi.fn(), useCanDeactivate: vi.fn((_: string, role: string) => role === 'owner'), useInactiveSpaces: vi.fn(() => ({ isLoading: false, data: [] })) };
 });
 
 vi.mock('../../lib/recentPosts', async (importOriginal) => ({ ...await importOriginal<typeof import('../../lib/recentPosts')>(), useRecentPosts: vi.fn(() => ({ isError: false, data: { total: 0, sets: [] } })) }));
@@ -45,6 +45,30 @@ afterEach(() => vi.clearAllMocks());
 const as = (role: 'owner' | 'admin') => ({ spaces: [{ ...TEST_SPACE, role }] });
 
 describe('DEACTIVATE: Admin › Members', () => {
+  it('NAMED-DEACTIVATE: an admin the owner named sees the button for a member, not for another admin, and brings nobody back', async () => {
+    vi.mocked(deactivate.useCanDeactivate).mockReturnValue(true);
+    list([base, { ...base, user_id: 'ad', first_name: 'Maryam', role: 'admin' }, away]);
+    const user = userEvent.setup();
+    renderApp('/admin/members', as('admin'));
+    await user.click(await screen.findByRole('button', { name: /Halimah/ }));
+    expect(await screen.findByText(/The group’s owner can bring them back any time/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Deactivate Halimah' }));
+    const sheet = await screen.findByRole('dialog');
+    await user.type(within(sheet).getByLabelText('Why?'), 'Gone quiet since Friday.');
+    await user.click(within(sheet).getByRole('button', { name: 'Deactivate' }));
+    expect(deactivate.deactivateMember).toHaveBeenCalledWith(TEST_SPACE.id, 'h', 'Gone quiet since Friday.');
+    await user.click(screen.getByRole('button', { name: /Maryam/ }));
+    expect(screen.queryByRole('button', { name: 'Deactivate Maryam' })).toBeNull();
+    vi.mocked(deactivate.useCanDeactivate).mockImplementation((_, role) => role === 'owner');
+  });
+
+  it('NAMED-DEACTIVATE: any other admin sees no button', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', as('admin'));
+    await user.click(await screen.findByRole('button', { name: /Halimah/ }));
+    expect(screen.queryByRole('button', { name: 'Deactivate Halimah' })).toBeNull();
+  });
+
   it('OWNER-ONLY: an admin\'s search never matches an email, even typed in full; the owner\'s does', async () => {
     const user = userEvent.setup();
     const view = renderApp('/admin/members', as('admin'));
