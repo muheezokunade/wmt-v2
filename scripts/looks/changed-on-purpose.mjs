@@ -404,6 +404,11 @@ AGREED.push(
     admin: ['Missed days, overdue', 'Missed days, all', 'Missed days, donations',
       '1440 Missed days, to confirm', '1440 Missed days, note playing'], // states/admin.mjs
   },
+  { // ANON-COMMENTS (Muheez, 2 January): the switch by the comment box, in every look, and its line on the privacy page.
+    pr: 1142, states: ['long text: a post and reply', 'voice: voice rant, ready', 'voice: voice rant, playing', 'photo: 1 in a post', 'photo: 2 in a post',
+      'photo: 4 in a post', 'photo: photo that can’t open'], // run.mjs
+    pages: ['community-post', 'public-excluded'], // check.mjs
+  },
 );
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {

@@ -107,7 +107,8 @@ export function Component() {
         </li>
         <li>
           Community posts are visible to all of WMT or to your family only, as you choose when posting. Anonymous Rant and Du'a
-          posts hide your name from members, but not from WMT's moderators.
+          posts hide your name from members, but not from WMT's moderators. A comment you leave without your name shows nobody in
+          the app who wrote it, moderators, admins and the owner included.
         </li>
         <li>
           Your evening reflections are private. They are never visible to admins, and are shared with your family, your buddy

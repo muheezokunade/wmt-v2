@@ -164,7 +164,7 @@ export function Component() {
         <DetailView
           detail={{
             // DELETE-MY-POST: ?own is the member's own post, with a comment of theirs.
-            post: { ...post, can_hide, hidden: params.get('hidden') === 'post', me: params.has('own') },
+            post: { ...post, can_hide, hidden: params.get('hidden') === 'post', me: params.has('own'), family: params.has('family'), ...(params.get('kind') === 'wins' ? { ...named, id: post.id } : {}) },
             replies: [
               {
                 id: 'reply',
@@ -172,7 +172,9 @@ export function Component() {
                 author: 'Aisha',
                 body: 'What about blocking ten minutes in your calendar?',
               },
-              ...(params.has('own') ? [{ id: 'r5', parent_id: null, author: 'Aisha', body: 'My own made-up comment, to show Delete.', me: true }] : []),
+              // ANON-COMMENTS: ?sent is the member's own comment without a name; ?kind=wins is a post by name.
+              ...(params.has('sent') ? [{ id: 'r6', parent_id: null, author: 'Anonymous', body: 'I pray right after my lunch break. It helped me a lot.', me: true }] : []),
+              ...(params.has('own') ? [{ id: 'r5', parent_id: null, author: 'Anonymous', body: 'My own made-up comment, to show Delete.', me: true }] : []),
               ...(mine ? [
                 { id: 'r2', parent_id: null, author: 'Yusuf', body: 'A made-up comment that was hidden.', hidden: true, me: true },
                 { id: 'r3', parent_id: null, author: null, body: null, hidden: true },

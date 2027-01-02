@@ -160,3 +160,62 @@ describe('UX-COMMUNITY: the post page', () => {
     expect(screen.getByRole('textbox', { name: 'Write a comment' })).toBeTruthy();
   });
 });
+
+describe('ANON-COMMENTS: a comment without a name', () => {
+  const open = (over: Partial<PostDetail['post']>, write = vi.fn(async () => {})) => {
+    const detail: PostDetail = { post: { ...post, reply_count: 1, ...over }, replies: [{ id: 'r1', parent_id: null, author: 'Anonymous', body: 'Same here' }] };
+    render(<MemoryRouter><DetailView detail={detail} write={write} initials="AB" /></MemoryRouter>);
+    return write;
+  };
+  const choice = () => screen.queryByRole('switch', { name: 'Comment without my name' }) as HTMLInputElement | null;
+  const send = async (words: string) => {
+    await userEvent.type(screen.getByRole('textbox'), words);
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  };
+
+  it.each([['rant', true], ['dua', true], ['wins', false], ['deeds', false], ['announcement', false]] as const)('for %s the switch starts at %s', async (kind, on) => {
+    const write = open({ kind, anonymous: false, author: 'Yusuf', me: false });
+    expect(choice()!.checked).toBe(on);
+    // Her initials are beside the box only when her name goes with the comment.
+    expect(Boolean(screen.queryByText('AB'))).toBe(!on);
+    await send('With you');
+    expect(write).toHaveBeenCalledWith('reply_community_post', expect.objectContaining({ p_body: 'With you', p_anonymous: on }));
+  });
+
+  it('keeps her choice for the next comment on the page', async () => {
+    const write = open({ kind: 'rant', me: false });
+    await userEvent.click(choice()!);
+    expect(screen.getByText('AB')).toBeTruthy();
+    await send('First one');
+    await send('Second one');
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write).toHaveBeenLastCalledWith('reply_community_post', expect.objectContaining({ p_body: 'Second one', p_anonymous: false }));
+    expect(choice()!.checked).toBe(false);
+  });
+
+  it('a send that failed keeps the words and the choice, and goes as the switch says then', async () => {
+    const write = open({ kind: 'wins', me: false }, vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined));
+    await send('Maa shaa Allaah');
+    expect(screen.getByRole('alert').textContent).toBe('Couldn’t send that. Try again.');
+    await userEvent.click(choice()!);
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const calls = (write as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[1] as Record<string, unknown>);
+    expect(calls.map((c) => c.p_anonymous)).toEqual([false, true]);
+    expect(calls[1].p_id).toBe(calls[0].p_id); // The same comment: the database takes the name off if the first did arrive.
+  });
+
+  it('under her own anonymous post there is nothing to choose, and it says so', async () => {
+    const write = open({ kind: 'rant', anonymous: true, author: null, me: true });
+    expect(choice()).toBeNull();
+    expect(screen.getByText('This is your anonymous post, so your comments here don’t show your name.')).toBeTruthy();
+    expect(screen.queryByText('AB')).toBeNull();
+    await send('Thank you all');
+    expect(write).toHaveBeenCalledWith('reply_community_post', expect.objectContaining({ p_anonymous: true }));
+  });
+
+  it('answering one without a name says "Anonymous member"', async () => {
+    open({ kind: 'rant', me: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Reply to Anonymous member' }));
+    expect(screen.getByText('Replying to Anonymous member')).toBeTruthy();
+  });
+});

@@ -293,6 +293,9 @@ article.block p { margin: 0; }
   margin: 0 calc(-1 * var(--page-x)); padding: 8px var(--page-x); background: var(--look-post, var(--surface)); border-top: 1px solid var(--line);
 }
 .write p { margin: 0 0 6px; }
+/* ANON-COMMENTS: the new post's switch, close to the box, so both fit over the keyboard. */
+.nameless { padding: 0 0 4px; }
+.nameless b { font-size: .9375rem; line-height: 1.25rem; }
 .writeRow { display: flex; align-items: flex-end; gap: 8px; }
 .writeRow textarea {
   flex: 1; min-width: 0; height: var(--tap); min-height: var(--tap); max-height: min(8.5rem, 30dvh); padding: 9px 16px; resize: none; border: 1px solid var(--field-border);
