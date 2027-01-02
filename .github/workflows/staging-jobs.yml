@@ -8,7 +8,7 @@ name: Staging jobs
 #   payments-retries    retry webhook events whose verify failed for a passing reason (PAY-03)
 #   payments-renewals   charge the renewals that are due, with the Paystack TEST key (PAY-04)
 #   payments-reconcile  compare with Paystack and store a report (PAY-05)
-#   deploy-notify       Reviewer only: stage the reviewed #478 sender without running it or seeding a queue.
+#   deploy-notify       Reviewer only: stage the reviewed #964 sender without running it or seeding a queue.
 #   notify-drill        The runner owns 80 or 1,000 synthetic reminders, without a database connection.
 #                       The staging Worker encrypts each one for the exact fake sink, 3 x 4 per tick.
 #                       150 (SALAH-QUEUE): 150 synthetic salah alerts at once through the salah runs queue; passes
@@ -81,11 +81,11 @@ jobs:
       - name: Verify the dispatched revision contains exactly the reviewed sender source
         run: |
           set -euo pipefail
-          reviewed=2669b9fabd58096b79a06140de7cc0ab77a659ef
+          reviewed=7c218f8cd64d1d34c69830806d321cb2ee51b722
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
           [[ "$(git rev-parse HEAD^)" == "$reviewed" ]]
           git diff --quiet "$reviewed" HEAD -- . ':(exclude).github/workflows/staging-jobs.yml' ||
-            { echo "::error::Source differs from the reviewed #478 commit"; exit 1; }
+            { echo "::error::Source differs from the reviewed #964 commit"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
