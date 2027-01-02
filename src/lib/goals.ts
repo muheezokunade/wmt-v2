@@ -63,7 +63,14 @@ export type Action = {
   starts?: string;
   /** CHANGE-REQUEST: the action across its versions (tasks.series_id), to show her requests on it. */
   series_id?: string;
+  /** GOAL-STEPS, as saved: on how many days (null: all month), the action it follows, and its versions in this goal. */
+  for_days?: number | null;
+  after_series?: string | null;
+  versions?: ActionVersion[];
 };
+
+/** One stretch of a saved action's days: an action changed part way has more than one. */
+export type ActionVersion = Pick<Action, 'schedule' | 'days'> & { from: string; to: string | null };
 
 export type Goal = {
   id: string;
@@ -77,11 +84,13 @@ export type Goal = {
   dropped_from: string | null;
   /** The goal of the month before that this one carries on. */
   kept_from?: string | null;
+  /** GOAL-STEPS: the target is every tick in its plan, worked out by the database. */
+  target_auto?: boolean;
   /** Each action's latest version. */
   actions: Action[];
 };
 
-export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from' | 'kept_from'> & { id?: string; /** OWN-IDS: a new goal's id, from its first save on. */ new_id?: string };
+export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from' | 'kept_from' | 'target_auto'> & { id?: string; /** OWN-IDS: a new goal's id, from its first save on. */ new_id?: string };
 
 // Dates -----------------------------------------------------------------------------------
 
@@ -302,7 +311,10 @@ export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' |
 
 // Reading ---------------------------------------------------------------------------------
 
-export type TaskRow = Action & { id: string; goal_id: string; series_id: string; effective_from: string; effective_to: string | null };
+export type TaskRow = Omit<Action, 'versions'> & { id: string; goal_id: string; series_id: string; effective_from: string; effective_to: string | null; step?: number | null };
+
+/** GOAL-STEPS: the plan is read only with the switch on, as the switch and its columns go live together. */
+const PLANS = import.meta.env.VITE_GOAL_STEPS === 'true';
 
 export const goalsKey = (spaceId: string, userId: string, month: string) => ['goals', spaceId, userId, month] as const;
 
@@ -311,7 +323,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   const db = supabase();
   const { data: goals, error } = await db
     .from('goals')
-    .select('id, month, pillar, title, why, target_value, target_unit, position, dropped_from, kept_from')
+    .select(`id, month, pillar, title, why, target_value, target_unit, position, dropped_from, kept_from${PLANS ? ', target_auto' : ''}`)
     .eq('space_id', spaceId)
     .eq('owner_id', userId)
     .eq('month', month)
@@ -321,15 +333,15 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   if (!goals?.length) return [];
   const { data: tasks, error: taskError } = await db
     .from('tasks')
-    .select('id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
-    .in('goal_id', goals.map((g) => g.id))
+    .select(`id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to${PLANS ? ', for_days, after_series, step' : ''}`)
+    .in('goal_id', (goals as unknown as Array<{ id: string }>).map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;
   // EXCUSED-PRIVATE (21 Dec): the flag isn't readable from tasks by anyone; she reads her own marks here.
   const { data: marked, error: markedError } = await db.rpc('my_excused_actions');
   if (markedError) throw markedError;
   const excusedIds = new Set(((marked ?? []) as Array<string | { my_excused_actions: string }>).map((m) => (typeof m === 'string' ? m : m.my_excused_actions)));
-  return goalsWithActions(goals as Array<Omit<Goal, 'actions'>>, (tasks ?? []) as TaskRow[], excusedIds);
+  return goalsWithActions(goals as unknown as Array<Omit<Goal, 'actions'>>, (tasks ?? []) as unknown as TaskRow[], excusedIds);
 }
 
 /** The goals with their actions for the month, from the rows the database gave (the dev preview's ?moved uses it too). */
@@ -341,8 +353,14 @@ export function goalsWithActions(goals: Array<Omit<Goal, 'actions'>>, tasks: Tas
       amount: t.amount ?? 1, target: t.target ?? null,
       // MOVED-ACTIONS: my_excused_actions() only lists actions with no end date, so for one that ends with the month
       // (a moved member's December) the mark isn't known here. Leave it unknown, so saving never sends "off" and clears it.
+      // A plan's action (GOAL-STEPS) ends before the month does, and may not be listed either.
       excused: t.effective_to === null || excusedIds.has(t.id) ? excusedIds.has(t.id) : undefined,
       starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null,
+      ...(t.for_days === undefined ? {} : {
+        for_days: t.for_days, after_series: t.after_series ?? null,
+        versions: tasks.filter((v) => v.goal_id === g.id && v.series_id === t.series_id && (v.effective_to === null || v.effective_to >= v.effective_from))
+          .map((v) => ({ from: v.effective_from, to: v.effective_to, schedule: v.schedule, days: v.days })).sort((a, b) => a.from.localeCompare(b.from)),
+      }),
     })),
   }));
 }
@@ -357,17 +375,18 @@ export function monthEnd(month: string): string {
  * MOVED-ACTIONS (23 Dec): a goal's actions for its month: each action's newest version (by series), if it has no end
  * date or runs to the month's last day or later. The move gave moved members' December actions an end date of
  * 31 December, so keeping only those with no end date showed none. An action replaced or deleted mid-month ends before
- * the month does, so it stays hidden.
+ * the month does, so it stays hidden. GOAL-STEPS: one with a number of days (`for_days`) is the plan's, even once its days
+ * are done; a version that was replaced or removed has lost that number. A plan's actions come in its own order.
  */
-export function monthActions<T extends { goal_id: string; series_id: string; effective_from: string; effective_to: string | null }>(rows: T[], goalId: string, month: string): T[] {
+export function monthActions<T extends { goal_id: string; series_id: string; effective_from: string; effective_to: string | null; for_days?: number | null; step?: number | null }>(rows: T[], goalId: string, month: string): T[] {
   const last = monthEnd(month);
   const newest = new Map<string, T>();
   for (const t of rows) {
-    if (t.goal_id !== goalId || (t.effective_to !== null && t.effective_to < last)) continue;
+    if (t.goal_id !== goalId || (t.effective_to !== null && t.effective_to < last && (t.for_days ?? null) === null)) continue;
     const seen = newest.get(t.series_id);
     if (!seen || t.effective_from >= seen.effective_from) newest.set(t.series_id, t);
   }
-  return rows.filter((t) => newest.get(t.series_id) === t);
+  return rows.filter((t) => newest.get(t.series_id) === t).sort((a, b) => (a.step ?? Infinity) === (b.step ?? Infinity) ? 0 : (a.step ?? Infinity) - (b.step ?? Infinity));
 }
 
 /** D-15 follow-up: ticks toward each goal this month (each ticked action counts 1, at once). */
@@ -435,6 +454,8 @@ export type GoalFailure =
   | 'edit_window_closed'
   | 'already_there'
   | 'no_days_left'
+  | 'plan_no_days'
+  | 'plan_refused'
   | 'invalid'
   | 'space_paused'
   | 'network'
@@ -445,14 +466,21 @@ export type GoalFailure =
 
 export class GoalError extends Error {
   readonly reason: GoalFailure;
-  constructor(reason: GoalFailure) {
+  /** plan_no_days: the action's place in the list, from 1, and the one that the month cuts short, when that's why. */
+  readonly place: number | undefined;
+  readonly because: number | undefined;
+  constructor(reason: GoalFailure, place?: number, because?: number) {
     super(reason);
+    this.place = place;
+    this.because = because;
     this.reason = reason;
     this.name = 'GoalError';
   }
 }
 
-function toGoalError(error: { message: string; code?: string }, status: number): GoalError {
+export function toGoalError(error: { message: string; code?: string; details?: string | null; hint?: string | null }, status: number): GoalError {
+  if (error.message.includes('plan_no_days')) return new GoalError('plan_no_days', Number(error.details) || undefined, Number(error.hint) || undefined);
+  if (/plan_(bad_days|bad_after|endless|loop)/.test(error.message)) return new GoalError('plan_refused');
   const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left', 'space_paused'] as const).find((r) =>
     error.message.includes(r),
   );
@@ -489,7 +517,7 @@ export const withCommas = (n: number) => n.toLocaleString('en-GB');
 export const wholeNumber = (typed: string) => (/\.\d/.test(typed) ? 0 : Number(typed.replace(/\D/g, '')));
 
 /** What the database is sent for one action. */
-function actionFields(a: Action) {
+export function actionFields(a: Action) {
   return {
     title: a.title.trim(),
     schedule: a.schedule,
@@ -508,19 +536,20 @@ function actionFields(a: Action) {
 /** OWN-IDS: a new goal's own id, given before it's first sent, so the same one sent again is never a second goal. */
 export const withOwnId = (draft: GoalDraft): GoalDraft => (draft.id || draft.new_id ? draft : { ...draft, new_id: newId() });
 
+export const goalFields = (spaceId: string, draft: Omit<GoalDraft, 'actions'>) => ({
+  id: draft.id ?? '',
+  ...(draft.new_id ? { new_id: draft.new_id } : {}),
+  space_id: spaceId,
+  month: draft.month,
+  pillar: draft.pillar,
+  title: draft.title.trim(),
+  why: draft.why?.trim() ?? '',
+  target_value: draft.target_value,
+  target_unit: draft.target_unit.trim(),
+});
+
 export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
-  const payload = {
-    id: draft.id ?? '',
-    ...(draft.new_id ? { new_id: draft.new_id } : {}),
-    space_id: spaceId,
-    month: draft.month,
-    pillar: draft.pillar,
-    title: draft.title.trim(),
-    why: draft.why?.trim() ?? '',
-    target_value: draft.target_value,
-    target_unit: draft.target_unit.trim(),
-    actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })),
-  };
+  const payload = { ...goalFields(spaceId, draft), actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })) };
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });
   if (error) throw toGoalError(error, status);
   return data as string;

@@ -34,7 +34,7 @@ const falls = (a: Pick<Planned, 'schedule' | 'days'>, day: string) => {
 };
 
 /** The days it falls on from one day to another, and no more than `most`. */
-function walk(a: Planned, from: string, to: string, most = Infinity): string[] {
+export function daysFrom(a: Pick<Planned, 'schedule' | 'days'>, from: string, to: string, most = Infinity): string[] {
   const days: string[] = [];
   for (let day = from; day <= to && days.length < most; day = addDays(day, 1)) if (falls(a, day)) days.push(day);
   return days;
@@ -55,9 +55,9 @@ export function planDays(actions: Planned[], { first, end }: Span): Map<string, 
     const most = a.run ?? Infinity;
     if (a.began) {
       const { day, gone } = a.began;
-      if (gone >= most) return { days: walk(a, day, end, gone), count: gone, short: false };
-      const left = walk(a, first, end, most - gone);
-      return { days: [...walk(a, day, addDays(first, -1), gone), ...left], count: gone + left.length, short: a.run !== null && gone + left.length < most };
+      if (gone >= most) return { days: daysFrom(a, day, end, gone), count: gone, short: false };
+      const left = daysFrom(a, first, end, most - gone);
+      return { days: [...daysFrom(a, day, addDays(first, -1), gone), ...left], count: gone + left.length, short: a.run !== null && gone + left.length < most };
     }
     let from = first;
     const before = a.after === null ? undefined : byKey.get(a.after);
@@ -67,7 +67,7 @@ export function planDays(actions: Planned[], { first, end }: Span): Map<string, 
       if (before.run === null || ends.short || !last) return none;
       if (last >= from) from = addDays(last, 1);
     }
-    const days = walk(a, from, end, most);
+    const days = daysFrom(a, from, end, most);
     return { days, count: days.length, short: !days.length || (a.run !== null && days.length < most) };
   };
   for (const a of actions) done.set(a.key, work(a, []));

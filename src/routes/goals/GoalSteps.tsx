@@ -1,14 +1,15 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, FieldHelp, Tag, Toggle } from '../../components/ui';
+import { Button, FieldHelp, Sheet, Tag, Toggle } from '../../components/ui';
 import { BackIcon, ChevronIcon } from '../../components/ui/icons';
 import { EXCUSED_HELP, addDays } from '../../lib/excused';
 import { canFollow, daysBetween, planDays, plannedTicks, stretches, withAction, withoutAction, type Span } from '../../lib/goalPlan';
 import {
-  WEEK, actionMissing, blankSteps, cutBefore, cutWords, dayWords, daysWords, exampleSteps, firstWords, goalMissing, newAction, planMissing, spanWords, timeWords, whatWords, withTarget,
+  WEEK, asSteps, isDone, withBegan, actionMissing, blankSteps, cutBefore, cutWords, dayWords, daysWords, exampleSteps, firstWords, goalMissing, newAction, planMissing, spanWords, timeWords, whatWords, withTarget,
   type Missing, type StepAction, type StepsDraft,
 } from '../../lib/goalSteps';
-import { AMOUNT_TOP, ANCHORS, PILLARS, TARGET_TOP, WEEKDAYS, monthName, withCommas } from '../../lib/goals';
+import { AMOUNT_TOP, ANCHORS, PILLARS, TARGET_TOP, WEEKDAYS, monthName, withCommas, type Goal } from '../../lib/goals';
+import { newId } from '../../lib/ticks';
 import { TARGET_MAX } from '../../lib/actionTarget';
 import { GrowingText, NumberField, PillarIcon } from './goalFields';
 import { useAboveSaveBar } from './useAboveSaveBar';
@@ -22,16 +23,26 @@ const HELP = {
   must: 'An action you can’t skip. It shows MUST beside it on Today. If you miss it, the day counts as missed, even if you ticked everything else.',
   amount: 'How much one tick adds to your number. If you’re counting 60 pages and this action is “Read 2 pages”, each tick counts as 2. Leave it at 1 when each tick is one of what you count.',
 };
-type Step = 'goal' | 'actions' | 'action' | 'plan' | 'saved';
+type Step = 'goal' | 'actions' | 'action' | 'about' | 'plan' | 'saved';
 const STEPS = ['Goal', 'Actions', 'Plan'];
 
 /**
  * GOAL-STEPS: a goal in three steps, each action on its own page, and the plan with its dates before anything is saved.
  * The step is in the address, so the phone's own Back goes back one.
  */
-export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }: {
+export function GoalSteps({ kept, start, span, sister, goal, adding = false, canAdd = true, note, about, onDrop, onKeep, onSave, onLeave }: {
   /** What they had begun here before. */
   kept: StepsDraft | null; start: StepsDraft; span: Span & { today: string }; sister: boolean;
+  /** A saved goal: it opens on its actions. `adding`: outside the window, when it only takes new ones. */
+  goal?: Goal | undefined; adding?: boolean;
+  /** False on the month's last day, when no day is left to start on. */
+  canAdd?: boolean;
+  /** Said at the top of a saved goal's actions: when it can change, or from when. */
+  note?: ReactNode;
+  /** What a saved action still offers when it can't be changed here. */
+  about?: (action: StepAction) => ReactNode;
+  /** Deletes the goal, when it can be. What it throws, in words, is shown. */
+  onDrop?: (() => Promise<void>) | undefined;
   /** Called with every change, and with null when there's nothing to keep. */
   onKeep: (draft: StepsDraft | null) => void;
   /** Saves it. What it throws, in words, is shown beside the button. */
@@ -40,11 +51,15 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
   const [params] = useSearchParams();
   const { state } = useLocation() as { state: { stepped?: boolean } | null };
   const navigate = useNavigate();
-  const [draft, setDraft] = useState(kept ?? start);
+  const home: Step = goal ? 'actions' : 'goal';
+  const [written, setDraft] = useState(kept ?? start);
+  // Midnight can pass while it's open: a new goal is for the month its first day is in, and a day more may have gone.
+  const draft = goal ? withBegan(adding ? { ...written, actions: [...asSteps(goal).actions, ...written.actions.filter((a) => !a.id)] } : written, goal, span.first) : written.month === start.month ? written : { ...written, month: start.month };
   const [restored, setRestored] = useState(kept !== null);
   const [saved, setSaved] = useState<StepsDraft | null>(null);
   const [missing, setMissing] = useState<Missing | null>(null);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const page = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -52,17 +67,18 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
   useKeyboardRoom(page);
 
   // Only a step they can be on: an address opened later, or after saving, falls back to the last one that is.
-  const asked = params.get('step') as Step | null;
-  const step: Step = saved ? 'saved' : asked === 'action' && draft.open && !goalMissing(draft) ? 'action'
-    : (asked === 'actions' || asked === 'action' || asked === 'plan') && goalMissing(draft) ? 'goal'
-      : asked === 'plan' && !planMissing(draft, span) ? 'plan' : asked && asked !== 'goal' ? 'actions' : 'goal';
+  const asked = (params.get('step') ?? home) as Step | 'about';
+  const shownOne = asked === 'about' ? draft.actions.find((a) => a.key === params.get('action') && a.id) : undefined;
+  const step: Step = saved ? 'saved' : shownOne ? 'about' : asked === 'action' && draft.open && (adding || !goalMissing(draft)) ? 'action'
+    : !adding && (asked === 'goal' || goalMissing(draft)) ? 'goal' : asked === 'plan' && !planMissing(draft, span, adding) ? 'plan' : 'actions';
 
-  const search = (to: Step) => {
+  const search = (to: Step, key?: string) => {
     const next = new URLSearchParams(params);
-    if (to === 'goal') next.delete('step'); else next.set('step', to);
+    if (to === home) next.delete('step'); else next.set('step', to);
+    if (key) next.set('action', key); else next.delete('action');
     return { search: next.toString() };
   };
-  const go = (to: Step) => { setMissing(null); navigate(search(to), { state: { stepped: true } }); };
+  const go = (to: Step, key?: string) => { setMissing(null); navigate(search(to, key), { state: { stepped: true } }); };
   const back = (to: Step) => { setMissing(null); if (state?.stepped) navigate(-1); else navigate(search(to), { replace: true }); };
   // Saved, and then the phone's Back: this page is done with, not the plan again.
   const seen = useRef(false);
@@ -97,14 +113,18 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
   }
 
   async function save() {
-    const found = goalMissing(draft) ?? planMissing(draft, span);
+    const found = (adding ? null : goalMissing(draft)) ?? planMissing(draft, span, adding);
     if (found) return setMissing(found);
+    // OWN-IDS: kept with what they wrote, so the same goal sent again is never a second one.
+    const own = goal || draft.new_id ? draft : { ...draft, new_id: newId() };
+    if (own !== draft) { setDraft(own); onKeep(own); }
     setBusy(true);
     setMissing(null);
     try {
-      const whole = withTarget({ ...draft, open: undefined }, span);
+      const whole = withTarget({ ...own, open: undefined }, span);
       await onSave(whole);
       onKeep(null);
+      if (goal) return; // the page has gone back to Goals, which says it's saved
       setSaved(whole);
       navigate(search('saved'), { replace: true });
     } catch (error) {
@@ -115,18 +135,18 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
 
   const plan = planDays(draft.actions, span);
   const frame = { page, body, heading, bar, missing };
-  const note = restored && (
+  const begun = restored && (
     <div className={s.kept} role="status"><span>We kept what you’d started.</span><button type="button" onClick={() => { empty(); heading.current?.focus(); }}>Start again</button></div>
   );
 
   if (step === 'goal') {
     return (
-      <Screen {...frame} at={0} title="Set your big goal" sub={`What do you want to achieve ${span.first.slice(0, 7) === span.today.slice(0, 7) ? 'this month' : `in ${monthName(draft.month)}`}?`} onBack={onLeave}
+      <Screen {...frame} at={0} title="Set your big goal" sub={`What do you want to achieve ${draft.month.slice(0, 7) === span.today.slice(0, 7) ? 'this month' : `in ${monthName(draft.month)}`}?`} onBack={goal ? () => back('actions') : onLeave}
         foot={<>
-          <Button block onClick={() => { const found = goalMissing(draft); if (found) setMissing(found); else go('actions'); }}>Next: break it into actions</Button>
-          {!draft.title.trim() && !draft.actions.length && <button type="button" className={`${s.link} ${s.extra}`} onClick={() => update({ ...exampleSteps(draft.month), new_id: draft.new_id })}>Show me an example</button>}
+          <Button block onClick={() => { const found = goalMissing(draft); if (found) setMissing(found); else if (goal) back('actions'); else go('actions'); }}>{goal ? 'Done' : 'Next: break it into actions'}</Button>
+          {!goal && !draft.title.trim() && !draft.actions.length && <button type="button" className={`${s.link} ${s.extra}`} onClick={() => update({ ...exampleSteps(draft.month), ...(draft.new_id ? { new_id: draft.new_id } : {}) })}>Show me an example</button>}
         </>}>
-        {note}
+        {begun}
         <label className={s.q} htmlFor="goal-title">My goal</label>
         <GrowingText id="goal-title" className={s.input} rows={1} maxLength={120} placeholder="Build and test my new product" value={draft.title}
           aria-invalid={missing?.field === '#goal-title' || undefined}
@@ -148,8 +168,10 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
     );
   }
 
-  const goalCard = (
-    <button type="button" className={s.goal} onClick={() => back('goal')}>
+  const goalCard = adding ? (
+    <div className={s.goal}><span><span className={s.cap}>My goal</span><strong>{draft.title}</strong></span></div>
+  ) : (
+    <button type="button" className={s.goal} onClick={() => (goal ? go('goal') : back('goal'))}>
       <span><span className={s.cap}>My goal</span><strong>{draft.title}</strong></span><span className={s.change}>Change</span>
     </button>
   );
@@ -157,10 +179,14 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
   if (step === 'actions') {
     const open = (action: StepAction) => { set({ open: draft.open?.key === action.key ? draft.open : { ...action } }); go('action'); };
     const names = new Map(draft.actions.map((a) => [a.key, a.title.trim()]));
+    const see = () => { const found = planMissing(draft, span, adding); if (found) setMissing(found); else go('plan'); };
+    // With nothing added yet, adding is the thing to do.
+    const Add = draft.actions.length ? PlainAdd : Button;
     return (
-      <Screen {...frame} at={1} title="Break it into actions" sub="What will you do to get there? Some can start now, and some can wait for another to finish." onBack={() => back('goal')}
-        foot={<Button block onClick={() => { const found = planMissing(draft, span); if (found) setMissing(found); else go('plan'); }}>Next: see my plan</Button>}>
-        {note}
+      <Screen {...frame} at={1} title="Break it into actions" sub={goal ? undefined : 'What will you do to get there? Some can start now, and some can wait for another to finish.'} onBack={goal ? onLeave : () => back('goal')}
+        foot={(!adding || draft.actions.some((a) => !a.id)) && (draft.actions.length ? <Button block onClick={see}>Next: see my plan</Button> : <button type="button" className={s.soft} onClick={see}>Next: see my plan</button>)}>
+        {note && <p className={s.sub}>{note}</p>}
+        {begun}
         {goalCard}
         {draft.actions.length ? (
           <ol className={s.acts}>
@@ -168,12 +194,13 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
               const days = plan.get(a.key)!.days;
               return (
                 <li key={a.key}>
-                  <button type="button" className={s.act} data-action={a.key} onClick={() => open(a)}>
+                  <button type="button" className={s.act} data-action={a.key} onClick={() => (a.id && (adding || isDone(a)) ? go('about', a.key) : open(a))}>
                     <span className={s.n} aria-hidden="true">{i + 1}</span>
                     <span>
                       <span className={s.actName}>{a.title.trim() || 'New action'}{a.must && <> <Tag kind="must" /></>}</span>
                       <small>{whatWords(a)}{a.run === null ? ', all month' : `, for ${daysWords(a.run)}`}</small>
-                      <span className={s.starts} data-none={!days.length || undefined}>{a.after ? `Starts after “${names.get(a.after)}”` : `Starts ${lower(firstWords(span.first, span.today))}`}{'\u00a0· '}{days.length ? dayWords(days[0]!) : 'no\u00a0days\u00a0left'}</span>
+                      {isDone(a) ? <span className={s.starts} data-done="">Done · {spanWords(days)}</span> : a.began ? <span className={s.starts}>{a.run === null ? 'Started' : 'Until'} {dayWords(a.run === null ? days[0]! : days.at(-1)!)}</span>
+                        : <span className={s.starts} data-none={!days.length || undefined}>{a.after ? `Starts after “${names.get(a.after)}”` : `Starts ${lower(firstWords(span.first, span.today))}`}{'\u00a0· '}{days.length ? dayWords(days[0]!) : 'no\u00a0days\u00a0left'}</span>}
                     </span>
                     <ChevronIcon size={18} />
                   </button>
@@ -184,12 +211,32 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
         ) : (
           <div className={s.empty}><strong>Start with the first thing</strong>What has to happen first? For a project, it could be “Market research, 2 hours every day for 5 days”.</div>
         )}
-        <button type="button" className={s.soft} data-add="" onClick={() => {
+        {canAdd && <Add block data-add="" onClick={() => {
           if (draft.open && !names.has(draft.open.key)) return go('action'); // one they'd begun
-          const after = draft.actions.filter((a) => a.run !== null && !plan.get(a.key)!.short && plan.get(a.key)!.days.at(-1)! < span.end).at(-1);
+          const after = draft.actions.filter((a) => a.run !== null && !isDone(a) && !plan.get(a.key)!.short && plan.get(a.key)!.days.at(-1)! < span.end).at(-1);
           set({ open: newAction({ after: after?.key ?? null }) });
           go('action');
-        }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{draft.actions.length ? 'Add the next action' : 'Add your first action'}</button>
+        }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{draft.actions.length ? 'Add the next action' : 'Add your first action'}</Add>}
+        {onDrop && <button type="button" className={`${s.link} ${s.red}`} onClick={() => setAsking(true)}>Delete this goal</button>}
+        {onDrop && asking && (
+          <Sheet title={`Delete “${draft.title}”?`} closeLabel="Keep it" onClose={() => setAsking(false)}>
+            <p className={s.sub}>Its actions stop, and your history stays.</p>
+            <button type="button" className={`${s.soft} ${s.red}`} disabled={busy} onClick={() => {
+              setAsking(false);
+              setBusy(true);
+              void onDrop().then(() => onKeep(null), (error: unknown) => { setMissing({ say: error instanceof Error ? error.message : '', field: '' }); setBusy(false); });
+            }}>Delete this goal</button>
+          </Sheet>
+        )}
+      </Screen>
+    );
+  }
+
+  if (step === 'about') {
+    return (
+      <Screen {...frame} title={shownOne!.title.trim()} onBack={() => back('actions')} foot={<Button block onClick={() => back('actions')}>Done</Button>}>
+        <p className={s.say}>{whatWords(shownOne!)}. {isDone(shownOne!) ? 'Done: ' : ''}{spanWords(plan.get(shownOne!.key)!.days)}.</p>
+        {!isDone(shownOne!) && about?.(shownOne!)}
       </Screen>
     );
   }
@@ -201,7 +248,7 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
     const whole = planDays(all, span);
     const { days, count, short } = whole.get(a.key)!;
     const cut = cutBefore(a, all, whole);
-    const before = canFollow(draft.actions, a.key);
+    const before = canFollow(draft.actions, a.key).filter((x) => !isDone(x) || x.key === a.after);
     const most = daysBetween(a.began?.day ?? span.first, span.end) + 1;
     const done = (actions: StepAction[]) => { update({ ...draft, actions, open: undefined }); back('actions'); };
     return (
@@ -253,21 +300,24 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
   }
 
   if (step === 'plan') {
-    const long = daysBetween(span.first, span.end) + 1;
-    const first = [...plan.values()].map((p) => p.days[0]!).sort()[0]!;
+    const begins = (keys: StepAction[]) => keys.map((a) => plan.get(a.key)!.days[0] ?? span.end).sort()[0]!;
+    const from = begins(draft.actions) < span.first ? begins(draft.actions) : span.first;
+    const long = daysBetween(from, span.end) + 1;
+    const fresh = draft.actions.filter((a) => !a.id);
+    const first = adding ? begins(fresh) : goal ? span.first : begins(draft.actions);
     const weeks = Array.from({ length: Math.ceil(long / 7) }, (_, i) => i * 7).filter((d) => d === 0 || long - 1 - d >= 4);
     const place = (d: number) => `${(d * 100) / long}%`;
     return (
       <Screen {...frame} at={2} title="Here’s your plan" onBack={() => back('actions')}
         foot={<>
-          <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : 'Save my goal'}</Button>
+          <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : adding ? (fresh.length === 1 ? 'Add the action' : `Add ${fresh.length} actions`) : goal ? 'Save my changes' : 'Save my goal'}</Button>
           <button type="button" className={`${s.link} ${s.extra}`} disabled={busy} onClick={() => back('actions')}>Change something</button>
         </>}>
         <div className={s.goal}><span><span className={s.cap}>My goal</span><strong>{draft.title}</strong>
-          <span className={s.reached}>{draft.planned ? `Reached when all ${plannedTicks(plan)} ticks are done` : `Reached at ${withCommas(draft.target_value)} ${draft.target_unit.trim()}`}</span></span></div>
+          <span className={s.reached}>{draft.planned ? (goal ? 'Reached when all your actions are done' : `Reached when all ${plannedTicks(plan)} ticks are done`) : `Reached at ${withCommas(draft.target_value)} ${draft.target_unit.trim()}`}</span></span></div>
         <div className={s.cal}>
           <div className={s.weeks} aria-hidden="true">
-            {weeks.map((d) => <span key={d} style={{ insetInlineStart: place(d) }}>{d === 0 ? dayWords(span.first).split('\u00a0').slice(1).join('\u00a0') : Number(addDays(span.first, d).slice(8))}</span>)}
+            {weeks.map((d) => <span key={d} style={{ insetInlineStart: place(d) }}>{d === 0 ? dayWords(from).split('\u00a0').slice(1).join('\u00a0') : Number(addDays(from, d).slice(8))}</span>)}
             {long > 1 && <span className={s.lastDay}>{dayWords(span.end).split('\u00a0').slice(1).join('\u00a0')}</span>}
           </div>
           <ol>
@@ -277,13 +327,13 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
                 <li key={a.key}>
                   <b>{a.title.trim()}{a.must && <> <Tag kind="must" /></>}</b>
                   <small>{whatWords(a)} · {spanWords(days)}{short ? `. The month ends after ${daysWords(count)} of ${a.run}` : ''}</small>
-                  <span className={s.bar} data-colour={i % 5} aria-hidden="true">{stretches(days).map(([from, to]) => <i key={from} style={{ insetInlineStart: place(daysBetween(span.first, from)), width: place(daysBetween(from, to) + 1) }} />)}</span>
+                  <span className={s.bar} data-colour={i % 5} aria-hidden="true">{stretches(days).map(([a, b]) => <i key={a} style={{ insetInlineStart: place(daysBetween(from, a)), width: place(daysBetween(a, b) + 1) }} />)}</span>
                 </li>
               );
             })}
           </ol>
         </div>
-        <p className={s.say}>Each action shows on Today only when it’s time for it. You start <b>{first === addDays(span.today, 1) ? 'tomorrow' : first === span.today ? 'today' : `on ${dayWords(first)}`}</b>.</p>
+        <p className={s.say}>Each action shows on Today only when it’s time for it. {adding ? (fresh.length === 1 ? 'Your new action starts' : 'Your new actions start') : goal ? 'Your changes start' : 'You start'} <b>{first === addDays(span.today, 1) ? 'tomorrow' : first === span.today ? 'today' : `on ${dayWords(first)}`}</b>.</p>
       </Screen>
     );
   }
@@ -291,12 +341,13 @@ export function GoalSteps({ kept, start, span, sister, onKeep, onSave, onLeave }
   return <Saved draft={saved ?? draft} span={span} frame={frame} onLeave={onLeave} onAgain={() => { empty(); setDraft(blankSteps(draft.month)); setSaved(null); navigate(search('goal'), { replace: true }); }} />;
 }
 
+const PlainAdd = ({ block, ...more }: ComponentProps<'button'> & { block?: boolean }) => <button type="button" className={block ? s.soft : undefined} {...more} />;
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 type Frame = { page: React.Ref<HTMLDivElement>; body: React.Ref<HTMLDivElement>; heading: React.Ref<HTMLHeadingElement>; bar: React.Ref<HTMLDivElement>; missing: Missing | null };
 function Screen({ page, body, heading, bar, missing, at, title, sub, onBack, foot, children }: Frame & {
   /** Which of the three steps, from 0. Without it, a page of its own with its name beside Back. */
-  at?: number; title: string; sub?: string; onBack: () => void; foot: ReactNode; children: ReactNode;
+  at?: number; title: string; sub?: string | undefined; onBack: () => void; foot: ReactNode; children: ReactNode;
 }) {
   const name = <h1 ref={heading} tabIndex={-1}>{title}</h1>;
   return (
@@ -313,7 +364,7 @@ function Screen({ page, body, heading, bar, missing, at, title, sub, onBack, foo
         {at !== undefined && <>{name}{sub && <p className={s.sub}>{sub}</p>}</>}
         {children}
       </div>
-      <div ref={bar} className={s.foot} data-save-bar="">
+      <div ref={bar} className={s.foot} data-save-bar="" hidden={!foot && !missing}>
         {missing && <p className={s.missing} role="alert">{missing.say}</p>}
         {foot}
       </div>

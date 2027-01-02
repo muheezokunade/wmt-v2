@@ -11,6 +11,8 @@ const website = () => import('../routes/website/Website');
 const growTitle: RouteTitle = ({ section }) =>
   `${{ quran: "Qur'an", learn: 'Learn', money: 'Money', ...(import.meta.env.VITE_ADHKAAR === 'true' ? { adhkaar: 'Adhkaar' } : {}) }[section ?? ''] ?? 'Grow'} · Grow`;
 
+// GOAL-STEPS: a goal in three steps, with the switch on.
+const goalPage = () => import.meta.env.VITE_GOAL_STEPS === 'true' ? import('../routes/goals/GoalStepsPage') : import('../routes/goals/GoalEditor');
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
 const pages: RouteObject[] = [
@@ -60,12 +62,12 @@ const pages: RouteObject[] = [
       { handle: { title: "Month review" }, path: '/goals/review/:month', lazy: () => import('../routes/goals/MonthReview') },
       // G-WR: the weekly goals review (switched off per Space until Muheez turns it on).
       { handle: { title: "Weekly review" }, path: '/goals/week', lazy: () => import('../routes/goals/WeeklyReview') },
-      { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
+      { handle: { title: "New goal" }, path: '/goals/new', lazy: goalPage },
       // CHANGE-REQUEST: ask to change or delete an action outside the month-end window.
       { handle: { title: "Request a change · Goals" }, path: '/goals/:goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') },
       { handle: { title: "Plan with me" }, path: '/goals/coach', lazy: () => import('../routes/goals/CoachOpen') }, // COACH
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
-      { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: goalPage },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
       // RANT-LINKEDIN: Saved posts, from the feed's ⋯.

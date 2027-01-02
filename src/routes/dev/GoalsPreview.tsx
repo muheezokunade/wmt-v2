@@ -26,6 +26,7 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
  * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
  * COACH: ?coach shows "Plan with me" as if the coach were open; ?coach=<a state of /dev/coach> has the coach itself, and its button.
+ * GOAL-STEPS: /dev/goals/steps/new and /dev/goals/steps/g5/edit are the three steps; ?steps adds g5, a goal with a plan.
  * GOAL-SAVED: ?ahead=2 has two goals saved for next month; ?none has none this month.
  * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
@@ -85,6 +86,21 @@ function movedGoals(month: string): Goal[] {
   return goalsWithActions(goals, tasks, new Set());
 }
 
+/** GOAL-STEPS, ?steps: a goal with a plan, from the rows the database would give. It began on the 4th; one action is done by the 9th. */
+function plannedGoal(month: string): Goal {
+  const day = (d: number) => `${month.slice(0, 8)}${String(d).padStart(2, '0')}`;
+  const row = (step: number, title: string, target: string, from: string, to: string | null, for_days: number | null, after: number | null, rest: Partial<TaskRow> = {}): TaskRow => ({
+    id: `p${step}`, goal_id: 'g5', series_id: `ps${step}`, title, schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 1, target,
+    effective_from: from, effective_to: to, step, for_days, after_series: after === null ? null : `ps${after}`, ...rest,
+  });
+  return goalsWithActions([{ id: 'g5', month, pillar: 'work', title: 'Build and test my new product', why: null, target_value: 48, target_unit: 'actions', target_auto: true, position: 4, dropped_from: null }], [
+    row(1, 'Market research', '2 hours', day(4), day(8), 5, null),
+    row(2, 'Build the prototype', '2 hours', day(9), day(18), 10, 1, { must: true }),
+    row(3, 'Test it with one person', '1 hour', day(19), day(25), 5, 2, { schedule: 'weekdays' }),
+    row(4, 'Read about business', '10 pages', day(4), null, null, null, { anchor: 'after_fajr' }),
+  ], new Set())[0]!;
+}
+
 /** CHANGE-REQUEST: a waiting change to "Read 2 pages", and a delete of the walk that wasn't approved. */
 function sampleRequests(): MyActionRequest[] {
   const base = { has_photo: false, effective_from: null, created_at: new Date().toISOString() };
@@ -128,6 +144,7 @@ export function GoalsPreview() {
     qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)).map((g) =>
       !big ? g : g.id === 'g1' ? { ...g, title: 'Save for the house', pillar: 'work' as const, target_value: 100_000_000, target_unit: 'naira saved' }
         : g.id === 'g2' ? { ...g, title: 'Walk 10,000 steps a day', target_value: 300_000, target_unit: 'steps', actions: g.actions.map((a) => ({ ...a, amount: 10_000 })) } : g));
+    if (new URLSearchParams(window.location.search).has('steps')) qc.setQueryData<Goal[]>(goalsKey(SPACE.id, USER.id, monthStart(today)), (all) => [plannedGoal(monthStart(today)), ...(all ?? [])]);
     // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.
     qc.setQueryData(profileKey(USER.id), {
       id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',

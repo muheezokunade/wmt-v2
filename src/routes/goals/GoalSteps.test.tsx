@@ -76,9 +76,12 @@ describe('a goal in three steps', () => {
     await title('Here’s your plan');
     press('Save my goal');
     expect((await screen.findByRole('alert')).textContent).toContain('No connection');
-    expect(onKeep).not.toHaveBeenCalled();
+    // Kept with its own id, so the same goal sent again is never a second one.
+    const id = onKeep.mock.lastCall![0]!.new_id;
+    expect(id).toBeTruthy();
     press('Save my goal');
     await title('Your goal is saved');
+    expect(onSave.mock.calls.map(([d]) => d.new_id)).toEqual([id, id]);
     expect(onLeave).not.toHaveBeenCalled();
     await act(() => router.navigate(-1));
     await waitFor(() => expect(onLeave).toHaveBeenCalled());

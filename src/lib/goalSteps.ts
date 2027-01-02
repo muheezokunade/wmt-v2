@@ -1,7 +1,9 @@
 import { dayKey } from './dayKey';
 import { addDays } from './excused';
-import { planDays, plannedTicks, type Planned, type Span, type PlanDay } from './goalPlan';
-import { amountOk, clock, ANCHORS, AMOUNT_TOP, TARGET_TOP, monthEnd, monthName, shortDay, withCommas, type Action, type GoalDraft } from './goals';
+import { daysFrom, planDays, type Planned, type Span, type PlanDay } from './goalPlan';
+import { WHY } from './goalWhy';
+import { supabase } from './supabase';
+import { GoalError, actionFields, goalFields, toGoalError, amountOk, clock, ANCHORS, AMOUNT_TOP, TARGET_TOP, monthEnd, monthName, shortDay, withCommas, type Action, type Goal, type GoalDraft, type GoalTemplate } from './goals';
 import { newId } from './ticks';
 
 /**
@@ -24,11 +26,38 @@ export const newAction = (more: Partial<StepAction> = {}): StepAction =>
 export const blankSteps = (month: string): StepsDraft =>
   ({ month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', planned: true, actions: [] });
 
-/** A goal from today's page, the coach or a ready-made one: each action all month, from the first day. */
-export function asSteps(draft: GoalDraft | StepsDraft): StepsDraft {
-  const actions = draft.actions.filter((a) => 'key' in a || a.title.trim()).map((a) => newAction(a));
-  return { ...draft, planned: 'planned' in draft ? draft.planned : !(draft.target_value > 0), actions };
+/**
+ * A goal kept by today's page, or a saved one. A saved action is known by its series, so what follows it can say so; one
+ * with no plan runs all month, from the first day.
+ */
+export function asSteps(draft: GoalDraft | StepsDraft | Goal): StepsDraft {
+  if ('planned' in draft) return draft;
+  const planned = 'target_auto' in draft && draft.target_auto !== undefined ? draft.target_auto : Boolean(!draft.id && !(draft.target_value > 0));
+  const actions = draft.actions.filter((a) => a.id || a.title.trim())
+    .map((a) => newAction({ ...a, ...(a.id ? { key: a.series_id ?? a.id } : {}), run: a.for_days ?? null, after: a.after_series ?? null }));
+  const keys = new Set(actions.map((a) => a.key));
+  return { ...draft, planned, actions: actions.map((a) => (a.after && !keys.has(a.after) ? { ...a, after: null } : a)) };
 }
+/** A ready-made goal. Its number stays only when it isn't simply the count of ticks (Reviewer, 2 Jan). */
+export function readyMade({ key: _key, ...goal }: GoalTemplate, month: string): StepsDraft {
+  void _key;
+  const [first, ...more] = goal.actions;
+  return { ...asSteps({ ...goal, month }), planned: !more.length && (first?.amount ?? 1) === 1 };
+}
+
+/** What has begun, as it stands on the day changes can start: its first day, and how many of its days have gone. */
+export function withBegan(draft: StepsDraft, goal: Goal, first: string): StepsDraft {
+  const before = addDays(first, -1);
+  const began = new Map(goal.actions.flatMap((a) => {
+    const gone = (a.versions ?? [{ from: a.starts ?? first, to: null, schedule: a.schedule, days: a.days }])
+      .flatMap((v) => daysFrom(v, v.from, v.to !== null && v.to < before ? v.to : before));
+    return gone.length ? [[a.id, { day: gone[0]!, gone: gone.length }] as const] : [];
+  }));
+  const mark = (a: StepAction): StepAction => ({ ...a, began: began.get(a.id) ?? null });
+  return { ...draft, actions: draft.actions.map(mark), ...(draft.open ? { open: mark(draft.open) } : {}) };
+}
+/** Its days are all behind it: it stands as it is. */
+export const isDone = (a: StepAction) => Boolean(a.began && a.run !== null && a.began.gone >= a.run);
 
 /** "Show me an example". */
 export function exampleSteps(month: string): StepsDraft {
@@ -46,11 +75,35 @@ export function stepsSpan(month: string, timeZone: string | null | undefined, no
   return { today, first: month > tomorrow ? month : tomorrow, end: monthEnd(month) };
 }
 
-/** What is saved as the goal's target. */
+/** What is saved as the goal's target. Each tick is one of its actions; a saved action that counted as more still does. */
 export function withTarget(draft: StepsDraft, span: Span): StepsDraft {
   if (!draft.planned) return draft;
-  const actions = draft.actions.map((a) => ({ ...a, amount: 1 }));
-  return { ...draft, actions, target_value: plannedTicks(planDays(actions, span)), target_unit: 'actions' };
+  const actions = draft.actions.map((a) => ({ ...a, amount: a.id ? a.amount ?? 1 : 1 }));
+  const plan = planDays(actions, span);
+  return { ...draft, actions, target_value: actions.reduce((n, a) => n + plan.get(a.key)!.count * a.amount, 0), target_unit: 'actions' };
+}
+
+const planFields = (a: StepAction) => ({ ref: a.key, for_days: a.run, after: a.after, ...actionFields(a) });
+/** The whole goal with its plan. What isn't in the list is removed. */
+export async function saveSteps(spaceId: string, draft: StepsDraft): Promise<void> {
+  const p = { ...goalFields(spaceId, draft), steps: true, target_auto: draft.planned, actions: draft.actions.map((a) => ({ id: a.id ?? '', ...planFields(a) })) };
+  const { error, status } = await supabase().rpc('save_goal', { p });
+  if (error) throw toGoalError(error, status);
+}
+/** ADD-ACTION: only the new ones. What they follow can be one that's saved already. */
+export async function addSteps(goalId: string, actions: StepAction[]): Promise<void> {
+  const { error, status } = await supabase().rpc('add_goal_actions', { p_goal: goalId, p_actions: actions.map(planFields) });
+  if (error) throw toGoalError(error, status);
+}
+/** What a refused save says, with the actions named. */
+export function refusal(error: unknown, sent: StepAction[], month: string): string {
+  const reason = error instanceof GoalError ? error.reason : 'server';
+  if (error instanceof GoalError && reason === 'plan_no_days') {
+    const cut = sent[(error.because ?? 0) - 1], a = sent[(error.place ?? 0) - 1];
+    if (cut) return cutWords(cut, month);
+    if (a) return `“${a.title.trim()}” has no days left in ${monthName(month)}. Use fewer days, or start it sooner.`;
+  }
+  return WHY[reason] ?? WHY.server!;
 }
 
 // Words -----------------------------------------------------------------------------------
@@ -76,7 +129,7 @@ export const spanWords = (days: string[]) =>
 export const timeWords = (a: Pick<Action, 'anchor' | 'at_time'>) =>
   a.anchor === 'any_time' ? '' : a.anchor === 'at_time' ? (a.at_time ? clock(a.at_time) : '') : ANCHORS.find((x) => x.id === a.anchor)?.label ?? '';
 /** The plan's first day, as its start is offered. */
-export const firstWords = (first: string, today: string) => first === today ? 'Today' : first === addDays(today, 1) ? 'Tomorrow' : 'On the 1st';
+export const firstWords = (first: string, today: string) => first === today ? 'Today' : first === addDays(today, 1) ? 'Tomorrow' : first.endsWith('-01') ? 'On the 1st' : 'On your first day';
 
 // What's missing ---------------------------------------------------------------------------
 
@@ -103,11 +156,11 @@ export function cutBefore(a: StepAction, actions: StepAction[], plan: Map<string
   return before && !a.began && at?.short && at.days.length ? before : null;
 }
 export const cutWords = (before: StepAction, month: string) => `${monthName(month)} ends before “${before.title.trim()}” is done, so nothing can follow it. Give it fewer days.`;
-export function planMissing(d: StepsDraft, span: Span): Missing | null {
+export function planMissing(d: StepsDraft, span: Span, adding = false): Missing | null {
   const field = '[data-add]';
-  if (!d.actions.length) return { say: 'Add at least one action.', field };
+  if (!d.actions.some((a) => !adding || !a.id)) return { say: 'Add at least one action.', field };
   const plan = planDays(d.actions, span);
-  const at = d.actions.findIndex((a) => actionMissing(a, plan.get(a.key)!.days, d.planned, d.month));
+  const at = d.actions.findIndex((a) => !(adding && a.id) && !isDone(a) && actionMissing(a, plan.get(a.key)!.days, d.planned, d.month));
   if (at < 0) return null;
   const a = d.actions[at]!;
   const cut = cutBefore(a, d.actions, plan);
